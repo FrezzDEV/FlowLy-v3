@@ -185,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final selected = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF15171B),
+      backgroundColor: ui.canvas,
       builder: (_) =>
           ArtistPicker(initial: List<String>.from(_preferredArtists)),
     );
@@ -443,7 +443,7 @@ class _AppearanceSection extends StatelessWidget {
       secondary: const _SettingsIcon(Icons.gradient_rounded),
       title: const Text('Заливка нижней панели'),
       subtitle: const Text(
-        'Размытая обложка трека, как у мини-плеера',
+        'Мягкий оттенок обложки за значками навигации',
         style: TextStyle(color: Color(0xFF9B9DA4)),
       ),
       value: PlaybackSettings.instance.barFill,

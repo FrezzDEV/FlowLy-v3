@@ -211,7 +211,7 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  /// The part of the mini player's picture that lies behind the bottom bar.
+  /// Keep the optional navigation tint aligned during expansion.
   Widget _barBackdrop(
     BuildContext context,
     PlayerTrack track,
@@ -314,11 +314,7 @@ class _AppShellState extends State<AppShell> {
                         : NavigationDestinationLabelBehavior.alwaysShow,
                     selectedIndex: _selected,
                     onDestinationSelected: _selectTab,
-                    backgroundColor: filled
-                        ? Colors.transparent
-                        : ui.defaultStyle
-                        ? const Color(0xFF101114)
-                        : ui.surface,
+                    backgroundColor: filled ? Colors.transparent : ui.canvas,
                     elevation: 0,
                     indicatorColor: ui.defaultStyle
                         ? Colors.transparent
@@ -402,6 +398,21 @@ class _AppShellState extends State<AppShell> {
                                       track,
                                       t,
                                       barHeight,
+                                    ),
+                                  ),
+                                  const Positioned.fill(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            ui.canvas,
+                                            Color(0xB308090B),
+                                            ui.canvas,
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                   bar,

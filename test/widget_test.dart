@@ -732,16 +732,21 @@ void main() {
     unawaited(draggablePlayerKey.currentState?.close());
     await pumpPlayerUi(tester);
 
+    final backdrop = find.byKey(const ValueKey('expanded-player-backdrop'));
+    expect(backdrop, findsNothing);
+    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).backgroundColor, ui.canvas);
     final miniTitle = find.byKey(const ValueKey('mini-title-label'));
     expect(miniTitle, findsOneWidget);
     await tester.tap(miniTitle);
     await pumpPlayerUi(tester);
+    expect(backdrop, findsOneWidget);
 
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
     await pumpPlayerUi(tester);
 
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
+    expect(backdrop, findsNothing);
     expect(find.byKey(const ValueKey('mini-title-label')), findsOneWidget);
     if (player.isPlaying) player.togglePlay();
   });

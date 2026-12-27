@@ -289,7 +289,7 @@ class DraggableViewState extends State<DraggableView>
           final bottomMargin = lerpDouble(_navBarHeight + safeBottom, 0, t)!;
           final radius = lerpDouble(_miniRadius, 0, t)!;
 
-          final playerBackground = trackBackdropColor(track);
+          final playerBackground = Color.lerp(ui.canvas, trackBackdropColor(track), t);
           final miniOpacity = 1 - _remap(t, 0, 0.3);
           final expandedOpacity = _remap(t, 0.5, 1);
 
@@ -332,15 +332,19 @@ class DraggableViewState extends State<DraggableView>
                   ),
                   child: Stack(
                     children: [
-                      Positioned.fill(
-                        child: PlaybackSettings.instance.barFill
-                            // One picture runs from the player into the bar.
-                            ? TrackBackdrop(
-                                track: track,
-                                spanHeight: cardHeight + bottomMargin,
-                              )
-                            : TrackBackdrop(track: track),
-                      ),
+                      if (t > 0)
+                        Positioned.fill(
+                          child: Opacity(
+                            key: const ValueKey('expanded-player-backdrop'),
+                            opacity: t,
+                            child: TrackBackdrop(
+                              track: track,
+                              spanHeight: PlaybackSettings.instance.barFill
+                                  ? cardHeight + bottomMargin
+                                  : cardHeight,
+                            ),
+                          ),
+                        ),
                       if (lyricsT > 0)
                         Positioned.fill(
                           child: IgnorePointer(
