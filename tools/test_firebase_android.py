@@ -37,6 +37,16 @@ class ConfigTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_config({"GOOGLE_SERVICES_JSON": json.dumps(item)})
 
+    def test_google_uses_web_client_not_android_id(self):
+        data = fixture()
+        web_id = "123-web.apps.googleusercontent.com"
+        data["client"][0]["oauth_client"] = [
+            {"client_type": 1, "client_id": "123-android.apps.googleusercontent.com"},
+            {"client_type": 3, "client_id": web_id},
+        ]
+        result = parse_config({"GOOGLE_SERVICES_JSON": json.dumps(data)})
+        self.assertEqual(result["FLOWLY_GOOGLE_WEB_CLIENT_ID"], web_id)
+
     def test_guest_and_legacy(self):
         self.assertEqual(parse_config({}), {})
         with self.assertRaises(ValueError):

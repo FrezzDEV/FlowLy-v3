@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/firebase/flowly_firebase.dart';
@@ -16,6 +17,9 @@ class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  static const _webId = String.fromEnvironment('FLOWLY_GOOGLE_WEB_CLIENT_ID');
+  static Future<void>? _googleReady;
+  bool _showEmail = _webId.isEmpty;
   bool _register = false;
   bool _busy = false;
   bool _obscurePassword = true;
@@ -84,19 +88,55 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         await auth.signInWithEmailAndPassword(email: email, password: password);
       }
-      if (FlowLyApiService.instance.isConfigured) {
-        try {
-          await FlowLyApiService.instance.connectAccount();
-          _notice = '${_notice ?? ""} История синхронизирована с аккаунтом.'
-              .trim();
-        } catch (_) {
-          _notice = 'Вход выполнен. Синхронизация пока недоступна.';
-        }
-      }
+      await _syncAccount();
     } on FirebaseAuthException catch (error) {
       _error = _authError(error);
     } catch (_) {
       _error = 'Не удалось связаться с Firebase. Попробуйте ещё раз.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _syncAccount() async {
+    if (!FlowLyApiService.instance.isConfigured) return;
+    try {
+      await FlowLyApiService.instance.connectAccount();
+      _notice = '${_notice ?? ""} История синхронизирована с аккаунтом.'.trim();
+    } catch (_) {
+      _notice = 'Вход выполнен. Синхронизация пока недоступна.';
+    }
+  }
+
+  Future<void> _googleLogin(FirebaseAuth auth) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final google = GoogleSignIn.instance;
+      await (_googleReady ??= google.initialize(serverClientId: _webId));
+      final account = await google.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        _error = 'Google не подтвердил вход. Попробуйте ещё раз.';
+        return;
+      }
+      await auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+      await _syncAccount();
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
+        _error = 'Проверьте SHA-1 этого APK и настройки Google в Firebase.';
+      } else if (error.code != GoogleSignInExceptionCode.canceled) {
+        _error = 'Не удалось войти через Google. Попробуйте ещё раз.';
+      }
+    } on FirebaseAuthException catch (error) {
+      _error = error.code == 'operation-not-allowed'
+          ? 'Включите вход через Google в Firebase Authentication.'
+          : 'Firebase не подтвердил вход через Google. Проверьте подключение.';
+    } catch (_) {
+      _error = 'Не удалось подключиться к Google.';
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -111,6 +151,15 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     try {
       await auth.signOut();
+      if (_webId.isNotEmpty) {
+        try {
+          final google = GoogleSignIn.instance;
+          await (_googleReady ??= google.initialize(serverClientId: _webId));
+          await google.signOut();
+        } catch (_) {
+          // Firebase is already signed out.
+        }
+      }
     } finally {
       if (mounted)
         setState(() {
@@ -178,41 +227,11 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  Widget _buildFirebaseSetupNotice() => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Icon(Icons.cloud_off_rounded, size: 42, color: Colors.white70),
-      const SizedBox(height: 18),
-      const Text(
-        'Firebase ещё не подключён',
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 10),
-      const Text(
-        'Добавьте параметры Android-приложения Firebase в GitHub Actions Secrets. После этого регистрация и вход будут доступны.',
-        style: TextStyle(color: Color(0xFFB8BBC2), height: 1.5),
-      ),
-      const SizedBox(height: 18),
-      ...const [
-        'FLOWLY_FIREBASE_API_KEY',
-        'FLOWLY_FIREBASE_APP_ID',
-        'FLOWLY_FIREBASE_MESSAGING_SENDER_ID',
-        'FLOWLY_FIREBASE_PROJECT_ID',
-      ].map(
-        (key) => Padding(
-          padding: const EdgeInsets.only(bottom: 7),
-          child: SelectableText(
-            key,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontFamily: 'monospace',
-            ),
-          ),
-        ),
-      ),
-    ],
+  Widget _buildFirebaseSetupNotice() => const Center(
+    child: Text(
+      'В этой сборке Firebase недоступен. Можно слушать музыку без входа.',
+      textAlign: TextAlign.center,
+    ),
   );
 
   Widget _buildSignedIn(User user, FirebaseAuth auth) => Column(
@@ -283,111 +302,134 @@ class _AuthScreenState extends State<AuthScreen> {
           style: TextStyle(color: Color(0xFFB8BBC2)),
         ),
         const SizedBox(height: 28),
-        if (_register) ...[
+        if (_webId.isNotEmpty) ...[
+          FilledButton(
+            onPressed: _busy ? null : () => _googleLogin(auth),
+            style: FilledButton.styleFrom(
+              foregroundColor: Colors.black,
+              backgroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            child: const Text('Войти через Google'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : () => setState(() {
+              _showEmail = !_showEmail;
+              _register = false;
+              _error = null;
+            }),
+            child: Text(_showEmail ? 'Скрыть форму' : 'Войти по почте'),
+          ),
+        ],
+        if (!_showEmail && _error != null)
+          Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+        if (_showEmail) ...[
+          if (_register) ...[
+            _field(
+              controller: _name,
+              label: 'Имя',
+              icon: Icons.person_outline_rounded,
+              validator: (_) => null,
+            ),
+            const SizedBox(height: 14),
+          ],
           _field(
-            controller: _name,
-            label: 'Имя',
-            icon: Icons.person_outline_rounded,
-            validator: (_) => null,
+            controller: _email,
+            label: 'Электронная почта',
+            icon: Icons.mail_outline_rounded,
+            keyboardType: TextInputType.emailAddress,
+            validator: (value) {
+              final email = value?.trim() ?? '';
+              if (!email.contains('@') || email.startsWith('@')) {
+                return 'Введите корректную почту';
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 14),
-        ],
-        _field(
-          controller: _email,
-          label: 'Электронная почта',
-          icon: Icons.mail_outline_rounded,
-          keyboardType: TextInputType.emailAddress,
-          validator: (value) {
-            final email = value?.trim() ?? '';
-            if (!email.contains('@') || email.startsWith('@')) {
-              return 'Введите корректную почту';
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: 14),
-        TextFormField(
-          controller: _password,
-          obscureText: _obscurePassword,
-          validator: (value) {
-            final minimumLength = _register ? 8 : 6;
-            if ((value ?? '').length < minimumLength) {
-              return 'Минимум $minimumLength символов';
-            }
-            return null;
-          },
-          decoration: InputDecoration(
-            labelText: 'Пароль',
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
-            suffixIcon: IconButton(
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
+          TextFormField(
+            controller: _password,
+            obscureText: _obscurePassword,
+            validator: (value) {
+              final minimumLength = _register ? 8 : 6;
+              if ((value ?? '').length < minimumLength) {
+                return 'Минимум $minimumLength символов';
+              }
+              return null;
+            },
+            decoration: InputDecoration(
+              labelText: 'Пароль',
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
+              suffixIcon: IconButton(
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
               ),
             ),
           ),
-        ),
-        if (!_register)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _busy ? null : () => _resetPassword(auth),
-              child: const Text('Забыли пароль?'),
+          if (!_register)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _busy ? null : () => _resetPassword(auth),
+                child: const Text('Забыли пароль?'),
+              ),
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(color: Color(0xFFFF7777), fontSize: 13),
+            ),
+          ],
+          if (_notice != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _notice!,
+              style: const TextStyle(color: Color(0xFFB8BBC2), fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              onPressed: _busy ? null : () => _submit(auth),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Colors.black,
+              ),
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
+                    )
+                  : Text(_register ? 'Зарегистрироваться' : 'Войти'),
             ),
           ),
-        if (_error != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            _error!,
-            style: const TextStyle(color: Color(0xFFFF7777), fontSize: 13),
-          ),
-        ],
-        if (_notice != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            _notice!,
-            style: const TextStyle(color: Color(0xFFB8BBC2), fontSize: 13),
-          ),
-        ],
-        const SizedBox(height: 18),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: _busy ? null : () => _submit(auth),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black,
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _register = !_register;
+                    _error = null;
+                    _notice = null;
+                  }),
+            child: Text(
+              _register
+                  ? 'Уже есть аккаунт? Войти'
+                  : 'Нет аккаунта? Зарегистрироваться',
             ),
-            child: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.black,
-                    ),
-                  )
-                : Text(_register ? 'Зарегистрироваться' : 'Войти'),
           ),
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: _busy
-              ? null
-              : () => setState(() {
-                  _register = !_register;
-                  _error = null;
-                  _notice = null;
-                }),
-          child: Text(
-            _register
-                ? 'Уже есть аккаунт? Войти'
-                : 'Нет аккаунта? Зарегистрироваться',
-          ),
-        ),
+        ],
       ],
     ),
   );

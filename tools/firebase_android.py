@@ -9,6 +9,7 @@ NAMES = ("API_KEY", "APP_ID", "MESSAGING_SENDER_ID", "PROJECT_ID")
 
 
 def parse_config(env):
+    web_id = None
     raw = env.get("GOOGLE_SERVICES_JSON", "").strip()
     if raw:
         data = json.loads(raw)
@@ -22,6 +23,8 @@ def parse_config(env):
         if len(matches) != 1:
             raise ValueError("Expected one Android client for " + PACKAGE)
         client = matches[0]
+        web_id = next((entry.get("client_id") for entry in client.get("oauth_client", [])
+                       if entry.get("client_type") == 3), None)
         values = [
             client["api_key"][0]["current_key"],
             client["client_info"]["mobilesdk_app_id"],
@@ -37,7 +40,12 @@ def parse_config(env):
     _, app_id, sender, _ = values
     if not sender.isdigit() or not app_id.startswith(f"1:{sender}:android:") or app_id.endswith(":"):
         raise ValueError("Firebase Android app and sender do not match")
-    return dict(zip(("FLOWLY_FIREBASE_" + k for k in NAMES), values))
+    config = dict(zip(("FLOWLY_FIREBASE_" + k for k in NAMES), values))
+    if web_id:
+        if not web_id.endswith(".apps.googleusercontent.com") or any(c.isspace() for c in web_id):
+            raise ValueError("Invalid Google web client ID")
+        config["FLOWLY_GOOGLE_WEB_CLIENT_ID"] = web_id
+    return config
 
 
 if __name__ == "__main__":
@@ -53,4 +61,5 @@ if __name__ == "__main__":
     output.write_text(json.dumps(config), encoding="utf-8")
     output.chmod(0o600)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+        print("Google web client: " + ("present" if "FLOWLY_GOOGLE_WEB_CLIENT_ID" in config else "absent"), file=report)
         print("Firebase Android configuration: " + ("validated" if config else "absent (guest build)"), file=report)
