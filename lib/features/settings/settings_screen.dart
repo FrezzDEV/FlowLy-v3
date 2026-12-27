@@ -539,37 +539,71 @@ class _ArtistPickerState extends State<ArtistPicker> {
   }
 
   Future<void> _loadSuggestions() async {
-    final chosen = await Future.wait(
-      widget.initial.map(
-        (name) =>
-            TrackMetadataService.instance.resolveArtist(ArtistCredit(name)),
-      ),
-    );
-    var popular = const <Map<String, dynamic>>[];
-    try {
-      popular = await DeezerService.instance.fetchPopularArtists();
-    } catch (_) {
-      // The listening history still gives suggestions.
+    final player = PlayerController.instance;
+    final trending = <Map<String, dynamic>>[];
+    final chart = <Map<String, dynamic>>[];
+    final chosen = _suggestions;
+    void refresh() {
+      if (!mounted) return;
+      setState(() {
+        _suggestions = suggestedArtists(
+          chosen: chosen,
+          trending: trending,
+          searches: player.recentSearchedArtists,
+          popular: chart,
+          history: chart.isEmpty ? player.recentlyPlayed : const [],
+        );
+      });
     }
+
+    refresh();
+    await Future.wait([
+      _api.trendingArtists().then((rows) {
+        trending.addAll(rows);
+        refresh();
+      }),
+      () async {
+        try {
+          chart.addAll(await DeezerService.instance.fetchPopularArtists());
+          refresh();
+        } catch (_) {
+          // Community and device suggestions remain available.
+        }
+      }(),
+    ]);
     if (!mounted) return;
-    setState(() {
-      _suggestions = suggestedArtists(
-        chosen: [
-          for (var i = 0; i < chosen.length; i++)
-            <String, dynamic>{
-              'name': widget.initial[i],
-              'picture_medium': chosen[i].picture,
-            },
-        ],
-        history: PlayerController.instance.recentlyPlayed,
-        popular: popular,
-      );
-    });
+    final pictures = {
+      for (final artist in [...chart, ...player.recentSearchedArtists])
+        '${artist['name']}'.toLowerCase():
+            artist['picture_medium'] ?? artist['picture'],
+    };
+    final missing = <Map<String, dynamic>>[];
+    for (final artist in [...chosen, ...trending]) {
+      final picture = pictures['${artist['name']}'.toLowerCase()];
+      if (picture == null || picture == '') {
+        missing.add(artist);
+      } else {
+        artist['picture_medium'] = picture;
+      }
+    }
+    refresh();
+    for (var i = 0; mounted && i < missing.length; i += 4) {
+      await Future.wait(missing.skip(i).take(4).map((artist) async {
+        final credit = await TrackMetadataService.instance.resolveArtist(
+          ArtistCredit('${artist['name']}'),
+        );
+        artist['picture_medium'] = credit.picture;
+      }));
+      refresh();
+    }
   }
 
   void _toggle(String name) => setState(() {
     if (!_selected.remove(name) && name.isNotEmpty && _selected.length < 50) {
       _selected.add(name);
+      if (_controller.text.trim().isNotEmpty) {
+        unawaited(_api.recordArtistSelection(name));
+      }
     }
   });
 

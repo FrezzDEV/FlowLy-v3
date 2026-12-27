@@ -187,9 +187,9 @@ class SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  void _openArtist(Map<String, dynamic> artist) {
+  void _openArtist(Map<String, dynamic> artist, {bool fromResults = false}) {
     _debounce?.cancel();
-    unawaited(_player.recordSearchedArtist(artist));
+    unawaited(_player.recordSearchedArtist(artist, fromResults: fromResults));
     _request++;
     setState(() {
       _artistBeforeAlbum = null;
@@ -1043,7 +1043,7 @@ class SearchScreenState extends State<SearchScreen> {
                               style: TextStyle(color: Colors.white54),
                             ),
                             trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => _openArtist(item),
+                            onTap: () => _openArtist(item, fromResults: true),
                           );
                         },
                       ),

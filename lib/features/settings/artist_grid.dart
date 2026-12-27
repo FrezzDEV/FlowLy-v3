@@ -4,22 +4,30 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/flowly_accent.dart';
 import '../player/player_controller.dart';
 
-/// What the picker shows before anything is typed: the chosen artists, then
-/// the ones listened to, then the popular ones.
+/// Keep existing choices accessible, then show the community ranking.
 List<Map<String, dynamic>> suggestedArtists({
   required List<Map<String, dynamic>> chosen,
   required List<PlayerTrack> history,
   required List<Map<String, dynamic>> popular,
+  List<Map<String, dynamic>> trending = const [],
+  List<Map<String, dynamic>> searches = const [],
 }) {
   final seen = <String>{};
+  int opens(Map<String, dynamic> item) => (item['opens'] as int?) ?? 0;
+  final frequent = searches.where((item) => opens(item) > 0).toList()
+    ..sort((a, b) => opens(b).compareTo(opens(a)));
+  final ranked = trending.isNotEmpty || frequent.isNotEmpty;
   return [
     ...chosen,
+    ...trending,
+    ...frequent,
+    if (ranked) ...popular,
     for (final track in history)
       <String, dynamic>{
         'name': track.artist.split(',').first.trim(),
         'picture_medium': track.artistImageUrl,
       },
-    ...popular,
+    if (!ranked) ...popular,
   ].where((item) {
     final name = '${item['name'] ?? ''}'.trim().toLowerCase();
     return name.isNotEmpty && seen.add(name);

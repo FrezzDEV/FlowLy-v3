@@ -654,7 +654,10 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
-  Future<void> recordSearchedArtist(Map<String, dynamic> artist) async {
+  Future<void> recordSearchedArtist(
+    Map<String, dynamic> artist, {
+    bool fromResults = false,
+  }) async {
     final name = (artist['name'] ?? '').toString().trim();
     if (name.isEmpty) return;
     final rawId = artist['id'];
@@ -671,12 +674,20 @@ class PlayerController extends ChangeNotifier {
       'name': name,
       'picture': picture,
     };
+    var opens = 0;
     _recentSearchedArtists.removeWhere((item) {
       final itemId = item['id'];
-      if (id != null && itemId is num) return itemId.toInt() == id;
-      return (item['name'] ?? '').toString().toLowerCase() ==
-          name.toLowerCase();
+      final same = id != null && itemId is num
+          ? itemId.toInt() == id
+          : (item['name'] ?? '').toString().toLowerCase() == name.toLowerCase();
+      if (same) opens = (item['opens'] as int?) ?? 0;
+      return same;
     });
+    if (fromResults) {
+      opens++;
+      unawaited(FlowLyApiService.instance.recordArtistSelection(name));
+    }
+    entry['opens'] = opens;
     _recentSearchedArtists.insert(0, entry);
     if (_recentSearchedArtists.length > 20) _recentSearchedArtists.removeLast();
     searchHistoryRevision.value++;
@@ -923,6 +934,7 @@ class PlayerController extends ChangeNotifier {
             return <String, dynamic>{
               if (id is num) 'id': id.toInt(),
               'name': name,
+              'opens': item['opens'] is int ? item['opens'] : 0,
               'picture': (item['picture'] ?? '').toString(),
             };
           })

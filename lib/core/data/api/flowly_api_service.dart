@@ -611,6 +611,34 @@ class FlowLyApiService {
     }
   }
 
+  Future<List<Map<String, dynamic>>> trendingArtists() async {
+    if (!isConfigured) return const [];
+    try {
+      final response = await http
+          .get(_uri('/artists/trending'))
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode != 200) return const [];
+      final body = jsonDecode(response.body);
+      return (body['data'] as List).whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> recordArtistSelection(String name) async {
+    if (!isConfigured || name.trim().isEmpty) return;
+    try {
+      await initializeAnonymous();
+      await http.post(
+        _uri('/artists/search-selection'),
+        headers: {..._headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'name': name}),
+      ).timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Ranking is optional and must never delay opening an artist.
+    }
+  }
+
   Future<List<Map<String, dynamic>>> searchArtists(String query) async {
     await initializeAnonymous();
     final response = await http
