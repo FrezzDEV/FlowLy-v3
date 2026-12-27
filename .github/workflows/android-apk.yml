@@ -2,7 +2,13 @@ name: Android
 on:
   push:
     branches: [main, ui/classic, ui/refreshed, ui/reimagined]
+    paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: Optional HTTPS origin of the v2 API
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -23,13 +29,15 @@ jobs:
           cache: true
       - uses: gradle/actions/setup-gradle@v4
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter analyze --fatal-infos
       - run: flutter test --reporter expanded
       - name: Assemble Android comparison package
         env:
-          API: ${{ vars.FLOWLY_API_BASE_URL }}
+          API: ${{ inputs.api_base_url || vars.FLOWLY_API_BASE_URL }}
           FB_KEY: ${{ secrets.FLOWLY_FIREBASE_API_KEY }}
-          FB_ID: ${{ github.ref_name == 'ui/reimagined' && secrets.FIREBASE_REIMAGINED || github.ref_name == 'ui/refreshed' && secrets.FIREBASE_REFRESHED || secrets.FIREBASE_CLASSIC }}
+          FB_CLASSIC: ${{ secrets.FIREBASE_CLASSIC }}
+          FB_REFRESHED: ${{ secrets.FIREBASE_REFRESHED }}
+          FB_REIMAGINED: ${{ secrets.FIREBASE_REIMAGINED }}
           FB_SENDER: ${{ secrets.FLOWLY_FIREBASE_MESSAGING_SENDER_ID }}
           FB_PROJECT: ${{ secrets.FLOWLY_FIREBASE_PROJECT_ID }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -39,6 +47,12 @@ jobs:
         run: |
           edition=$(cut -d"'" -f2 lib/design_system/edition.dart)
           [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == "ui/$edition" ]]
+          [[ -z "$API" || "$API" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]]
+          case "$edition" in
+            classic) FB_ID=$FB_CLASSIC ;;
+            refreshed) FB_ID=$FB_REFRESHED ;;
+            reimagined) FB_ID=$FB_REIMAGINED ;;
+          esac
           if [[ -n "$KEYSTORE_BASE64" ]]; then
             export FLOWLY_KEYSTORE="$RUNNER_TEMP/flowly.jks"
             echo "$KEYSTORE_BASE64" | base64 -d > "$FLOWLY_KEYSTORE"
@@ -50,6 +64,11 @@ jobs:
             --dart-define="FLOWLY_FIREBASE_MESSAGING_SENDER_ID=$FB_SENDER" \
             --dart-define="FLOWLY_FIREBASE_PROJECT_ID=$FB_PROJECT"
           cp build/app/outputs/flutter-apk/app-release.apk "FlowLy-$edition.apk"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose "FlowLy-$edition.apk"
+          "$tools/aapt" dump badging "FlowLy-$edition.apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.frezzdev.flowly.$edition'" "$RUNNER_TEMP/badging.txt"
+          sha256sum "FlowLy-$edition.apk" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: FlowLy-${{ github.ref_name == 'main' && 'main' || github.ref_name == 'ui/classic' && 'classic' || github.ref_name == 'ui/refreshed' && 'refreshed' || 'reimagined' }}

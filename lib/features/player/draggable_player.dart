@@ -253,6 +253,13 @@ class DraggableViewState extends State<DraggableView>
           final safeBottom = MediaQuery.paddingOf(context).bottom;
           final t = _progress.value;
           final lyricsT = _lyricsProgress.value;
+          final available = size.height - safeTop - safeBottom;
+          final compact = available < 710;
+          final topInset = ui.bold || compact ? 64.0 : 90.0;
+          final titleGap = compact ? 16.0 : 32.0;
+          // Reserve the two control rows before sizing artwork. Short screens
+          // still have a scrollable fallback for large system font sizes.
+          final reserved = topInset + titleGap + 16 + (compact ? 292.0 : 338.0);
           final expandedArtSize = lerpDouble(
             40,
             (size.width *
@@ -263,17 +270,12 @@ class DraggableViewState extends State<DraggableView>
                         : .72))
                 .clamp(
                   80.0,
-                  (size.height - safeTop - safeBottom - (ui.bold ? 358 : 400))
-                      .clamp(80.0, double.infinity),
+                  (available - reserved).clamp(80.0, double.infinity),
                 )
                 .toDouble(),
             t,
           )!;
-          final expandedArtTop = lerpDouble(
-            8,
-            safeTop + (ui.bold ? 64 : 90),
-            t,
-          )!;
+          final expandedArtTop = lerpDouble(8, safeTop + topInset, t)!;
           final expandedArtLeft = lerpDouble(
             8,
             (size.width - expandedArtSize) / 2,
@@ -511,9 +513,9 @@ class DraggableViewState extends State<DraggableView>
                               child: Padding(
                                 padding: EdgeInsets.fromLTRB(
                                   24,
-                                  artTop + artSize + 32,
+                                  artTop + artSize + titleGap,
                                   24,
-                                  16,
+                                  16 + safeBottom,
                                 ),
                                 child: Opacity(
                                   opacity: 1 - lyricsT,

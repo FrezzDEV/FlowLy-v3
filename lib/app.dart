@@ -41,15 +41,15 @@ class FlowLyApp extends StatelessWidget {
                 brightness: Brightness.dark,
               ).copyWith(
                 primary: accent,
-                onPrimary: accent.computeLuminance() > .55
+                onPrimary: accent.computeLuminance() > .20
                     ? const Color(0xFF08090B)
                     : Colors.white,
                 secondary: ui.classic ? accent : ui.secondary,
-                onSecondary: accent.computeLuminance() > .55
+                onSecondary: accent.computeLuminance() > .20
                     ? const Color(0xFF08090B)
                     : Colors.white,
                 tertiary: accent,
-                onTertiary: accent.computeLuminance() > .55
+                onTertiary: accent.computeLuminance() > .20
                     ? const Color(0xFF08090B)
                     : Colors.white,
                 primaryContainer: accent.withValues(alpha: .18),
@@ -68,7 +68,7 @@ class FlowLyApp extends StatelessWidget {
           filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
               backgroundColor: accent,
-              foregroundColor: accent.computeLuminance() > .55
+              foregroundColor: accent.computeLuminance() > .20
                   ? const Color(0xFF08090B)
                   : Colors.white,
             ),
@@ -96,7 +96,7 @@ class FlowLyApp extends StatelessWidget {
                 return const Color(0xFF55585F);
               }
               if (states.contains(WidgetState.selected)) {
-                return accent.computeLuminance() > .55
+                return accent.computeLuminance() > .20
                     ? const Color(0xFF111216)
                     : Colors.white;
               }

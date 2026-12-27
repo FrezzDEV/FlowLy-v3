@@ -213,8 +213,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // before it disappears; settings pages slide in and out instead.
   void _push(Widget page) => Navigator.of(context).push(
     PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 220),
-      reverseTransitionDuration: const Duration(milliseconds: 180),
+      transitionDuration: ui.motion(context, 220),
+      reverseTransitionDuration: ui.motion(context, 180),
       pageBuilder: (_, __, ___) => page,
       transitionsBuilder: (_, animation, __, child) => SlideTransition(
         position: animation.drive(
@@ -432,8 +432,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.info_outline_rounded,
             title: 'О приложении',
             subtitle: 'Версия и информация о приложении',
-            onTap: () =>
-                _openPage('О приложении', () => const [Text('FlowLy · 0.1.0')]),
+            onTap: () => _openPage(
+              'О приложении',
+              () => const [Text('FlowLy · 3.0.0 · ${ui.target}')],
+            ),
           ),
         ]),
       ],

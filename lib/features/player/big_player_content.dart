@@ -744,6 +744,8 @@ class BigPlayerContentState extends State<BigPlayerContent>
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
     final duration = _durationSeconds;
+    final padding = MediaQuery.paddingOf(context);
+    final compact = MediaQuery.sizeOf(context).height - padding.vertical < 710;
     final metadataWidth = (MediaQuery.sizeOf(context).width - 40 - 52).clamp(
       100.0,
       10000.0,
@@ -846,7 +848,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
               ),
             ],
           ),
-          const SizedBox(height: 28),
+          SizedBox(height: compact ? 6 : 28),
           ValueListenableBuilder<double>(
             valueListenable: _shownPosition,
             builder: (context, seconds, _) => Column(
@@ -894,7 +896,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
               ],
             ),
           ),
-          const SizedBox(height: 28),
+          SizedBox(height: compact ? 6 : 28),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

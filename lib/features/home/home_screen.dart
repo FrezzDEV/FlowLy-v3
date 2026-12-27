@@ -39,6 +39,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
               sliver: SliverToBoxAdapter(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [if (ui.bold) const ContinueList(), _quickGrid()],
                 ),
               ),
@@ -77,7 +78,7 @@ class HomeScreen extends StatelessWidget {
           ),
           child: Icon(
             Icons.graphic_eq_rounded,
-            color: FlowLyAccent.color.computeLuminance() > .55
+            color: FlowLyAccent.color.computeLuminance() > .20
                 ? const Color(0xFF11130D)
                 : Colors.white,
             size: 25,
@@ -139,7 +140,7 @@ class HomeScreen extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 10.0;
-        final tile = ui.bold
+        final tile = ui.bold || (ui.refreshed && count == 2)
             ? (constraints.maxWidth - spacing) / 2
             : (constraints.maxWidth - spacing * 2) / 3;
         Offset? tapPosition;
