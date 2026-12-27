@@ -35,6 +35,7 @@ class _BlackHoleState extends State<BlackHole>
   @override
   Widget build(BuildContext context) => ClipRect(
     child: Stack(
+      alignment: Alignment.center,
       fit: StackFit.expand,
       children: [
         const RepaintBoundary(child: CustomPaint(painter: _Sky())),
