@@ -175,6 +175,7 @@ class _AppShellState extends State<AppShell> {
   final GlobalKey<SearchScreenState> _searchScreenKey =
       GlobalKey<SearchScreenState>();
 
+  bool _openingPicker = false;
   late final List<Widget> _pages = [
     const HomeScreen(),
     SearchScreen(key: _searchScreenKey),
@@ -186,9 +187,12 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     PlaybackSettings.instance.load();
+    _openingPicker = widget.askForArtists;
     if (widget.askForArtists) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showArtistOnboarding(context);
+        if (!mounted) return;
+        showArtistOnboarding(context);
+        setState(() => _openingPicker = false);
       });
     }
   }
@@ -263,6 +267,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_openingPicker) return const ColoredBox(color: ui.canvas);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope<void>(
       // The screens live in a nested navigator, so Back is handled here.

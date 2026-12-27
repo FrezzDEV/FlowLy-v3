@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flowly/app.dart';
 import 'package:flowly/features/player/player_controller.dart';
@@ -721,6 +722,17 @@ void main() {
     expect(find.text('Подборки'), findsOneWidget);
   });
 
+  testWidgets('first launch picker covers both bottom controls', (tester) async {
+    await tester.pumpWidget(const FlowLyApp(askForArtists: true));
+    await pumpUi(tester);
+    expect(find.text('Выбрано 0 из 50'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(DraggableView), findsNothing);
+    await tester.tap(find.text('Готово'));
+    await pumpUi(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
   testWidgets('mini player opens and closes the full-screen player', (
     tester,
   ) async {
@@ -737,6 +749,14 @@ void main() {
     expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).backgroundColor, ui.canvas);
     final miniTitle = find.byKey(const ValueKey('mini-title-label'));
     expect(miniTitle, findsOneWidget);
+    final origin = tester.getTopLeft(miniTitle);
+    final drag = await tester.startGesture(tester.getCenter(miniTitle));
+    await drag.moveBy(const Offset(25, 0));
+    await drag.moveBy(const Offset(12, 0));
+    await tester.pump();
+    expect(tester.getTopLeft(miniTitle), origin);
+    await drag.cancel();
+    await tester.pump();
     await tester.tap(miniTitle);
     await pumpPlayerUi(tester);
     expect(backdrop, findsOneWidget);
@@ -749,5 +769,31 @@ void main() {
     expect(backdrop, findsNothing);
     expect(find.byKey(const ValueKey('mini-title-label')), findsOneWidget);
     if (player.isPlaying) player.togglePlay();
+  });
+
+  testWidgets('catalog IDs reach Android lookup without API configuration', (
+    tester,
+  ) async {
+    const channel = MethodChannel('com.frezzdev.flowly/newpipe');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var searched = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'searchMusic') searched = true;
+      return <dynamic>[];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await PlayerController.instance.playTrack(
+      const PlayerTrack(
+        title: 'Local lookup test',
+        artist: 'Test artist',
+        album: 'Test album',
+        color: Colors.black,
+        icon: Icons.music_note,
+        duration: Duration(minutes: 3),
+        deezerId: 987654,
+      ),
+    );
+    expect(searched, isTrue);
+    expect(PlayerController.instance.isPlaying, isFalse);
   });
 }

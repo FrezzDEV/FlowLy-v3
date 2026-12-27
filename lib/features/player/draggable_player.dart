@@ -5,7 +5,6 @@ import '../../core/data/metadata/track_metadata.dart';
 import 'animated_music_player.dart' show AlbumCover;
 import 'big_player_content.dart';
 import 'lyrics_overlay.dart';
-import 'vertical_track_label.dart';
 import 'player_controller.dart';
 import 'track_backdrop.dart';
 import '../library/playlist_sheets.dart';
@@ -74,7 +73,6 @@ class DraggableViewState extends State<DraggableView>
   void dispose() {
     _progress.dispose();
     _lyricsProgress.dispose();
-    _swipe.dispose();
     super.dispose();
   }
 
@@ -203,15 +201,14 @@ class DraggableViewState extends State<DraggableView>
     }
   }
 
-  /// How far the finger has pulled the mini player's title sideways.
-  final ValueNotifier<double> _swipe = ValueNotifier<double>(0);
+  double _swipeDistance = 0;
 
   void _onSwipeUpdate(DragUpdateDetails details) =>
-      _swipe.value += details.primaryDelta ?? 0;
+      _swipeDistance += details.primaryDelta ?? 0;
 
   void _onSwipeEnd(DragEndDetails details) {
-    final step = miniSwipeStep(_swipe.value, details.primaryVelocity ?? 0);
-    _swipe.value = 0;
+    final step = miniSwipeStep(_swipeDistance, details.primaryVelocity ?? 0);
+    _swipeDistance = 0;
     if (step > 0) _player.next();
     if (step < 0) _player.previous(restart: false);
   }
@@ -319,7 +316,7 @@ class DraggableViewState extends State<DraggableView>
                     : null,
                 onHorizontalDragCancel: t > 0.01
                     ? null
-                    : () => _swipe.value = 0,
+                    : () => _swipeDistance = 0,
                 child: Container(
                   width: cardWidth,
                   height: cardHeight,
@@ -401,59 +398,36 @@ class DraggableViewState extends State<DraggableView>
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: open,
-                              child: ValueListenableBuilder<double>(
-                                valueListenable: _swipe,
-                                builder: (context, offset, child) =>
-                                    Transform.translate(
-                                      offset: Offset(
-                                        offset.clamp(-80.0, 80.0),
-                                        0,
-                                      ),
-                                      child: child,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    track.title,
+                                    key: const ValueKey('mini-title-label'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    VerticalTrackLabel(
-                                      key: const ValueKey('mini-title-label'),
-                                      text: track.title,
-                                      trackKey:
-                                          '${track.title}|${track.artist}',
-                                      height: 19,
-                                      duration: const Duration(
-                                        milliseconds: 190,
-                                      ),
+                                  ),
+                                  ListenableBuilder(
+                                    listenable: TrackMetadataService.instance,
+                                    builder: (context, _) => Text(
+                                      TrackMetadataService.instance
+                                          .artistLine(track),
+                                      key: const ValueKey('mini-artist-label'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white70,
+                                        fontSize: 12,
                                       ),
                                     ),
-                                    ListenableBuilder(
-                                      listenable: TrackMetadataService.instance,
-                                      builder: (context, _) =>
-                                          VerticalTrackLabel(
-                                            key: const ValueKey(
-                                              'mini-artist-label',
-                                            ),
-                                            text: TrackMetadataService.instance
-                                                .artistLine(track),
-                                            trackKey:
-                                                '${track.title}|${track.artist}',
-                                            height: 17,
-                                            duration: const Duration(
-                                              milliseconds: 210,
-                                            ),
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w400,
-                                            ),
-                                          ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

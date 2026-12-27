@@ -182,13 +182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _chooseArtists() async {
-    final selected = await showModalBottomSheet<List<String>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: ui.canvas,
-      builder: (_) =>
-          ArtistPicker(initial: List<String>.from(_preferredArtists)),
-    );
+    final selected = await ArtistPicker.open(context, _preferredArtists);
     if (selected == null || !mounted) return;
     setState(() {
       _preferredArtists
@@ -361,7 +355,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.insights_rounded,
             title: 'Музыкальный профиль',
             subtitle: 'Твои итоги года — в любое время',
-            onTap: () => _push(const YearRecapScreen()),
+            onTap: () => Navigator.of(context, rootNavigator: true).push(
+              PageRouteBuilder<void>(
+                transitionDuration: Duration.zero,
+                reverseTransitionDuration: Duration.zero,
+                pageBuilder: (_, __, ___) => const YearRecapScreen(),
+              ),
+            ),
           ),
         ]),
         const _SettingsSectionTitle('Плеер'),
@@ -497,6 +497,17 @@ class _SettingsGroup extends StatelessWidget {
 }
 
 class ArtistPicker extends StatefulWidget {
+  static Future<List<String>?> open(BuildContext context, List<String> initial) =>
+      Navigator.of(context, rootNavigator: true).push<List<String>>(
+        PageRouteBuilder<List<String>>(
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => Scaffold(
+            body: ArtistPicker(initial: initial),
+          ),
+        ),
+      );
+
   const ArtistPicker({
     super.key,
     required this.initial,
@@ -609,43 +620,58 @@ class _ArtistPickerState extends State<ArtistPicker> {
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        18,
-        20,
-        MediaQuery.viewInsetsOf(context).bottom + 16,
-      ),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .78,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: SizedBox.expand(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    widget.title,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Выбрано ${_selected.length} из 50',
+                        style: const TextStyle(color: Colors.white60),
+                      ),
+                    ],
                   ),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, _selected),
-                  child: const Text(
-                    'Готово',
-                    style: TextStyle(color: Colors.white),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
+                  onPressed: () => Navigator.pop(context, _selected),
+                  child: const Text('Готово'),
                 ),
               ],
             ),
+            const SizedBox(height: 16),
             TextField(
               controller: _controller,
               onChanged: _search,
               decoration: const InputDecoration(
                 hintText: 'Найти исполнителя',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: Color(0xFF1C1D24),
+                border: OutlineInputBorder(
+                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.all(Radius.circular(32)),
+                ),
               ),
             ),
             const SizedBox(height: 12),

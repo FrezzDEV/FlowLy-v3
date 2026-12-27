@@ -3,7 +3,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/metadata/track_metadata.dart';
 import 'listening_stats.dart';
-import 'profile_screen.dart';
+import 'profile_screen.dart' show listenedText, monthTitle;
 
 /// The year that has something to tell: the current one, or the latest that
 /// was listened in.
@@ -89,12 +89,106 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     if (!MediaQuery.disableAnimationsOf(context)) _timer.forward(from: 0);
   }
 
-  void _openDetails() {
+  void _openDetails(int year, MonthStats stats, String? bestMonth) {
     _timer.stop();
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => Scaffold(
+          appBar: AppBar(
+            title: Text('Статистика за $year'),
+            actions: [
+              IconButton(
+                tooltip: 'Закрыть итоги',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).popUntil(
+                  (route) => route.isFirst,
+                ),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                _summary(stats, bestMonth),
+                if (stats.seconds == 0)
+                  _small('Здесь появится статистика прослушиваний за $year.'),
+                for (final section in {
+                  'Исполнители': stats.artists,
+                  'Треки': stats.tracks,
+                  'Жанры': stats.genres,
+                  'Время суток': stats.dayParts,
+                }.entries)
+                  if (section.value.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    Text(
+                      section.key,
+                      style: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    ..._ranking(topOf(section.value)),
+                  ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
+
+  Widget _summary(MonthStats stats, String? bestMonth) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Column(
+      children: [
+        _small('Время прослушивания'),
+        const SizedBox(height: 6),
+        _big(listenedText(stats.seconds)),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            for (final metric in {
+              'Треков': stats.tracks.length,
+              'Исполнителей': stats.artists.length,
+              'Жанров': stats.genres.length,
+            }.entries)
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      '${metric.value}',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      metric.key,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        if (bestMonth != null) ...[
+          const SizedBox(height: 18),
+          _small('Самый активный месяц'),
+          _small(monthTitle(bestMonth)),
+        ],
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +274,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
 
   List<Widget> _pages(int year, MonthStats stats, String? bestMonth) {
     final details = TextButton(
-      onPressed: _openDetails,
+      onPressed: () => _openDetails(year, stats, bestMonth),
       style: TextButton.styleFrom(foregroundColor: Colors.white),
       child: const Text('Вся статистика'),
     );
@@ -234,9 +328,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       ]),
       _story([
         _big('Итоги $year'),
-        _small('$minutes минут музыки'),
-        if (artists.isNotEmpty) _small('Исполнитель: ${artists.first.key}'),
-        if (tracks.isNotEmpty) _small('Трек: ${tracks.first.key}'),
+        _summary(stats, bestMonth),
+        if (artists.isNotEmpty) _small('Исполнитель года • ${artists.first.key}'),
+        if (tracks.isNotEmpty) _small('Трек года • ${tracks.first.key}'),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: () {

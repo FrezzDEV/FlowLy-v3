@@ -21,24 +21,14 @@ Future<bool> needsArtistOnboarding() async {
 }
 
 Future<void> showArtistOnboarding(BuildContext context) async {
-  final selected = await showModalBottomSheet<List<String>>(
-    context: context,
-    isScrollControlled: true,
-    isDismissible: false,
-    enableDrag: false,
-    useSafeArea: true,
-    backgroundColor: const Color(0xFF15171B),
-    builder: (_) => const ArtistPicker(
-      initial: <String>[],
-      title: 'Выберите любимых артистов',
-    ),
-  );
+  final selected = await ArtistPicker.open(context, const <String>[]);
+  if (selected == null) return;
   try {
-    (await SharedPreferences.getInstance()).setBool(_key, true);
+    await (await SharedPreferences.getInstance()).setBool(_key, true);
   } catch (_) {
     // It will be asked again next time.
   }
-  if (selected == null || selected.isEmpty) return;
+  if (selected.isEmpty) return;
   final player = PlayerController.instance;
   await player.setFavoriteArtists(selected);
   final api = FlowLyApiService.instance;

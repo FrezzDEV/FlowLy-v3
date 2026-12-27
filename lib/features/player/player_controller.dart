@@ -3309,8 +3309,8 @@ class PlayerController extends ChangeNotifier {
       }
     }
 
-    if (track.videoId != null ||
-        (track.deezerId != null && FlowLyApiService.instance.isConfigured)) {
+    // A catalog track can use the Android resolver even without an API URL.
+    if (track.videoId != null || track.deezerId != null) {
       try {
         // A source counts only once the player has really opened its stream.
         await openFirstPlayable(
@@ -3380,14 +3380,15 @@ class PlayerController extends ChangeNotifier {
     Object? failure;
     if (track.videoId != null) yield track.videoId!;
     final deezerId = track.deezerId;
-    if (deezerId != null) {
+    final hasApi = FlowLyApiService.instance.isConfigured;
+    if (hasApi && deezerId != null) {
       try {
         yield await FlowLyApiService.instance.resolveYouTubeVideoId(deezerId);
       } catch (error) {
         failure = error;
       }
     }
-    final matches = await _findVideoIds(track);
+    final matches = hasApi ? await _findVideoIds(track) : const <String>[];
     for (final videoId in matches) {
       yield videoId;
     }
