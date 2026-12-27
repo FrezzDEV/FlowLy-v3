@@ -1,0 +1,71 @@
+package com.frezzdev.flowly
+
+import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
+
+object FlowLyExtractorExecutor {
+    val executor = Executors.newFixedThreadPool(2)
+}
+
+class MainActivity : AudioServiceActivity() {
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frezzdev.flowly/newpipe")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "fetchPlaylist") {
+                    val playlistId = call.argument<String>("playlistId") ?: ""
+                    val limit = call.argument<Int>("limit") ?: 500
+                    FlowLyExtractorExecutor.executor.execute {
+                        try {
+                            val playlist = FlowLyNewPipe.fetchPlaylist(playlistId, limit)
+                            Handler(Looper.getMainLooper()).post { result.success(playlist) }
+                        } catch (error: Throwable) {
+                            Handler(Looper.getMainLooper()).post { result.error("NEWPIPE_PLAYLIST_FAILED", error.message ?: error.javaClass.name, null) }
+                        }
+                    }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "searchMusic") {
+                    val query = call.argument<String>("query") ?: ""
+                    FlowLyExtractorExecutor.executor.execute {
+                        try {
+                            val rows = FlowLyNewPipe.searchMusic(query)
+                            Handler(Looper.getMainLooper()).post { result.success(rows) }
+                        } catch (error: Throwable) {
+                            Handler(Looper.getMainLooper()).post { result.error("NEWPIPE_SEARCH_FAILED", error.message ?: error.javaClass.name, null) }
+                        }
+                    }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "isMetered") {
+                    val connectivity = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                    result.success(connectivity.isActiveNetworkMetered)
+                    return@setMethodCallHandler
+                }
+                if (call.method != "resolveAudioStream") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val videoId = call.argument<String>("videoId")
+                val quality = call.argument<String>("quality") ?: "high"
+                if (videoId.isNullOrBlank()) {
+                    result.error("INVALID_VIDEO_ID", "videoId is required", null)
+                    return@setMethodCallHandler
+                }
+                FlowLyExtractorExecutor.executor.execute {
+                    try {
+                        val stream = FlowLyNewPipe.resolveAudioStream(videoId, quality)
+                        Handler(Looper.getMainLooper()).post { result.success(stream) }
+                    } catch (error: Throwable) {
+                        Handler(Looper.getMainLooper()).post { result.error("NEWPIPE_EXTRACTION_FAILED", error.message ?: error.javaClass.name, null) }
+                    }
+                }
+            }
+    }
+
+}

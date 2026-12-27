@@ -1,0 +1,57 @@
+name: Android
+on:
+  push:
+    branches: [main, ui/classic, ui/refreshed, ui/reimagined]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test --reporter expanded
+      - name: Assemble Android comparison package
+        env:
+          API: ${{ vars.FLOWLY_API_BASE_URL }}
+          FB_KEY: ${{ secrets.FLOWLY_FIREBASE_API_KEY }}
+          FB_ID: ${{ github.ref_name == 'ui/reimagined' && secrets.FIREBASE_REIMAGINED || github.ref_name == 'ui/refreshed' && secrets.FIREBASE_REFRESHED || secrets.FIREBASE_CLASSIC }}
+          FB_SENDER: ${{ secrets.FLOWLY_FIREBASE_MESSAGING_SENDER_ID }}
+          FB_PROJECT: ${{ secrets.FLOWLY_FIREBASE_PROJECT_ID }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          edition=$(cut -d"'" -f2 lib/design_system/edition.dart)
+          [[ "$GITHUB_REF_NAME" == main || "$GITHUB_REF_NAME" == "ui/$edition" ]]
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            export FLOWLY_KEYSTORE="$RUNNER_TEMP/flowly.jks"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$FLOWLY_KEYSTORE"
+          fi
+          flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
+            --dart-define="FLOWLY_API_BASE_URL=$API" \
+            --dart-define="FLOWLY_FIREBASE_API_KEY=$FB_KEY" \
+            --dart-define="FLOWLY_FIREBASE_APP_ID=$FB_ID" \
+            --dart-define="FLOWLY_FIREBASE_MESSAGING_SENDER_ID=$FB_SENDER" \
+            --dart-define="FLOWLY_FIREBASE_PROJECT_ID=$FB_PROJECT"
+          cp build/app/outputs/flutter-apk/app-release.apk "FlowLy-$edition.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlowLy-${{ github.ref_name == 'main' && 'main' || github.ref_name == 'ui/classic' && 'classic' || github.ref_name == 'ui/refreshed' && 'refreshed' || 'reimagined' }}
+          path: FlowLy-*.apk
+          if-no-files-found: error
