@@ -18,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.frezzdev.flowly"
+        applicationId = "com.blink.flowly"
         resValue("string", "app_name", "FlowLy")
         resValue("color", "flowly_brand", "#F5F5F5")
         minSdk = maxOf(24, flutter.minSdkVersion)

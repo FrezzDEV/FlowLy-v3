@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-PACKAGE = "com.frezzdev.flowly"
+PACKAGE = "com.blink.flowly"
 NAMES = ("API_KEY", "APP_ID", "MESSAGING_SENDER_ID", "PROJECT_ID")
 
 
@@ -51,7 +51,11 @@ def parse_config(env):
 if __name__ == "__main__":
     try:
         config = parse_config(os.environ)
-    except (KeyError, ValueError, TypeError, IndexError, AttributeError):
+    except json.JSONDecodeError:
+        sys.exit("::error::GOOGLE_SERVICES_JSON is not valid JSON. Paste the whole Android file, including braces.")
+    except ValueError as exc:
+        sys.exit("::error::" + str(exc))
+    except (KeyError, TypeError, IndexError, AttributeError):
         sys.exit("::error::Invalid Firebase Android configuration. Check GOOGLE_SERVICES_JSON and package " + PACKAGE)
     if not config and os.getenv("REQUIRE_FIREBASE") == "true":
         sys.exit("::error::Add GOOGLE_SERVICES_JSON in repository Actions secrets first.")
@@ -61,5 +65,6 @@ if __name__ == "__main__":
     output.write_text(json.dumps(config), encoding="utf-8")
     output.chmod(0o600)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
+        print("Google web client: " + ("present" if "FLOWLY_GOOGLE_WEB_CLIENT_ID" in config else "absent"))
         print("Google web client: " + ("present" if "FLOWLY_GOOGLE_WEB_CLIENT_ID" in config else "absent"), file=report)
         print("Firebase Android configuration: " + ("validated" if config else "absent (guest build)"), file=report)
