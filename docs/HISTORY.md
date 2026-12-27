@@ -56,4 +56,3 @@
 | [#14](https://github.com/FrezzDEV/FlowLy-API/pull/14) | Открыт | Prepare Oracle Cloud Always Free deployment | Эксперимент с Oracle не определяет окружение новой версии. Есть Docker Compose и описание Render. |
 | [#15](https://github.com/FrezzDEV/FlowLy-API/pull/15) | Открыт | Радио трека не должно быть пустым при недоступном Deezer | Сохранены резервные кандидаты радио. |
 | [#16](https://github.com/FrezzDEV/FlowLy-API/pull/16) | Закрыт | Listening rooms and AI flags | Эталон. Сохранены комнаты, сообщения об ИИ и проверка меток. |
-
