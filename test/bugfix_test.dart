@@ -1,16 +1,16 @@
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 PlayerTrack _upload(String videoId) => PlayerTrack(
-      title: 'Same name',
-      artist: 'Same artist',
-      color: const Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: const Duration(seconds: 100),
-      videoId: videoId,
-    );
+  title: 'Same name',
+  artist: 'Same artist',
+  color: const Color(0xFF343943),
+  icon: Icons.music_note_rounded,
+  duration: const Duration(seconds: 100),
+  videoId: videoId,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

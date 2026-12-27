@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact track metadata transition shared by the mini and expanded players.
 /// The outgoing label slides up while the next label enters from below, inside
@@ -57,7 +57,8 @@ class _VerticalTrackLabelState extends State<VerticalTrackLabel>
   @override
   void didUpdateWidget(covariant VerticalTrackLabel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.trackKey == widget.trackKey && oldWidget.text == widget.text) {
+    if (oldWidget.trackKey == widget.trackKey &&
+        oldWidget.text == widget.text) {
       if (oldWidget.duration != widget.duration) {
         _transition.duration = widget.duration;
       }
@@ -74,7 +75,9 @@ class _VerticalTrackLabelState extends State<VerticalTrackLabel>
   }
 
   void _onStatusChanged(AnimationStatus status) {
-    if (status == AnimationStatus.completed && _previousText != null && mounted) {
+    if (status == AnimationStatus.completed &&
+        _previousText != null &&
+        mounted) {
       setState(() => _previousText = null);
     }
   }
@@ -84,12 +87,12 @@ class _VerticalTrackLabelState extends State<VerticalTrackLabel>
   static const double _edgeOffset = 4;
 
   Widget _text(String value) => Text(
-        value,
-        maxLines: widget.maxLines,
-        overflow: TextOverflow.ellipsis,
-        softWrap: widget.maxLines > 1,
-        style: widget.style,
-      );
+    value,
+    maxLines: widget.maxLines,
+    overflow: TextOverflow.ellipsis,
+    softWrap: widget.maxLines > 1,
+    style: widget.style,
+  );
 
   @override
   void dispose() {
@@ -101,39 +104,39 @@ class _VerticalTrackLabelState extends State<VerticalTrackLabel>
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: widget.height,
-        child: ClipRect(
-          child: AnimatedBuilder(
-            animation: _transition,
-            builder: (context, _) {
-              final t = Curves.easeOutCubic.transform(_transition.value);
-              return Stack(
-                fit: StackFit.expand,
-                alignment: AlignmentDirectional.centerStart,
-                children: [
-                  if (_previousText != null)
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: (1 - t).clamp(0.0, 1.0).toDouble(),
-                        child: Transform.translate(
-                          offset: Offset(0, -_edgeOffset * t),
-                          child: _text(_previousText!),
-                        ),
-                      ),
-                    ),
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: t.clamp(0.0, 1.0).toDouble(),
-                      child: Transform.translate(
-                        offset: Offset(0, _edgeOffset * (1 - t)),
-                        child: _text(_shownText),
-                      ),
+    height: widget.height,
+    child: ClipRect(
+      child: AnimatedBuilder(
+        animation: _transition,
+        builder: (context, _) {
+          final t = Curves.easeOutCubic.transform(_transition.value);
+          return Stack(
+            fit: StackFit.expand,
+            alignment: AlignmentDirectional.centerStart,
+            children: [
+              if (_previousText != null)
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: (1 - t).clamp(0.0, 1.0).toDouble(),
+                    child: Transform.translate(
+                      offset: Offset(0, -_edgeOffset * t),
+                      child: _text(_previousText!),
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-      );
+                ),
+              Positioned.fill(
+                child: Opacity(
+                  opacity: t.clamp(0.0, 1.0).toDouble(),
+                  child: Transform.translate(
+                    offset: Offset(0, _edgeOffset * (1 - t)),
+                    child: _text(_shownText),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Dark shimmer placeholder used for track and playlist artwork in FlowLy.
 class FlowLySkeletonBlock extends StatefulWidget {
@@ -22,7 +22,16 @@ class _FlowLySkeletonBlockState extends State<FlowLySkeletonBlock>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1350),
-  )..repeat();
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -75,9 +84,6 @@ class FlowLyArtworkSkeleton extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => FlowLySkeletonBlock(
-        width: size,
-        height: size,
-        radius: radius,
-      );
+  Widget build(BuildContext context) =>
+      FlowLySkeletonBlock(width: size, height: size, radius: radius);
 }

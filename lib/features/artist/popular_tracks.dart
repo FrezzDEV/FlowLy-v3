@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/metadata/track_metadata.dart';
 import '../library/playlist_sheets.dart';
@@ -25,36 +25,36 @@ class PopularTracks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Топ треков',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          const Expanded(
+            child: Text(
+              'Топ треков',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+          ),
+          if (tracks.length > preview)
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PopularTracksScreen(tracks: tracks),
                 ),
               ),
-              if (tracks.length > preview)
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PopularTracksScreen(tracks: tracks),
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    shape: const StadiumBorder(),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text('Смотреть все'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          _TrackPages(tracks: tracks, rowHeight: _rowHeight(context)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('Смотреть все'),
+            ),
         ],
-      );
+      ),
+      const SizedBox(height: 6),
+      _TrackPages(tracks: tracks, rowHeight: _rowHeight(context)),
+    ],
+  );
 }
 
 class _TrackPages extends StatefulWidget {
@@ -114,23 +114,23 @@ class PopularTracksScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFF08090B),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF08090B),
-          surfaceTintColor: Colors.transparent,
-          title: const Text('Топ треков'),
-        ),
-        body: ListView.builder(
-          // Room for the mini player at the bottom.
-          padding: const EdgeInsets.fromLTRB(20, 4, 8, 28),
-          itemCount: tracks.length,
-          itemBuilder: (context, index) => PopularTrackRow(
-            track: tracks[index],
-            queue: tracks,
-            showLength: true,
-          ),
-        ),
-      );
+    backgroundColor: const Color(0xFF08090B),
+    appBar: AppBar(
+      backgroundColor: const Color(0xFF08090B),
+      surfaceTintColor: Colors.transparent,
+      title: const Text('Топ треков'),
+    ),
+    body: ListView.builder(
+      // Room for the mini player at the bottom.
+      padding: const EdgeInsets.fromLTRB(20, 4, 8, 28),
+      itemCount: tracks.length,
+      itemBuilder: (context, index) => PopularTrackRow(
+        track: tracks[index],
+        queue: tracks,
+        showLength: true,
+      ),
+    ),
+  );
 }
 
 class PopularTrackRow extends StatelessWidget {
@@ -191,8 +191,7 @@ class PopularTrackRow extends StatelessWidget {
         icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
         onPressed: () => showSaveTrackToPlaylistSheet(context, track),
       ),
-      onTap: () =>
-          PlayerController.instance.playTrack(track, queue: queue),
+      onTap: () => PlayerController.instance.playTrack(track, queue: queue),
       onLongPress: () => showSaveTrackToPlaylistSheet(context, track),
     );
   }

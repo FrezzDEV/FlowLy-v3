@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../navigation/reveal_stagger.dart';
 
@@ -16,11 +16,7 @@ class Playlist {
 }
 
 class PlaylistPage extends StatelessWidget {
-  const PlaylistPage({
-    super.key,
-    required this.playlist,
-    this.backButtonKey,
-  });
+  const PlaylistPage({super.key, required this.playlist, this.backButtonKey});
 
   final Playlist playlist;
   final GlobalKey? backButtonKey;
@@ -42,7 +38,11 @@ class PlaylistPage extends StatelessWidget {
                 ),
               ),
         title: RevealHeader(
-          child: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(
+            playlist.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         backgroundColor: const Color(0xFF08090B),
         surfaceTintColor: Colors.transparent,
@@ -62,7 +62,11 @@ class PlaylistPage extends StatelessWidget {
                 ),
               ),
               child: const Center(
-                child: Icon(Icons.queue_music_rounded, size: 64, color: Colors.white70),
+                child: Icon(
+                  Icons.queue_music_rounded,
+                  size: 64,
+                  color: Colors.white70,
+                ),
               ),
             ),
           ),
@@ -90,10 +94,7 @@ class PlaylistPage extends StatelessWidget {
                     color: playlist.color.withValues(alpha: .22),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    Icons.music_note_rounded,
-                    color: playlist.color,
-                  ),
+                  child: Icon(Icons.music_note_rounded, color: playlist.color),
                 ),
                 title: Text(playlist.tracks[index]),
                 subtitle: Text(playlist.name),

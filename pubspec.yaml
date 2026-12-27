@@ -4,15 +4,15 @@ publish_to: "none"
 version: 3.0.0+1
 
 environment:
-  sdk: ">=3.6.0 <4.0.0"
+  sdk: ">=3.12.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   flutter_riverpod: ^3.0.0
   drift: ^2.30.0
   sqlite3: ^3.0.0
-  google_fonts: ^8.0.0
   cupertino_icons: ^1.0.8
   share_plus: ^13.3.1
   shared_preferences: ^2.5.6
@@ -34,3 +34,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest.ttf
+  assets:
+    - assets/fonts/Manrope-OFL.txt
+    - assets/fonts/Onest-OFL.txt

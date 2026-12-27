@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/flowly_accent.dart';
 import '../player/player_controller.dart';
@@ -54,8 +54,10 @@ class ProfileScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
-        const Text('Время прослушивания',
-            style: TextStyle(color: Colors.white60)),
+        const Text(
+          'Время прослушивания',
+          style: TextStyle(color: Colors.white60),
+        ),
         Text(
           listenedText(total.seconds),
           style: TextStyle(
@@ -97,8 +99,10 @@ class ProfileScreen extends StatelessWidget {
               ].join(' · '),
               style: const TextStyle(color: Colors.white54),
             ),
-            trailing: Text(listenedText(stats.months[key]!.seconds),
-                style: const TextStyle(color: Colors.white70)),
+            trailing: Text(
+              listenedText(stats.months[key]!.seconds),
+              style: const TextStyle(color: Colors.white70),
+            ),
           ),
       ],
     );
@@ -116,15 +120,22 @@ class ProfileScreen extends StatelessWidget {
             children: [
               SizedBox(
                 width: 24,
-                child: Text('${i + 1}',
-                    style: const TextStyle(color: Colors.white54)),
+                child: Text(
+                  '${i + 1}',
+                  style: const TextStyle(color: Colors.white54),
+                ),
               ),
               Expanded(
-                child: Text(top[i].key,
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(
+                  top[i].key,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              Text(listenedText(top[i].value),
-                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
+              Text(
+                listenedText(top[i].value),
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
             ],
           ),
         ),
@@ -132,14 +143,19 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Widget _line(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text.rich(TextSpan(children: [
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Text.rich(
+      TextSpan(
+        children: [
           TextSpan(
-              text: '$label: ',
-              style: const TextStyle(color: Colors.white54)),
+            text: '$label: ',
+            style: const TextStyle(color: Colors.white54),
+          ),
           TextSpan(text: value),
-        ])),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _Title extends StatelessWidget {
@@ -149,8 +165,10 @@ class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 24, bottom: 8),
-        child: Text(text,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-      );
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+    ),
+  );
 }

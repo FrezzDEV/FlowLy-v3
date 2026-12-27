@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/playback_settings.dart';
 import '../../core/ui/flowly_sheet.dart';
@@ -7,38 +7,46 @@ import '../player/player_controller.dart';
 const _subtitle = TextStyle(color: Color(0xFF9B9DA4));
 
 Widget _icon(IconData icon) => Container(
-      width: 42,
-      height: 42,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1C21),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Icon(icon, size: 21, color: Colors.white70),
-    );
+  width: 42,
+  height: 42,
+  alignment: Alignment.center,
+  decoration: BoxDecoration(
+    color: const Color(0xFF1A1C21),
+    borderRadius: BorderRadius.circular(13),
+  ),
+  child: Icon(icon, size: 21, color: Colors.white70),
+);
 
-Widget _row(IconData icon, String title, String subtitle, {VoidCallback? onTap}) =>
-    ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: _icon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: _subtitle),
-      trailing: onTap == null
-          ? null
-          : const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E8E8E)),
-      onTap: onTap,
-    );
+Widget _row(
+  IconData icon,
+  String title,
+  String subtitle, {
+  VoidCallback? onTap,
+}) => ListTile(
+  contentPadding: EdgeInsets.zero,
+  leading: _icon(icon),
+  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+  subtitle: Text(subtitle, style: _subtitle),
+  trailing: onTap == null
+      ? null
+      : const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E8E8E)),
+  onTap: onTap,
+);
 
-Widget _switch(IconData icon, String title, String subtitle, bool value,
-        ValueChanged<bool> onChanged) =>
-    SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      secondary: _icon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, style: _subtitle),
-      value: value,
-      onChanged: onChanged,
-    );
+Widget _switch(
+  IconData icon,
+  String title,
+  String subtitle,
+  bool value,
+  ValueChanged<bool> onChanged,
+) => SwitchListTile(
+  contentPadding: EdgeInsets.zero,
+  secondary: _icon(icon),
+  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+  subtitle: Text(subtitle, style: _subtitle),
+  value: value,
+  onChanged: onChanged,
+);
 
 /// Sound quality, traffic saving and the fade between tracks.
 class PlaybackSection extends StatelessWidget {

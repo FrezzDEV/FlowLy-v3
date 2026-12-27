@@ -1,15 +1,15 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'animated_music_player.dart' show AlbumCover;
 import 'player_controller.dart';
 
 /// The base colour under the blurred cover of the players.
 Color trackBackdropColor(PlayerTrack track) => Color.alphaBlend(
-      track.color.withValues(alpha: .35),
-      const Color(0xFF191919),
-    );
+  track.color.withValues(alpha: .35),
+  const Color(0xFF191919),
+);
 
 /// The dimmed, blurred cover that fills the players and, when turned on, the
 /// bottom bar. Put it into a [Stack] inside a clipping parent.

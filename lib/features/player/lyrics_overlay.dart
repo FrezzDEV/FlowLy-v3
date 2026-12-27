@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/data/lyrics/lrclib_service.dart';
@@ -35,8 +35,9 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
   late final Ticker _positionTicker;
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<int> _activeLine = ValueNotifier<int>(-1);
-  final ValueNotifier<Duration> _playbackPosition =
-      ValueNotifier<Duration>(Duration.zero);
+  final ValueNotifier<Duration> _playbackPosition = ValueNotifier<Duration>(
+    Duration.zero,
+  );
   TrackLyrics? _lyrics;
   bool _loading = true;
   String? _loadedTrackId;
@@ -153,18 +154,25 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
       // Scroll offsets are relative to the ListView's own content. Do not
       // add the status-bar / overlay inset here: it is already outside the list.
       const contentTop = 20.0;
-      final target = contentTop +
+      final target =
+          contentTop +
           (active * _lineExtent) -
           (_scroll.position.viewportDimension * .5);
       final offset = target
           .clamp(0.0, _scroll.position.maxScrollExtent)
           .toDouble();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _scroll.jumpTo(offset);
+        return;
+      }
       // Fixed-extent lazy rows make seeking to the active lyric cheap.
-      unawaited(_scroll.animateTo(
-        offset,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      ));
+      unawaited(
+        _scroll.animateTo(
+          offset,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        ),
+      );
     });
   }
 
@@ -211,24 +219,34 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
     List<LyricsLine> lines,
   ) {
     final distance = active < 0 ? 2 : (index - active).abs();
-    final opacity = distance == 0 ? 1.0 : distance == 1 ? .42 : .16;
-    final scale = distance == 0 ? 1.02 : distance == 1 ? .96 : .93;
+    final opacity = distance == 0
+        ? 1.0
+        : distance == 1
+        ? .42
+        : .16;
+    final scale = distance == 0
+        ? 1.02
+        : distance == 1
+        ? .96
+        : .93;
     final delay = math.min(index, 12) * .018;
-    final entrance = ((widget.progress - delay) / .72).clamp(0.0, 1.0).toDouble();
+    final entrance = ((widget.progress - delay) / .72)
+        .clamp(0.0, 1.0)
+        .toDouble();
     var fill = index < active ? 1.0 : 0.0;
     if (index == active) {
       final startMs = line.time.inMilliseconds;
       final nextMs = index + 1 < lines.length
           ? lines[index + 1].time.inMilliseconds
           : widget.player.currentTrack.duration.inMilliseconds;
-      final effectiveMs = position.inMilliseconds + _lyricsLeadIn.inMilliseconds;
+      final effectiveMs =
+          position.inMilliseconds + _lyricsLeadIn.inMilliseconds;
       // LRC содержит только тайминг начала каждой строки. Поэтому волна
       // проходит всю строку за интервал до следующего LRC-тimestamp, как в
       // эталонной реализации, а не обрывается через фиксированные 7 секунд.
       final intervalMs = (nextMs - startMs).clamp(200, 60000);
       final durationMs = math.min(intervalMs, _fallbackSweepMaxMs);
-      fill = ((effectiveMs - startMs) / durationMs)
-          .clamp(0.0, 1.0).toDouble();
+      fill = ((effectiveMs - startMs) / durationMs).clamp(0.0, 1.0).toDouble();
     }
 
     final baseStyle = TextStyle(
@@ -237,8 +255,13 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
       height: 1.22,
       fontWeight: distance == 0 ? FontWeight.w700 : FontWeight.w600,
     );
-    final totalDuration = math.max(1, widget.player.currentPlaybackDuration.inMilliseconds);
-    final seekFraction = (line.time.inMilliseconds / totalDuration).clamp(0.0, 1.0).toDouble();
+    final totalDuration = math.max(
+      1,
+      widget.player.currentPlaybackDuration.inMilliseconds,
+    );
+    final seekFraction = (line.time.inMilliseconds / totalDuration)
+        .clamp(0.0, 1.0)
+        .toDouble();
 
     return Opacity(
       opacity: opacity * entrance,
@@ -256,36 +279,43 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
                   // Overlapping timings must not light up two places at once.
                   var previousDone = true;
                   for (final syllable in line.syllables) {
-                    final characters = syllable.text.runes.toList(growable: false);
+                    final characters = syllable.text.runes.toList(
+                      growable: false,
+                    );
                     final durationMs = math.max(
                       1,
-                      syllable.end.inMilliseconds - syllable.start.inMilliseconds,
+                      syllable.end.inMilliseconds -
+                          syllable.start.inMilliseconds,
                     );
                     final progress = previousDone
                         ? ((position.inMilliseconds -
-                                    syllable.start.inMilliseconds) /
-                                durationMs)
-                            .clamp(0.0, 1.0)
-                            .toDouble()
+                                      syllable.start.inMilliseconds) /
+                                  durationMs)
+                              .clamp(0.0, 1.0)
+                              .toDouble()
                         : 0.0;
                     previousDone = progress >= 1;
-                    for (var characterIndex = 0;
-                        characterIndex < characters.length;
-                        characterIndex++) {
+                    for (
+                      var characterIndex = 0;
+                      characterIndex < characters.length;
+                      characterIndex++
+                    ) {
                       final reveal = LyricFill.softReveal(
                         progress,
                         characterIndex / math.max(1, characters.length),
                       );
-                      timedSpans.add(TextSpan(
-                        text: String.fromCharCode(characters[characterIndex]),
-                        style: TextStyle(
-                          color: Color.lerp(
-                            const Color(0xFF777777),
-                            Colors.white,
-                            reveal,
+                      timedSpans.add(
+                        TextSpan(
+                          text: String.fromCharCode(characters[characterIndex]),
+                          style: TextStyle(
+                            color: Color.lerp(
+                              const Color(0xFF777777),
+                              Colors.white,
+                              reveal,
+                            ),
                           ),
                         ),
-                      ));
+                      );
                     }
                   }
                   return Material(
@@ -310,9 +340,10 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
                 final plain = line.text;
                 // Measure with the same style and text scale the Text below
                 // uses, otherwise the rows wrap at different places.
-                final textStyle = (Theme.of(context).textTheme.bodyMedium ??
-                        const TextStyle())
-                    .merge(baseStyle);
+                final textStyle =
+                    (Theme.of(context).textTheme.bodyMedium ??
+                            const TextStyle())
+                        .merge(baseStyle);
                 final characters = [
                   for (final rune in plain.runes) String.fromCharCode(rune),
                 ];
@@ -346,8 +377,8 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
                           index < active
                               ? 1
                               : index > active
-                                  ? 0
-                                  : lyricFill.reveal(i, fill),
+                              ? 0
+                              : lyricFill.reveal(i, fill),
                         ),
                       ),
                     ),
@@ -432,37 +463,37 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
       builder: (context, active, _) => ValueListenableBuilder<Duration>(
         valueListenable: _playbackPosition,
         builder: (context, position, _) => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.transparent,
-            Colors.white,
-            Colors.white,
-            Colors.transparent,
-          ],
-          stops: [0, .12, .88, 1],
-        ).createShader(bounds),
-        child: ListView.builder(
-          controller: _scroll,
-          physics: const ClampingScrollPhysics(),
-          itemExtent: _lineExtent,
-          padding: EdgeInsets.fromLTRB(
-            24,
-            20,
-            24,
-            MediaQuery.sizeOf(context).height * .48,
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+            stops: [0, .12, .88, 1],
+          ).createShader(bounds),
+          child: ListView.builder(
+            controller: _scroll,
+            physics: const ClampingScrollPhysics(),
+            itemExtent: _lineExtent,
+            padding: EdgeInsets.fromLTRB(
+              24,
+              20,
+              24,
+              MediaQuery.sizeOf(context).height * .48,
+            ),
+            itemCount: lyrics.synced.length,
+            itemBuilder: (context, index) => _lyricLine(
+              lyrics.synced[index],
+              index,
+              active,
+              position,
+              lyrics.synced,
+            ),
           ),
-          itemCount: lyrics.synced.length,
-          itemBuilder: (context, index) => _lyricLine(
-            lyrics.synced[index],
-            index,
-            active,
-            position,
-            lyrics.synced,
-          ),
-        ),
         ),
       ),
     );
@@ -481,57 +512,57 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
         ),
         child: Stack(
           fit: StackFit.expand,
-        children: [
-          Positioned.fill(child: _backdrop()),
-          Positioned(
-            top: top + 14,
-            left: 82,
-            right: 68,
-            height: 48,
-            child: Opacity(
-              opacity: (widget.progress - .15).clamp(0.0, 1.0).toDouble(),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+          children: [
+            Positioned.fill(child: _backdrop()),
+            Positioned(
+              top: top + 14,
+              left: 82,
+              right: 68,
+              height: 48,
+              child: Opacity(
+                opacity: (widget.progress - .15).clamp(0.0, 1.0).toDouble(),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Text(
-                      track.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
+                      Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned.fill(top: top + 70, child: _lyricsContent()),
-          Positioned(
-            top: top + 10,
-            left: 12,
-            width: 60,
-            height: 52,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onClose,
-              child: const SizedBox.expand(),
+            Positioned.fill(top: top + 70, child: _lyricsContent()),
+            Positioned(
+              top: top + 10,
+              left: 12,
+              width: 60,
+              height: 52,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onClose,
+                child: const SizedBox.expand(),
+              ),
             ),
-          ),
           ],
         ),
       ),

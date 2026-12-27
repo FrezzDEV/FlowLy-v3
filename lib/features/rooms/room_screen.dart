@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/flowly_accent.dart';
@@ -39,7 +39,8 @@ class _RoomScreenState extends State<RoomScreen> {
     final messenger = ScaffoldMessenger.of(context);
     if (name.isEmpty) {
       messenger.showSnackBar(
-          const SnackBar(content: Text('Напишите, как вас зовут.')));
+        const SnackBar(content: Text('Напишите, как вас зовут.')),
+      );
       return;
     }
     setState(() => _busy = true);
@@ -76,42 +77,42 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   List<Widget> _entrance(RoomService rooms) => [
-        const Text(
-          'Один создаёт комнату, остальные входят по коду. Музыка у всех '
-          'играет как у хозяина, а треки в очередь может предлагать каждый.',
-          style: TextStyle(color: Colors.white60, height: 1.4),
-        ),
-        if (rooms.message != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(rooms.message!),
-          ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _name,
-          maxLength: 40,
-          decoration: flowLyInput('Ваше имя'),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _busy ? null : () => _enter(rooms.create),
-          child: const Text('Создать комнату'),
-        ),
-        const SizedBox(height: 28),
-        TextField(
-          controller: _code,
-          maxLength: 6,
-          textCapitalization: TextCapitalization.characters,
-          decoration: flowLyInput('Код комнаты'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: _busy
-              ? null
-              : () => _enter((name) => rooms.join(_code.text, name)),
-          child: const Text('Войти по коду'),
-        ),
-      ];
+    const Text(
+      'Один создаёт комнату, остальные входят по коду. Музыка у всех '
+      'играет как у хозяина, а треки в очередь может предлагать каждый.',
+      style: TextStyle(color: Colors.white60, height: 1.4),
+    ),
+    if (rooms.message != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text(rooms.message!),
+      ),
+    const SizedBox(height: 16),
+    TextField(
+      controller: _name,
+      maxLength: 40,
+      decoration: flowLyInput('Ваше имя'),
+    ),
+    const SizedBox(height: 8),
+    FilledButton(
+      onPressed: _busy ? null : () => _enter(rooms.create),
+      child: const Text('Создать комнату'),
+    ),
+    const SizedBox(height: 28),
+    TextField(
+      controller: _code,
+      maxLength: 6,
+      textCapitalization: TextCapitalization.characters,
+      decoration: flowLyInput('Код комнаты'),
+    ),
+    const SizedBox(height: 8),
+    OutlinedButton(
+      onPressed: _busy
+          ? null
+          : () => _enter((name) => rooms.join(_code.text, name)),
+      child: const Text('Войти по коду'),
+    ),
+  ];
 
   List<Widget> _room(RoomService rooms, RoomState state) {
     final player = PlayerController.instance;
@@ -119,9 +120,7 @@ class _RoomScreenState extends State<RoomScreen> {
       if (state.isHost)
         ...player.queue.skip(player.currentQueueIndex + 1).take(20)
       else
-        ...state.upcoming
-            .map(player.trackFromShared)
-            .whereType<PlayerTrack>(),
+        ...state.upcoming.map(player.trackFromShared).whereType<PlayerTrack>(),
     ];
     final current = state.isHost
         ? player.currentTrack
@@ -139,18 +138,22 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
       const SizedBox(height: 8),
       FilledButton.icon(
-        onPressed: () => SharePlus.instance.share(ShareParams(
-          title: 'FlowLy',
-          text: 'Слушаем вместе в FlowLy. Код комнаты: ${state.code}',
-        )),
+        onPressed: () => SharePlus.instance.share(
+          ShareParams(
+            title: 'FlowLy',
+            text: 'Слушаем вместе в FlowLy. Код комнаты: ${state.code}',
+          ),
+        ),
         icon: const Icon(Icons.person_add_rounded),
         label: const Text('Пригласить друзей'),
       ),
       if (rooms.message != null)
         Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Text(rooms.message!,
-              style: const TextStyle(color: Colors.white60)),
+          child: Text(
+            rooms.message!,
+            style: const TextStyle(color: Colors.white60),
+          ),
         ),
       _title('Участники'),
       for (final member in state.members)
@@ -163,9 +166,11 @@ class _RoomScreenState extends State<RoomScreen> {
               : null,
         ),
       _title('Сейчас играет'),
-      Text(current == null || current.title.isEmpty
-          ? 'Хозяин ещё ничего не включил.'
-          : '${current.artist} — ${current.title}'),
+      Text(
+        current == null || current.title.isEmpty
+            ? 'Хозяин ещё ничего не включил.'
+            : '${current.artist} — ${current.title}',
+      ),
       _title('Общая очередь'),
       if (!state.isHost)
         const Padding(
@@ -179,10 +184,16 @@ class _RoomScreenState extends State<RoomScreen> {
       for (final track in shown)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title:
-              Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(track.artist,
-              maxLines: 1, overflow: TextOverflow.ellipsis),
+          title: Text(
+            track.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            track.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       const SizedBox(height: 20),
       OutlinedButton(
@@ -193,8 +204,10 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Widget _title(String text) => Padding(
-        padding: const EdgeInsets.only(top: 24, bottom: 8),
-        child: Text(text,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-      );
+    padding: const EdgeInsets.only(top: 24, bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+    ),
+  );
 }

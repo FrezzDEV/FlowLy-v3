@@ -4,7 +4,7 @@ library;
 
 import 'dart:async';
 
-import 'player_controller.dart';
+import 'models.dart';
 
 /// One recommendation source. It may throw; a failed source is skipped.
 typedef RadioSource = Future<List<PlayerTrack>> Function();
@@ -150,12 +150,17 @@ bool isSameRecording({
   required String wantedArtist,
   required Duration wantedDuration,
 }) {
-  String clean(String value, String by) => normalizeTrackText(value
-      .replaceAll(_credits, '')
-      .replaceFirst(
-        RegExp('^\\s*${RegExp.escape(by)}\\s*[-–—]\\s*', caseSensitive: false),
-        '',
-      ));
+  String clean(String value, String by) => normalizeTrackText(
+    value
+        .replaceAll(_credits, '')
+        .replaceFirst(
+          RegExp(
+            '^\\s*${RegExp.escape(by)}\\s*[-–—]\\s*',
+            caseSensitive: false,
+          ),
+          '',
+        ),
+  );
 
   final wantedBy = primaryArtist(wantedArtist);
   if (clean(title, wantedBy) != clean(wantedTitle, wantedBy)) return false;

@@ -3,7 +3,7 @@
 /// tested in isolation.
 library;
 
-import 'player_controller.dart';
+import 'models.dart';
 import 'radio_queue.dart';
 
 /// Tracks found for one favorite artist.
@@ -48,20 +48,19 @@ class FavoriteArtistPool {
   int _cursor = 0;
 
   Iterable<ArtistCatalog> get catalogs => [
-        for (final name in _names)
-          if (_catalogs[name.toLowerCase()] != null)
-            _catalogs[name.toLowerCase()]!,
-      ];
+    for (final name in _names)
+      if (_catalogs[name.toLowerCase()] != null) _catalogs[name.toLowerCase()]!,
+  ];
 
   /// Own songs of the favorites, one artist at a time.
   List<PlayerTrack> get tracks => uniqueTracks(
-        interleaveTracks([for (final item in catalogs) item.tracks]),
-      );
+    interleaveTracks([for (final item in catalogs) item.tracks]),
+  );
 
   List<PlayerTrack> get related => uniqueTracks(
-        interleaveTracks([for (final item in catalogs) item.related]),
-        exclude: tracks,
-      );
+    interleaveTracks([for (final item in catalogs) item.related]),
+    exclude: tracks,
+  );
 
   /// Sets the selection. Removed artists lose their tracks immediately.
   void select(Iterable<String> names) {
@@ -100,24 +99,27 @@ class FavoriteArtistPool {
     if (due.isEmpty) return;
     // Rotate, so that a long list is eventually covered even with failures.
     final start = _cursor % due.length;
-    final batch = [...due.sublist(start), ...due.sublist(0, start)]
-        .take(artistsPerRefresh)
-        .toList();
+    final batch = [
+      ...due.sublist(start),
+      ...due.sublist(0, start),
+    ].take(artistsPerRefresh).toList();
     _cursor += batch.length;
 
-    await Future.wait(batch.map((name) async {
-      try {
-        final catalog = await load(name);
-        final key = name.toLowerCase();
-        // The artist may have been removed while loading.
-        if (!_names.any((item) => item.toLowerCase() == key)) return;
-        if (catalog.tracks.isEmpty && catalog.related.isEmpty) return;
-        _catalogs[key] = catalog;
-        onChanged?.call();
-      } catch (_) {
-        // Optional source; playback must not depend on it.
-      }
-    }));
+    await Future.wait(
+      batch.map((name) async {
+        try {
+          final catalog = await load(name);
+          final key = name.toLowerCase();
+          // The artist may have been removed while loading.
+          if (!_names.any((item) => item.toLowerCase() == key)) return;
+          if (catalog.tracks.isEmpty && catalog.related.isEmpty) return;
+          _catalogs[key] = catalog;
+          onChanged?.call();
+        } catch (_) {
+          // Optional source; playback must not depend on it.
+        }
+      }),
+    );
   }
 }
 
@@ -148,7 +150,8 @@ List<PlayerTrack> blendFavorites({
 
   while (result.length < limit) {
     // Positions 1, 2 and 4 of every five belong to favorites.
-    final wantsOwn = const {0, 1, 3}.contains(result.length % 5) &&
+    final wantsOwn =
+        const {0, 1, 3}.contains(result.length % 5) &&
         ownCount < (limit * 0.6).floor();
     var next = take(wantsOwn ? own : rest);
     var isOwn = wantsOwn;
@@ -237,7 +240,9 @@ bool isExcludedVersion(PlayerTrack track, Set<String> excludedTags) {
       .map((match) => match.group(1) ?? match.group(2) ?? '')
       .join(' ');
   final haystack = ' ${normalizeTrackText(parts)} ';
-  return excludedTags.any((tag) =>
-      (_tagWords[tag] ?? const <String>[])
-          .any((word) => haystack.contains(' $word ')));
+  return excludedTags.any(
+    (tag) => (_tagWords[tag] ?? const <String>[]).any(
+      (word) => haystack.contains(' $word '),
+    ),
+  );
 }

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Маршрут с круговым раскрытием, не зависящим от содержимого страницы.
 class CircleRevealRoute<T> extends PageRouteBuilder<T> {
@@ -11,43 +11,39 @@ class CircleRevealRoute<T> extends PageRouteBuilder<T> {
     this.backgroundColor,
     this.disableAnimations = false,
   }) : super(
-          opaque: true,
-          allowSnapshotting: true,
-          transitionDuration: Duration(
-            milliseconds: disableAnimations ? 150 : 700,
-          ),
-          reverseTransitionDuration: Duration(
-            milliseconds: disableAnimations ? 150 : 560,
-          ),
-          pageBuilder: (context, animation, secondaryAnimation) => page,
-          transitionsBuilder: (
-            context,
-            animation,
-            secondaryAnimation,
-            child,
-          ) {
-            final reduceMotion = disableAnimations ||
-                (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+         opaque: true,
+         allowSnapshotting: true,
+         transitionDuration: Duration(
+           milliseconds: disableAnimations ? 150 : 700,
+         ),
+         reverseTransitionDuration: Duration(
+           milliseconds: disableAnimations ? 150 : 560,
+         ),
+         pageBuilder: (context, animation, secondaryAnimation) => page,
+         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+           final reduceMotion =
+               disableAnimations ||
+               (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
 
-            if (reduceMotion) {
-              return FadeTransition(
-                opacity: CurvedAnimation(
-                  parent: animation,
-                  curve: Curves.easeInOut,
-                ),
-                child: child,
-              );
-            }
+           if (reduceMotion) {
+             return FadeTransition(
+               opacity: CurvedAnimation(
+                 parent: animation,
+                 curve: Curves.easeInOut,
+               ),
+               child: child,
+             );
+           }
 
-            return _CircleRevealTransition(
-              animation: animation,
-              origin: origin,
-              backButtonKey: backButtonKey,
-              backgroundColor: backgroundColor,
-              child: child,
-            );
-          },
-        );
+           return _CircleRevealTransition(
+             animation: animation,
+             origin: origin,
+             backButtonKey: backButtonKey,
+             backgroundColor: backgroundColor,
+             child: child,
+           );
+         },
+       );
 
   final Widget page;
 
@@ -136,9 +132,7 @@ class _CircleRevealTransitionState extends State<_CircleRevealTransition> {
 
     if (renderObject is RenderBox && renderObject.hasSize) {
       // При выходе круг схлопывается к глобальному центру кнопки «назад».
-      return renderObject.localToGlobal(
-        renderObject.size.center(Offset.zero),
-      );
+      return renderObject.localToGlobal(renderObject.size.center(Offset.zero));
     }
 
     // Если ключ не задан или кнопка ещё недоступна, схлопываем к origin.
@@ -165,14 +159,12 @@ class _CircleRevealTransitionState extends State<_CircleRevealTransition> {
       animation: widget.animation,
       builder: (context, _) {
         // forward — раскрываем круг от origin; reverse — сжимаем его к кнопке.
-        final isExiting =
-            widget.animation.status == AnimationStatus.reverse;
+        final isExiting = widget.animation.status == AnimationStatus.reverse;
         final center = isExiting
             ? (_exitCenter ?? _resolveExitCenter())
             : widget.origin;
         final size = MediaQuery.sizeOf(context);
-        final rawProgress =
-            widget.animation.value.clamp(0.0, 1.0).toDouble();
+        final rawProgress = widget.animation.value.clamp(0.0, 1.0).toDouble();
         final progress = Curves.easeInOutCubic.transform(rawProgress);
         final radius = _maxRadius(size, center) * progress;
 
@@ -180,10 +172,9 @@ class _CircleRevealTransitionState extends State<_CircleRevealTransition> {
         if (isExiting) {
           // Содержимое гаснет за первые 240 мс из 560 мс обратного перехода.
           const fadeWindow = 240 / 560;
-          final fadeProgress =
-              ((rawProgress - (1 - fadeWindow)) / fadeWindow)
-                  .clamp(0.0, 1.0)
-                  .toDouble();
+          final fadeProgress = ((rawProgress - (1 - fadeWindow)) / fadeWindow)
+              .clamp(0.0, 1.0)
+              .toDouble();
           opacity = Curves.easeOut.transform(fadeProgress);
         }
 
@@ -212,8 +203,7 @@ class _CircleClipper extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    return Path()
-      ..addOval(Rect.fromCircle(center: center, radius: radius));
+    return Path()..addOval(Rect.fromCircle(center: center, radius: radius));
   }
 
   @override

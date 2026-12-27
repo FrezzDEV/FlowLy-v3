@@ -1,7 +1,9 @@
+import 'local_import.dart';
+import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/ui/library_gradients.dart';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../rooms/room_screen.dart';
 import '../../core/theme/flowly_accent.dart';
@@ -37,7 +39,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
           PlayerController.downloadsPlaylistId,
         )!;
         final customPlaylists = controller.playlists
-            .where((playlist) => !playlist.isSystem && !playlist.id.startsWith('saved_album_'))
+            .where(
+              (playlist) =>
+                  !playlist.isSystem && !playlist.id.startsWith('saved_album_'),
+            )
             .toList();
         final savedAlbums = controller.playlists
             .where((playlist) => playlist.id.startsWith('saved_album_'))
@@ -48,29 +53,43 @@ class _LibraryScreenState extends State<LibraryScreen> {
         for (final track in PlayerController.catalog) {
           final artistKey =
               track.deezerArtistId?.toString() ?? track.artist.toLowerCase();
-          final albumKey = track.deezerAlbumId?.toString() ??
+          final albumKey =
+              track.deezerAlbumId?.toString() ??
               '${track.album.toLowerCase()}|${track.artist.toLowerCase()}';
           tracksByArtist.putIfAbsent(artistKey, () => []).add(track);
           tracksByAlbum.putIfAbsent(albumKey, () => []).add(track);
         }
         final artists = tracksByArtist.keys.toList()
-          ..sort((a, b) => tracksByArtist[a]!.first.artist
-              .compareTo(tracksByArtist[b]!.first.artist));
+          ..sort(
+            (a, b) => tracksByArtist[a]!.first.artist.compareTo(
+              tracksByArtist[b]!.first.artist,
+            ),
+          );
         final albums = tracksByAlbum.keys.toList()
-          ..sort((a, b) => tracksByAlbum[a]!.first.album
-              .compareTo(tracksByAlbum[b]!.first.album));
+          ..sort(
+            (a, b) => tracksByAlbum[a]!.first.album.compareTo(
+              tracksByAlbum[b]!.first.album,
+            ),
+          );
 
         return SafeArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             children: [
-              const Text(
-                'Библиотека',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.5,
-                ),
+              const Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Библиотека',
+                      style: TextStyle(
+                        fontSize: ui.bold ? 34 : 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.5,
+                      ),
+                    ),
+                  ),
+                  ImportAudio(),
+                ],
               ),
               const SizedBox(height: 16),
               Wrap(
@@ -167,7 +186,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     draggablePlayerKey.currentState?.close();
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                          builder: (_) => const RoomScreen()),
+                        builder: (_) => const RoomScreen(),
+                      ),
                     );
                   },
                 ),
@@ -260,21 +280,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       tracksByAlbum[albumKey]!,
                       position,
                       imageUrl: tracksByAlbum[albumKey]!.first.imageUrl,
-                      trackCount: tracksByAlbum[albumKey]!.first.albumTrackCount,
+                      trackCount:
+                          tracksByAlbum[albumKey]!.first.albumTrackCount,
                       albumId: tracksByAlbum[albumKey]!.first.deezerAlbumId,
                     ),
                   ),
                 for (final album in savedAlbums)
                   _LibraryRow(
                     Icons.bookmark_rounded,
-                    album.tracks.isNotEmpty ? album.tracks.first.color : const Color(0xFF343943),
+                    album.tracks.isNotEmpty
+                        ? album.tracks.first.color
+                        : const Color(0xFF343943),
                     album.name,
                     '${album.tracks.length} треков · сохранено',
-                    networkImageUrl: album.tracks.isNotEmpty ? album.tracks.first.imageUrl : null,
+                    networkImageUrl: album.tracks.isNotEmpty
+                        ? album.tracks.first.imageUrl
+                        : null,
                     onTapAt: (position) => _openCollection(
-                      context, album.name, album.tracks, position,
-                      imageUrl: album.tracks.isNotEmpty ? album.tracks.first.imageUrl : null,
-                      albumId: int.tryParse(album.id.replaceFirst('saved_album_', '')),
+                      context,
+                      album.name,
+                      album.tracks,
+                      position,
+                      imageUrl: album.tracks.isNotEmpty
+                          ? album.tracks.first.imageUrl
+                          : null,
+                      albumId: int.tryParse(
+                        album.id.replaceFirst('saved_album_', ''),
+                      ),
                     ),
                   ),
               ],
@@ -304,11 +336,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  void _openArtist(BuildContext context, PlayerTrack track, Offset tapPosition) {
+  void _openArtist(
+    BuildContext context,
+    PlayerTrack track,
+    Offset tapPosition,
+  ) {
     final artistId = track.deezerArtistId;
     if (artistId == null) {
-      _openCollection(context, track.artist, [track], tapPosition,
-          imageUrl: track.artistImageUrl ?? track.imageUrl);
+      _openCollection(
+        context,
+        track.artist,
+        [track],
+        tapPosition,
+        imageUrl: track.artistImageUrl ?? track.imageUrl,
+      );
       return;
     }
     final backButtonKey = GlobalKey();
@@ -359,18 +400,29 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Chip(
-          label: Text(label),
-          backgroundColor: selected
-              ? FlowLyAccent.color.withValues(alpha: .18)
-              : const Color(0xFF1A1C20),
-          side: BorderSide(
-            color: selected ? FlowLyAccent.color : Colors.white12,
-          ),
+    borderRadius: BorderRadius.circular(20),
+    onTap: onTap,
+    child: Chip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontWeight: ui.classic ? null : FontWeight.w700,
+          color: ui.bold && selected ? Colors.black : null,
         ),
-      );
+      ),
+      shape: ui.classic
+          ? null
+          : ui.bold
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))
+          : const StadiumBorder(),
+      backgroundColor: selected
+          ? ui.bold
+                ? ui.brand
+                : FlowLyAccent.color.withValues(alpha: .18)
+          : const Color(0xFF1A1C20),
+      side: BorderSide(color: selected ? FlowLyAccent.color : Colors.white12),
+    ),
+  );
 }
 
 class _LibraryRow extends StatelessWidget {
@@ -408,23 +460,41 @@ class _LibraryRow extends StatelessWidget {
       onTapDown: (details) => tapPosition = details.globalPosition,
       onTap: () {
         if (onTapAt != null) {
-          onTapAt!(tapPosition ?? Offset(
-            MediaQuery.sizeOf(context).width / 2,
-            MediaQuery.sizeOf(context).height / 2,
-          ));
+          onTapAt!(
+            tapPosition ??
+                Offset(
+                  MediaQuery.sizeOf(context).width / 2,
+                  MediaQuery.sizeOf(context).height / 2,
+                ),
+          );
         } else {
           onTap?.call();
         }
       },
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        shape: ui.classic
+            ? null
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ui.bold ? 4 : 20),
+              ),
+        tileColor: ui.classic ? null : ui.surface,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: ui.classic ? 2 : 12,
+          vertical: ui.refreshed ? 6 : 2,
+        ),
         leading: Container(
           width: 52,
           height: 52,
           decoration: BoxDecoration(
             color: color,
             gradient: gradient,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(
+              ui.bold
+                  ? 4
+                  : ui.refreshed
+                  ? 20
+                  : 14,
+            ),
           ),
           child: networkImageUrl != null && networkImageUrl!.isNotEmpty
               ? ClipRRect(
@@ -434,13 +504,14 @@ class _LibraryRow extends StatelessWidget {
                     width: 52,
                     height: 52,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Icon(icon, size: 27, color: Colors.white),
+                    errorBuilder: (_, __, ___) =>
+                        Icon(icon, size: 27, color: Colors.white),
                   ),
                 )
               : imagePath == null
               ? (useSkeletonWhenNoImage
-                  ? const FlowLyArtworkSkeleton(size: 52, radius: 14)
-                  : Icon(icon, size: 27, color: Colors.white))
+                    ? const FlowLyArtworkSkeleton(size: 52, radius: 14)
+                    : Icon(icon, size: 27, color: Colors.white))
               : ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: Image.file(
@@ -470,7 +541,11 @@ class _LibraryRow extends StatelessWidget {
             if (isBookmarked)
               const Padding(
                 padding: EdgeInsets.only(right: 8),
-                child: Icon(Icons.bookmark_rounded, color: Colors.white70, size: 18),
+                child: Icon(
+                  Icons.bookmark_rounded,
+                  color: Colors.white70,
+                  size: 18,
+                ),
               ),
             const Icon(Icons.chevron_right_rounded, color: Colors.white38),
           ],

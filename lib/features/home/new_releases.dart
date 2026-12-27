@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/deezer/deezer_service.dart';
 import '../../core/data/metadata/cover_url.dart';
@@ -42,13 +42,15 @@ List<Release> pickReleases(
     if (date.isAfter(now) || now.difference(date) > maxAge) continue;
     if (!seen.add(id)) continue;
     final by = row['artist'];
-    result.add(Release(
-      id: id,
-      title: title,
-      artist: by is Map ? '${by['name'] ?? artist}' : artist,
-      cover: highResCover('${row['cover_xl'] ?? row['cover_big'] ?? ''}'),
-      date: date,
-    ));
+    result.add(
+      Release(
+        id: id,
+        title: title,
+        artist: by is Map ? '${by['name'] ?? artist}' : artist,
+        cover: highResCover('${row['cover_xl'] ?? row['cover_big'] ?? ''}'),
+        date: date,
+      ),
+    );
   }
   result.sort((a, b) => b.date.compareTo(a.date));
   return result;
@@ -87,16 +89,17 @@ Future<List<Release>> _loadReleases() async {
   final now = DateTime.now();
   Future<List<Release>> albumsOf(int id, String name) async {
     try {
-      final albums =
-          await DeezerService.instance.fetchArtistAlbums(id, limit: 50);
+      final albums = await DeezerService.instance.fetchArtistAlbums(
+        id,
+        limit: 50,
+      );
       return pickReleases(albums, now: now, artist: name).take(3).toList();
     } catch (_) {
       return const [];
     }
   }
 
-  final followed =
-      PlayerController.instance.favoriteArtists.take(8).toList();
+  final followed = PlayerController.instance.favoriteArtists.take(8).toList();
   if (followed.isEmpty) {
     try {
       return pickReleases(
@@ -108,20 +111,21 @@ Future<List<Release>> _loadReleases() async {
     }
   }
 
-  final artists = await Future.wait(followed.map((name) async {
-    try {
-      final artist = await TrackMetadataService.instance
-          .resolveArtist(ArtistCredit(name));
-      return artist.id == null ? null : (id: artist.id!, name: artist.name);
-    } catch (_) {
-      return null;
-    }
-  }));
+  final artists = await Future.wait(
+    followed.map((name) async {
+      try {
+        final artist = await TrackMetadataService.instance.resolveArtist(
+          ArtistCredit(name),
+        );
+        return artist.id == null ? null : (id: artist.id!, name: artist.name);
+      } catch (_) {
+        return null;
+      }
+    }),
+  );
   final found = artists.whereType<({int id, String name})>().toList();
 
-  Future<List<Release>> newestOf(
-    List<({int id, String name})> list,
-  ) async {
+  Future<List<Release>> newestOf(List<({int id, String name})> list) async {
     final releases = await Future.wait(
       list.map((artist) => albumsOf(artist.id, artist.name)),
     );
@@ -130,21 +134,25 @@ Future<List<Release>> _loadReleases() async {
   }
 
   final mine = await newestOf(found);
-  final related = await Future.wait(found.map((artist) async {
-    try {
-      return await DeezerService.instance
-          .fetchRelatedArtists(artist.id, limit: 5);
-    } catch (_) {
-      return const <Map<String, dynamic>>[];
-    }
-  }));
+  final related = await Future.wait(
+    found.map((artist) async {
+      try {
+        return await DeezerService.instance.fetchRelatedArtists(
+          artist.id,
+          limit: 5,
+        );
+      } catch (_) {
+        return const <Map<String, dynamic>>[];
+      }
+    }),
+  );
   final similar = await newestOf(pickSimilar(related, followed));
 
   final ids = <int>{};
-  return [...mine, ...similar]
-      .where((release) => ids.add(release.id))
-      .take(20)
-      .toList();
+  return [
+    ...mine,
+    ...similar,
+  ].where((release) => ids.add(release.id)).take(20).toList();
 }
 
 /// "Новинки" on the home screen. Hidden until something is loaded.
@@ -199,28 +207,30 @@ class _NewReleasesSectionState extends State<NewReleasesSection> {
     try {
       final rows = await DeezerService.instance.fetchAlbumTracks(release.id);
       final tracks = rows
-          .map((item) => PlayerTrack(
-                title: item.title,
-                artist: item.artist,
-                album: release.title,
-                color: const Color(0xFF343943),
-                icon: Icons.music_note_rounded,
-                duration: Duration(seconds: item.durationSeconds),
-                imageUrl: release.cover.isEmpty ? null : release.cover,
-                deezerId: item.id,
-                previewUrl: item.previewUrl.isEmpty ? null : item.previewUrl,
-                deezerLink: item.link,
-                deezerArtistId: item.artistId,
-                deezerAlbumId: release.id,
-              ))
+          .map(
+            (item) => PlayerTrack(
+              title: item.title,
+              artist: item.artist,
+              album: release.title,
+              color: const Color(0xFF343943),
+              icon: Icons.music_note_rounded,
+              duration: Duration(seconds: item.durationSeconds),
+              imageUrl: release.cover.isEmpty ? null : release.cover,
+              deezerId: item.id,
+              previewUrl: item.previewUrl.isEmpty ? null : item.previewUrl,
+              deezerLink: item.link,
+              deezerArtistId: item.artistId,
+              deezerAlbumId: release.id,
+            ),
+          )
           .toList();
       if (tracks.isEmpty) return;
       await PlayerController.instance.playTrack(tracks.first, queue: tracks);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось открыть релиз')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Не удалось открыть релиз')));
     }
   }
 
@@ -267,7 +277,9 @@ class _NewReleasesSectionState extends State<NewReleasesSection> {
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) =>
                                 const FlowLyArtworkSkeleton(
-                                    size: 154, radius: 16),
+                                  size: 154,
+                                  radius: 16,
+                                ),
                           ),
                         ),
                         const SizedBox(height: 7),
@@ -276,14 +288,18 @@ class _NewReleasesSectionState extends State<NewReleasesSection> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         Text(
                           release.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 12, color: Color(0xFFA5A6AC)),
+                            fontSize: 12,
+                            color: Color(0xFFA5A6AC),
+                          ),
                         ),
                       ],
                     ),

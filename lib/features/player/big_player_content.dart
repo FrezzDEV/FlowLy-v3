@@ -1,10 +1,11 @@
+import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/data/metadata/ai_labels.dart';
 import '../../core/ui/download_ring.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -49,10 +50,10 @@ class BigPlayerContent extends StatefulWidget {
   final ValueChanged<ArtistCredit> onOpenArtist;
 
   @override
-  State<BigPlayerContent> createState() => _BigPlayerContentState();
+  State<BigPlayerContent> createState() => BigPlayerContentState();
 }
 
-class _BigPlayerContentState extends State<BigPlayerContent>
+class BigPlayerContentState extends State<BigPlayerContent>
     with TickerProviderStateMixin {
   static const _downloadDuration = Duration(milliseconds: 1300);
 
@@ -116,11 +117,11 @@ class _BigPlayerContentState extends State<BigPlayerContent>
       math.max(1.0, _player.currentPlaybackDuration.inMilliseconds / 1000.0);
 
   Track _trackFor(PlayerTrack source) => Track(
-        source.title,
-        source.artist,
-        id: source.deezerId?.toString() ?? '${source.title}|${source.artist}',
-        playerTrack: source,
-      );
+    source.title,
+    source.artist,
+    id: source.deezerId?.toString() ?? '${source.title}|${source.artist}',
+    playerTrack: source,
+  );
 
   @override
   void initState() {
@@ -136,13 +137,17 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     );
     _popAnim = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween(begin: 1.0, end: 1.3)
-            .chain(CurveTween(curve: const Cubic(.3, 1.6, .5, 1))),
+        tween: Tween(
+          begin: 1.0,
+          end: 1.3,
+        ).chain(CurveTween(curve: const Cubic(.3, 1.6, .5, 1))),
         weight: 45,
       ),
       TweenSequenceItem(
-        tween: Tween(begin: 1.3, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 1.3,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 55,
       ),
     ]).animate(_pop);
@@ -163,14 +168,16 @@ class _BigPlayerContentState extends State<BigPlayerContent>
 
     _player.addListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(widget.active);
-    _downloaded.addAll(_player.savedTracks.map(
-      (item) => item.deezerId?.toString() ?? '${item.title}|${item.artist}',
-    ));
-    for (final item in _player
-            .playlistById(PlayerController.favoritesPlaylistId)
-            ?.tracks ??
-        const <PlayerTrack>[]) {
-      _likes[item.deezerId?.toString() ?? '${item.title}|${item.artist}'] = true;
+    _downloaded.addAll(
+      _player.savedTracks.map(
+        (item) => item.deezerId?.toString() ?? '${item.title}|${item.artist}',
+      ),
+    );
+    for (final item
+        in _player.playlistById(PlayerController.favoritesPlaylistId)?.tracks ??
+            const <PlayerTrack>[]) {
+      _likes[item.deezerId?.toString() ?? '${item.title}|${item.artist}'] =
+          true;
     }
 
     _ticker = createTicker(_onTick);
@@ -187,13 +194,11 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     if (reduce == _reduceMotion) return;
     _reduceMotion = reduce;
     final short = reduce ? Duration.zero : const Duration(milliseconds: 200);
-    _pop.duration =
-        reduce ? Duration.zero : const Duration(milliseconds: 380);
+    _pop.duration = reduce ? Duration.zero : const Duration(milliseconds: 380);
     _ring.duration = reduce ? Duration.zero : _downloadDuration;
     _arrowController.duration = short;
     _doneController.duration = short;
-    _del.duration =
-        reduce ? Duration.zero : const Duration(milliseconds: 1250);
+    _del.duration = reduce ? Duration.zero : const Duration(milliseconds: 1250);
   }
 
   @override
@@ -204,7 +209,8 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     if (widget.active) {
       // Re-sync to the internal playback clock after the mini-player was active.
       _t = (_player.progress * _durationSeconds)
-          .clamp(0.0, _durationSeconds).toDouble();
+          .clamp(0.0, _durationSeconds)
+          .toDouble();
       _shown = _t;
       _shownPosition.value = _shown;
       _player.setExternalPlaybackClock(true);
@@ -223,7 +229,8 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     if (dt <= 0) return;
 
     _t = (_player.progress * _durationSeconds)
-        .clamp(0.0, _durationSeconds).toDouble();
+        .clamp(0.0, _durationSeconds)
+        .toDouble();
     _shown += (_t - _shown) * math.min(1.0, dt * 12.0).toDouble();
     _shownPosition.value = _shown.clamp(0.0, _durationSeconds).toDouble();
   }
@@ -238,7 +245,8 @@ class _BigPlayerContentState extends State<BigPlayerContent>
       }
       _track = next;
       _t = (_player.progress * _durationSeconds)
-          .clamp(0.0, _durationSeconds).toDouble();
+          .clamp(0.0, _durationSeconds)
+          .toDouble();
       _shown = _t;
       _shownPosition.value = _shown;
       _refreshLike();
@@ -254,8 +262,7 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     if (_syncDownloadsFromLibrary()) _refreshDownload();
   }
 
-  bool _isFavorite(Track track) =>
-      _player.isTrackFavorite(track.playerTrack);
+  bool _isFavorite(Track track) => _player.isTrackFavorite(track.playerTrack);
 
   void _refreshLike() {
     final liked = _isFavorite(_track);
@@ -268,21 +275,27 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     setState(() => _likes[_track.id] = liked);
     _pop.forward(from: 0);
     if (liked) {
-      unawaited(_player.addTrackToPlaylist(
-        PlayerController.favoritesPlaylistId,
-        _track.playerTrack,
-      ));
+      unawaited(
+        _player.addTrackToPlaylist(
+          PlayerController.favoritesPlaylistId,
+          _track.playerTrack,
+        ),
+      );
     } else {
-      unawaited(_player.removeTrackFromPlaylist(
-        PlayerController.favoritesPlaylistId,
-        _track.playerTrack,
-      ));
+      unawaited(
+        _player.removeTrackFromPlaylist(
+          PlayerController.favoritesPlaylistId,
+          _track.playerTrack,
+        ),
+      );
     }
   }
 
   bool _syncDownloadsFromLibrary() {
     final fromLibrary = _player.savedTracks
-        .map((item) => item.deezerId?.toString() ?? '${item.title}|${item.artist}')
+        .map(
+          (item) => item.deezerId?.toString() ?? '${item.title}|${item.artist}',
+        )
         .toSet();
     final before = Set<String>.from(_downloaded);
     _downloaded.addAll(fromLibrary);
@@ -299,8 +312,8 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     final nextState = _downloaded.contains(key)
         ? DlState.done
         : _busy.contains(key)
-            ? DlState.busy
-            : DlState.idle;
+        ? DlState.busy
+        : DlState.idle;
 
     if (_dl == DlState.deleting && nextState != DlState.deleting) {
       _del.stop();
@@ -328,20 +341,21 @@ class _BigPlayerContentState extends State<BigPlayerContent>
           _arrowController.value = 1;
         }
         final started = _busyStartedAt[key];
-        final elapsed =
-            started == null ? 0 : DateTime.now().difference(started).inMilliseconds;
+        final elapsed = started == null
+            ? 0
+            : DateTime.now().difference(started).inMilliseconds;
         final progress = (elapsed / _downloadDuration.inMilliseconds)
-            .clamp(0.0, 1.0).toDouble();
+            .clamp(0.0, 1.0)
+            .toDouble();
         _ring.stop();
         _ring.value = progress;
         if (progress < 1) {
           _ring.animateTo(
             1,
             duration: Duration(
-              milliseconds: math.max(
-                0,
-                _downloadDuration.inMilliseconds - elapsed,
-              ).toInt(),
+              milliseconds: math
+                  .max(0, _downloadDuration.inMilliseconds - elapsed)
+                  .toInt(),
             ),
             curve: Curves.linear,
           );
@@ -372,7 +386,7 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     setState(() => _dl = DlState.busy);
     _arrowController.forward();
     _doneController.reverse();
-    _ring.repeat();
+    // DownloadRing owns the visible rotation.
     unawaited(() async {
       try {
         await _player.downloadTrack(target.playerTrack);
@@ -393,7 +407,11 @@ class _BigPlayerContentState extends State<BigPlayerContent>
         if (!mounted || !wasActive) return;
         if (_track.id == key) setState(() => _dl = DlState.idle);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Не удалось скачать трек. Проверь подключение и повтори попытку.')),
+          const SnackBar(
+            content: Text(
+              'Не удалось скачать трек. Проверь подключение и повтори попытку.',
+            ),
+          ),
         );
         _arrowController.reverse();
         _doneController.reverse();
@@ -482,9 +500,9 @@ class _BigPlayerContentState extends State<BigPlayerContent>
       await FlowLyApiService.instance.reportAiTrack(deezerId);
       await AiLabels.instance.markReported(deezerId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Жалоба отправлена')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Жалоба отправлена')));
       }
     } catch (_) {
       if (mounted) {
@@ -522,8 +540,11 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     super.dispose();
   }
 
-  Future<void> _showQueue() async {
+  Future<void> showQueue() async {
     await showModalBottomSheet<void>(
+      sheetAnimationStyle: ui.bold
+          ? AnimationStyle(duration: ui.motion(context, 320))
+          : null,
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF202020),
@@ -535,8 +556,9 @@ class _BigPlayerContentState extends State<BigPlayerContent>
         builder: (context, _) {
           final tracks = _player.queue;
           final currentIndex = _player.currentQueueIndex;
-          final visibleTracks =
-              tracks.isEmpty ? <PlayerTrack>[_player.currentTrack] : tracks;
+          final visibleTracks = tracks.isEmpty
+              ? <PlayerTrack>[_player.currentTrack]
+              : tracks;
           return SafeArea(
             child: SizedBox(
               height: MediaQuery.sizeOf(sheetContext).height * .72,
@@ -570,7 +592,10 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                         ),
                         Text(
                           '${visibleTracks.length} треков',
-                          style: const TextStyle(color: Colors.white54, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -581,10 +606,12 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                       buildDefaultDragHandles: false,
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                       itemCount: visibleTracks.length,
-                      onReorder: _player.moveInQueue,
+                      onReorderItem: (from, to) =>
+                          _player.moveInQueue(from, to > from ? to + 1 : to),
                       itemBuilder: (context, index) {
                         final track = visibleTracks[index];
-                        final isCurrent = index == currentIndex ||
+                        final isCurrent =
+                            index == currentIndex ||
                             (currentIndex < 0 && index == 0);
                         // Only what is still to play can be moved or removed.
                         final canEdit = !isCurrent && index > currentIndex;
@@ -593,26 +620,34 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                           '${track.title}:${track.artist}',
                         );
                         final row = ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                          ),
                           leading: ClipRRect(
                             borderRadius: BorderRadius.circular(6),
                             child: SizedBox(
                               width: 46,
                               height: 46,
-                              child: track.imageUrl != null && track.imageUrl!.isNotEmpty
+                              child:
+                                  track.imageUrl != null &&
+                                      track.imageUrl!.isNotEmpty
                                   ? Image.network(
                                       track.imageUrl!,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => ColoredBox(
                                         color: track.color,
-                                        child: const Icon(Icons.music_note_rounded,
-                                            color: Colors.white70),
+                                        child: const Icon(
+                                          Icons.music_note_rounded,
+                                          color: Colors.white70,
+                                        ),
                                       ),
                                     )
                                   : ColoredBox(
                                       color: track.color,
-                                      child: const Icon(Icons.music_note_rounded,
-                                          color: Colors.white70),
+                                      child: const Icon(
+                                        Icons.music_note_rounded,
+                                        color: Colors.white70,
+                                      ),
                                     ),
                             ),
                           ),
@@ -622,15 +657,21 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: Colors.white,
-                              fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: isCurrent
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                             ),
                           ),
                           subtitle: Text(
-                            isCurrent ? 'Сейчас играет · ${track.artist}' : track.artist,
+                            isCurrent
+                                ? 'Сейчас играет · ${track.artist}'
+                                : track.artist,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: isCurrent ? Colors.white70 : Colors.white54,
+                              color: isCurrent
+                                  ? Colors.white70
+                                  : Colors.white54,
                               fontSize: 12,
                             ),
                           ),
@@ -640,8 +681,14 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      _formatSeconds(track.playbackDuration.inSeconds.toDouble()),
-                                      style: const TextStyle(color: Colors.white38, fontSize: 11),
+                                      _formatSeconds(
+                                        track.playbackDuration.inSeconds
+                                            .toDouble(),
+                                      ),
+                                      style: const TextStyle(
+                                        color: Colors.white38,
+                                        fontSize: 11,
+                                      ),
                                     ),
                                     if (canEdit)
                                       ReorderableDragStartListener(
@@ -697,8 +744,10 @@ class _BigPlayerContentState extends State<BigPlayerContent>
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
     final duration = _durationSeconds;
-    final metadataWidth = (MediaQuery.sizeOf(context).width - 40 - 52)
-        .clamp(100.0, 10000.0);
+    final metadataWidth = (MediaQuery.sizeOf(context).width - 40 - 52).clamp(
+      100.0,
+      10000.0,
+    );
     final titlePainter = TextPainter(
       text: TextSpan(
         text: _track.title,
@@ -715,7 +764,6 @@ class _BigPlayerContentState extends State<BigPlayerContent>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -778,7 +826,10 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                     tooltip: 'Пожаловаться',
                     padding: EdgeInsets.zero,
                     iconSize: 22,
-                    icon: const Icon(Icons.report_outlined, color: Colors.white70),
+                    icon: const Icon(
+                      Icons.report_outlined,
+                      color: Colors.white70,
+                    ),
                     onPressed: () => unawaited(_reportCurrentTrackAsAi()),
                   ),
                 ),
@@ -864,11 +915,12 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                   behavior: HitTestBehavior.opaque,
                   onTap: _player.togglePlay,
                   child: Container(
-                    width: 68,
+                    width: ui.bold ? 76 : 68,
                     height: 68,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+                    decoration: BoxDecoration(
+                      color: ui.classic ? Colors.white : ui.brand,
+                      shape: ui.bold ? BoxShape.rectangle : BoxShape.circle,
+                      borderRadius: ui.bold ? BorderRadius.circular(18) : null,
                     ),
                     alignment: Alignment.center,
                     child: Icon(
@@ -920,7 +972,9 @@ class _BigPlayerContentState extends State<BigPlayerContent>
                   PlaybackRepeatMode.all => 'Повтор очереди',
                 },
                 onPressed: _player.cycleRepeatMode,
-                color: _player.repeatMode == PlaybackRepeatMode.off ? Colors.white60 : Colors.white,
+                color: _player.repeatMode == PlaybackRepeatMode.off
+                    ? Colors.white60
+                    : Colors.white,
                 icon: Icon(
                   _player.repeatMode == PlaybackRepeatMode.one
                       ? Icons.repeat_one_rounded
@@ -940,7 +994,7 @@ class _BigPlayerContentState extends State<BigPlayerContent>
               ),
               IconButton(
                 tooltip: 'Очередь',
-                onPressed: () => unawaited(_showQueue()),
+                onPressed: () => unawaited(showQueue()),
                 color: Colors.white,
                 icon: const Icon(Icons.queue_music_rounded),
               ),
@@ -965,20 +1019,18 @@ class _RoundAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: Icon(icon, color: Colors.white, size: 26),
-            ),
-          ),
-        ),
-      );
+    button: true,
+    label: label,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(child: Icon(icon, color: Colors.white, size: 26)),
+      ),
+    ),
+  );
 }
 
 class _LikeAction extends StatelessWidget {
@@ -998,40 +1050,38 @@ class _LikeAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        toggled: liked,
-        label: liked ? 'Убрать из избранного' : 'Добавить в избранное',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: AnimatedBuilder(
-                animation: pop,
-                builder: (context, child) => Transform.scale(
-                  scale: pop.value,
-                  child: child,
-                ),
-                child: AnimatedSwitcher(
-                  duration: duration,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(scale: animation, child: child),
-                  ),
-                  child: Icon(
-                    liked ? Icons.favorite : Icons.favorite_border,
-                    key: ValueKey<bool>(liked),
-                    color: liked ? const Color(0xFFE0313F) : ink,
-                    size: 24,
-                  ),
-                ),
+    button: true,
+    toggled: liked,
+    label: liked ? 'Убрать из избранного' : 'Добавить в избранное',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: AnimatedBuilder(
+            animation: pop,
+            builder: (context, child) =>
+                Transform.scale(scale: pop.value, child: child),
+            child: AnimatedSwitcher(
+              duration: duration,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(scale: animation, child: child),
+              ),
+              child: Icon(
+                liked ? Icons.favorite : Icons.favorite_border,
+                key: ValueKey<bool>(liked),
+                color: liked ? const Color(0xFFE0313F) : ink,
+                size: 24,
               ),
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _DownloadAction extends StatelessWidget {
@@ -1061,57 +1111,57 @@ class _DownloadAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: state == DlState.deleting
-            ? 'Удаление загрузки'
-            : state == DlState.done
-                ? 'Удалить из загрузок'
-                : state == DlState.busy
-                    ? 'Отменить загрузку'
-                    : 'Скачать трек',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: state == DlState.busy
-                  ? ValueListenableBuilder<int>(
-                      valueListenable: revision,
-                      builder: (context, _, __) =>
-                          DownloadRing(progress: progress(), color: ink),
-                    )
-                  : AnimatedBuilder(
-                animation: Listenable.merge([
-                  ring,
-                  arrowController,
-                  doneController,
-                  deleting,
-                ]),
-                builder: (context, _) => AnimatedScale(
-                  scale: 1,
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 150),
-                  child: CustomPaint(
-                    size: const Size(24, 24),
-                    painter: DownloadPainter(
-                      state: state,
-                      ink: ink,
-                      ring: ring.value,
-                      arrowScale: 1 - .45 * arrowController.value,
-                      arrowAlpha: 1 - doneController.value,
-                      checkAlpha: doneController.value,
-                      del: deleting.value,
+    button: true,
+    label: state == DlState.deleting
+        ? 'Удаление загрузки'
+        : state == DlState.done
+        ? 'Удалить из загрузок'
+        : state == DlState.busy
+        ? 'Отменить загрузку'
+        : 'Скачать трек',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: state == DlState.busy
+              ? ValueListenableBuilder<int>(
+                  valueListenable: revision,
+                  builder: (context, _, __) =>
+                      DownloadRing(progress: progress(), color: ink),
+                )
+              : AnimatedBuilder(
+                  animation: Listenable.merge([
+                    ring,
+                    arrowController,
+                    doneController,
+                    deleting,
+                  ]),
+                  builder: (context, _) => AnimatedScale(
+                    scale: 1,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 150),
+                    child: CustomPaint(
+                      size: const Size(24, 24),
+                      painter: DownloadPainter(
+                        state: state,
+                        ink: ink,
+                        ring: ring.value,
+                        arrowScale: 1 - .45 * arrowController.value,
+                        arrowAlpha: 1 - doneController.value,
+                        checkAlpha: doneController.value,
+                        del: deleting.value,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class DownloadPainter extends CustomPainter {
@@ -1218,10 +1268,14 @@ class DownloadPainter extends CustomPainter {
 
     final lidAlpha = _keys(u, const [(0, 0), (.22, 0), (.34, 1), (1, 1)]);
     final dy = _keys(u, const [(0, -5), (.22, -5), (.34, 0), (1, 0)]);
-    final angle = _keys(
-      u,
-      const [(0, 0), (.34, 0), (.46, 26), (.62, 26), (.74, 0), (1, 0)],
-    );
+    final angle = _keys(u, const [
+      (0, 0),
+      (.34, 0),
+      (.46, 26),
+      (.62, 26),
+      (.74, 0),
+      (1, 0),
+    ]);
     final lid = Path()
       ..moveTo(4.5, 6.5)
       ..lineTo(19.5, 6.5)
@@ -1239,11 +1293,24 @@ class DownloadPainter extends CustomPainter {
     canvas.drawPath(lid, _stroke(lidAlpha));
     canvas.restore();
 
-    final interiorAlpha =
-        _keys(u, const [(0, 0), (.28, 0), (.40, 1), (.84, 1), (1, 1)]);
+    final interiorAlpha = _keys(u, const [
+      (0, 0),
+      (.28, 0),
+      (.40, 1),
+      (.84, 1),
+      (1, 1),
+    ]);
     final interior = _stroke(interiorAlpha);
-    canvas.drawLine(const Offset(10.2, 12.2), const Offset(10.2, 17.5), interior);
-    canvas.drawLine(const Offset(13.8, 12.2), const Offset(13.8, 17.5), interior);
+    canvas.drawLine(
+      const Offset(10.2, 12.2),
+      const Offset(10.2, 17.5),
+      interior,
+    );
+    canvas.drawLine(
+      const Offset(13.8, 12.2),
+      const Offset(13.8, 17.5),
+      interior,
+    );
 
     final ck = Curves.easeIn.transform(
       ((ms - 300) / 500).clamp(0.0, 1.0).toDouble(),
@@ -1426,30 +1493,29 @@ class _LyricsLetterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Текст песни',
-        child: Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: const Color(0xFF24262B),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.white12),
-          ),
-          child: const Text(
-            'Т',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              height: 1,
-              letterSpacing: -1.2,
-            ),
-          ),
+    label: 'Текст песни',
+    child: Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFF24262B),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: const Text(
+        'Т',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w900,
+          height: 1,
+          letterSpacing: -1.2,
         ),
-      );
+      ),
+    ),
+  );
 }
-
 
 /// Three moving level bars used only for the active queue row.
 class _NowPlayingBars extends StatefulWidget {

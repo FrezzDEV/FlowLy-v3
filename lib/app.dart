@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'core/data/metadata/track_metadata.dart';
@@ -24,16 +26,17 @@ class FlowLyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Color>(
-        valueListenable: FlowLyAccent.listenable,
-        builder: (context, accent, _) {
-          const background = Color(0xFF08090B);
-          return MaterialApp(
-            title: 'FlowLy',
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(
-              brightness: Brightness.dark,
-              scaffoldBackgroundColor: background,
-              colorScheme: ColorScheme.fromSeed(
+    valueListenable: FlowLyAccent.listenable,
+    builder: (context, accent, _) {
+      const background = ui.canvas;
+      return MaterialApp(
+        title: 'FlowLy',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: background,
+          colorScheme:
+              ColorScheme.fromSeed(
                 seedColor: accent,
                 brightness: Brightness.dark,
               ).copyWith(
@@ -41,7 +44,7 @@ class FlowLyApp extends StatelessWidget {
                 onPrimary: accent.computeLuminance() > .55
                     ? const Color(0xFF08090B)
                     : Colors.white,
-                secondary: accent,
+                secondary: ui.classic ? accent : ui.secondary,
                 onSecondary: accent.computeLuminance() > .55
                     ? const Color(0xFF08090B)
                     : Colors.white,
@@ -53,106 +56,106 @@ class FlowLyApp extends StatelessWidget {
                 secondaryContainer: accent.withValues(alpha: .18),
                 surfaceTint: Colors.transparent,
               ),
-              sliderTheme: SliderThemeData(
-                activeTrackColor: accent,
-                inactiveTrackColor: const Color(0xFF383A40),
-                secondaryActiveTrackColor: const Color(0xFF383A40),
-                // Keep the thumb dark even when the selected accent is white.
-                thumbColor: Colors.black,
-                overlayColor: Colors.transparent,
-                trackHeight: 3,
-              ),
-              filledButtonTheme: FilledButtonThemeData(
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: accent.computeLuminance() > .55
-                      ? const Color(0xFF08090B)
-                      : Colors.white,
-                ),
-              ),
-              textButtonTheme: TextButtonThemeData(
-                style: TextButton.styleFrom(foregroundColor: accent),
-              ),
-              outlinedButtonTheme: OutlinedButtonThemeData(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: accent,
-                  side: const BorderSide(color: Colors.white24),
-                ),
-              ),
-              textSelectionTheme: TextSelectionThemeData(
-                cursorColor: accent,
-                selectionColor: accent.withValues(alpha: .28),
-                selectionHandleColor: accent,
-              ),
-              switchTheme: SwitchThemeData(
-                // Keep the thumb and track visually distinct. With a white
-                // accent, using the accent for both makes the whole switch
-                // look like one solid white pill.
-                thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
-                  if (states.contains(WidgetState.disabled)) {
-                    return const Color(0xFF55585F);
-                  }
-                  if (states.contains(WidgetState.selected)) {
-                    return accent.computeLuminance() > .55
-                        ? const Color(0xFF111216)
-                        : Colors.white;
-                  }
-                  return const Color(0xFFB8BBC2);
-                }),
-                trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
-                  if (states.contains(WidgetState.disabled)) {
-                    return const Color(0xFF202126);
-                  }
-                  return states.contains(WidgetState.selected)
-                      ? accent
-                      : const Color(0xFF303238);
-                }),
-                trackOutlineColor:
-                    WidgetStateProperty.resolveWith<Color?>((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return accent;
-                  }
-                  return const Color(0xFF565960);
-                }),
-                overlayColor:
-                    const WidgetStatePropertyAll(Colors.transparent),
-              ),
-              useMaterial3: true,
-              pageTransitionsTheme: const PageTransitionsTheme(
-                builders: {
-                  TargetPlatform.android: _NoPageTransitionsBuilder(),
-                  TargetPlatform.iOS: _NoPageTransitionsBuilder(),
-                  TargetPlatform.fuchsia: _NoPageTransitionsBuilder(),
-                  TargetPlatform.linux: _NoPageTransitionsBuilder(),
-                  TargetPlatform.macOS: _NoPageTransitionsBuilder(),
-                  TargetPlatform.windows: _NoPageTransitionsBuilder(),
-                },
-              ),
-              fontFamily: 'Roboto',
-              splashFactory: NoSplash.splashFactory,
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              hoverColor: Colors.transparent,
-              focusColor: Colors.transparent,
-              navigationBarTheme: const NavigationBarThemeData(
-                indicatorColor: Colors.transparent,
-                overlayColor: WidgetStatePropertyAll(Colors.transparent),
-                labelTextStyle: WidgetStatePropertyAll(
-                  TextStyle(fontSize: 10, height: 1),
-                ),
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-              ),
-              iconButtonTheme: const IconButtonThemeData(
-                style: ButtonStyle(
-                  overlayColor: WidgetStatePropertyAll(Colors.transparent),
-                  splashFactory: NoSplash.splashFactory,
-                ),
-              ),
+          sliderTheme: SliderThemeData(
+            activeTrackColor: accent,
+            inactiveTrackColor: const Color(0xFF383A40),
+            secondaryActiveTrackColor: const Color(0xFF383A40),
+            // Keep the thumb dark even when the selected accent is white.
+            thumbColor: Colors.black,
+            overlayColor: Colors.transparent,
+            trackHeight: 3,
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: accent.computeLuminance() > .55
+                  ? const Color(0xFF08090B)
+                  : Colors.white,
             ),
-            home: AppShell(askForArtists: askForArtists),
-          );
-        },
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(foregroundColor: accent),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: accent,
+              side: const BorderSide(color: Colors.white24),
+            ),
+          ),
+          textSelectionTheme: TextSelectionThemeData(
+            cursorColor: accent,
+            selectionColor: accent.withValues(alpha: .28),
+            selectionHandleColor: accent,
+          ),
+          switchTheme: SwitchThemeData(
+            // Keep the thumb and track visually distinct. With a white
+            // accent, using the accent for both makes the whole switch
+            // look like one solid white pill.
+            thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return const Color(0xFF55585F);
+              }
+              if (states.contains(WidgetState.selected)) {
+                return accent.computeLuminance() > .55
+                    ? const Color(0xFF111216)
+                    : Colors.white;
+              }
+              return const Color(0xFFB8BBC2);
+            }),
+            trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
+              if (states.contains(WidgetState.disabled)) {
+                return const Color(0xFF202126);
+              }
+              return states.contains(WidgetState.selected)
+                  ? accent
+                  : const Color(0xFF303238);
+            }),
+            trackOutlineColor: WidgetStateProperty.resolveWith<Color?>((
+              states,
+            ) {
+              if (states.contains(WidgetState.selected)) {
+                return accent;
+              }
+              return const Color(0xFF565960);
+            }),
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          ),
+          useMaterial3: true,
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: _NoPageTransitionsBuilder(),
+              TargetPlatform.iOS: _NoPageTransitionsBuilder(),
+              TargetPlatform.fuchsia: _NoPageTransitionsBuilder(),
+              TargetPlatform.linux: _NoPageTransitionsBuilder(),
+              TargetPlatform.macOS: _NoPageTransitionsBuilder(),
+              TargetPlatform.windows: _NoPageTransitionsBuilder(),
+            },
+          ),
+          fontFamily: ui.appFont,
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          navigationBarTheme: const NavigationBarThemeData(
+            indicatorColor: Colors.transparent,
+            overlayColor: WidgetStatePropertyAll(Colors.transparent),
+            labelTextStyle: WidgetStatePropertyAll(
+              TextStyle(fontSize: 10, height: 1),
+            ),
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          ),
+          iconButtonTheme: const IconButtonThemeData(
+            style: ButtonStyle(
+              overlayColor: WidgetStatePropertyAll(Colors.transparent),
+              splashFactory: NoSplash.splashFactory,
+            ),
+          ),
+        ),
+        home: ProviderScope(child: AppShell(askForArtists: askForArtists)),
       );
+    },
+  );
 }
 
 class AppShell extends StatefulWidget {
@@ -198,6 +201,8 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _openCurrentArtist(ArtistCredit tapped) async {
     final track = PlayerController.instance.currentTrack;
+    await draggablePlayerKey.currentState?.closeLyrics();
+    await draggablePlayerKey.currentState?.close();
     final artist = await TrackMetadataService.instance.resolveArtist(tapped);
     if (!mounted) return;
     _selectTab(1);
@@ -264,120 +269,162 @@ class _AppShellState extends State<AppShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) => _handleSystemBack(didPop),
       child: Stack(
-      children: [
-        Scaffold(
-          // The mini player floats over the content just above the navigation
-          // bar, so the content has to end where it begins.
-          body: AnimatedBuilder(
-            animation: PlayerController.instance,
-            builder: (_, child) => Padding(
-              padding: EdgeInsets.only(
-                bottom: keyboardOpen ||
-                        PlayerController.instance.currentTrack.title.isEmpty
-                    ? 0
-                    : miniPlayerHeight,
+        children: [
+          Scaffold(
+            // The mini player floats over the content just above the navigation
+            // bar, so the content has to end where it begins.
+            body: AnimatedBuilder(
+              animation: PlayerController.instance,
+              builder: (_, child) => Padding(
+                padding: EdgeInsets.only(
+                  bottom:
+                      keyboardOpen ||
+                          PlayerController.instance.currentTrack.title.isEmpty
+                      ? 0
+                      : miniPlayerHeight,
+                ),
+                child: child,
               ),
-              child: child,
-            ),
-            child: Navigator(
-              key: _contentNavigatorKey,
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => ValueListenableBuilder<int>(
-                  valueListenable: _selectedTab,
-                  builder: (context, selected, child) => IndexedStack(
-                    index: selected,
-                    children: _pages,
+              child: Navigator(
+                key: _contentNavigatorKey,
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => ValueListenableBuilder<int>(
+                    valueListenable: _selectedTab,
+                    builder: (context, selected, child) =>
+                        IndexedStack(index: selected, children: _pages),
                   ),
                 ),
               ),
             ),
-          ),
-          bottomNavigationBar: AnimatedBuilder(
-            animation: Listenable.merge(
-              [PlayerController.instance, PlaybackSettings.instance],
-            ),
-            builder: (context, _) {
-              final track = PlayerController.instance.currentTrack;
-              final filled =
-                  PlaybackSettings.instance.barFill && track.title.isNotEmpty;
-              final bar = SafeArea(
-                top: false,
-                child: NavigationBar(
-                  height: 54,
-                  labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                  selectedIndex: _selected,
-                  onDestinationSelected: _selectTab,
-                  backgroundColor:
-                      filled ? Colors.transparent : const Color(0xFF101114),
-                  elevation: 0,
-                  indicatorColor: Colors.transparent,
-                  destinations: [
-                    NavigationDestination(
-                      icon: Icon(Icons.home_rounded, size: 24, color: _selected == 0 ? Colors.white : const Color(0xFF8E8E8E)),
-                      selectedIcon: Icon(Icons.home_rounded, size: 26, color: Colors.white),
-                      label: 'Главная',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.search_rounded, size: 24, color: _selected == 1 ? Colors.white : const Color(0xFF8E8E8E)),
-                      selectedIcon: Icon(Icons.search_rounded, size: 26, color: Colors.white),
-                      label: 'Поиск',
-                    ),
-                    NavigationDestination(
-                      icon: _LibraryNavIcon(color: Color(0xFF8E8E8E)),
-                      selectedIcon: _LibraryNavIcon(color: Colors.white),
-                      label: 'Библиотека',
-                    ),
-                    NavigationDestination(
-                      // The settings destination stays white regardless of
-                      // the user-selected app accent color.
-                      icon: Icon(
-                        Icons.settings_outlined,
-                        size: 24,
-                        color: _selected == 3 ? Colors.white : const Color(0xFF8E8E8E),
+            bottomNavigationBar: AnimatedBuilder(
+              animation: Listenable.merge([
+                PlayerController.instance,
+                PlaybackSettings.instance,
+              ]),
+              builder: (context, _) {
+                final track = PlayerController.instance.currentTrack;
+                final filled =
+                    PlaybackSettings.instance.barFill && track.title.isNotEmpty;
+                final bar = SafeArea(
+                  top: false,
+                  child: NavigationBar(
+                    height: ui.navHeight,
+                    labelBehavior: ui.classic
+                        ? NavigationDestinationLabelBehavior.alwaysHide
+                        : NavigationDestinationLabelBehavior.alwaysShow,
+                    selectedIndex: _selected,
+                    onDestinationSelected: _selectTab,
+                    backgroundColor: filled
+                        ? Colors.transparent
+                        : ui.classic
+                        ? const Color(0xFF101114)
+                        : ui.surface,
+                    elevation: 0,
+                    indicatorColor: ui.classic
+                        ? Colors.transparent
+                        : ui.brand.withValues(alpha: .16),
+                    animationDuration: ui.classic
+                        ? null
+                        : ui.motion(context, ui.bold ? 220 : 300),
+                    destinations: [
+                      NavigationDestination(
+                        icon: Icon(
+                          ui.bold ? Icons.waves : Icons.home_rounded,
+                          size: 24,
+                          color: _selected == 0
+                              ? Colors.white
+                              : const Color(0xFF8E8E8E),
+                        ),
+                        selectedIcon: Icon(
+                          ui.bold ? Icons.waves : Icons.home_rounded,
+                          size: 26,
+                          color: ui.classic ? Colors.white : ui.brand,
+                        ),
+                        label: ui.bold ? 'Поток' : 'Главная',
                       ),
-                      selectedIcon: Icon(
-                        Icons.settings_rounded,
-                        size: 26,
-                        color: Colors.white,
+                      NavigationDestination(
+                        icon: Icon(
+                          Icons.search_rounded,
+                          size: 24,
+                          color: _selected == 1
+                              ? Colors.white
+                              : const Color(0xFF8E8E8E),
+                        ),
+                        selectedIcon: Icon(
+                          Icons.search_rounded,
+                          size: 26,
+                          color: ui.classic ? Colors.white : ui.brand,
+                        ),
+                        label: 'Поиск',
                       ),
-                      label: 'Настройки',
-                    ),
-                  ],
-                ),
-              );
-              final barHeight = 54 + MediaQuery.paddingOf(context).bottom;
-              return ValueListenableBuilder<double>(
-                valueListenable: playerExpansion,
-                // Leaves downwards together with the bottom of the player.
-                builder: (context, t, _) => FractionalTranslation(
-                  key: const ValueKey('bottom-bar'),
-                  translation: Offset(0, t),
-                  child: !filled
-                      ? bar
-                      : ClipRect(
-                          key: const ValueKey('nav-fill'),
-                          child: ColoredBox(
-                            color: trackBackdropColor(track),
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: _barBackdrop(context, track, t, barHeight),
-                                ),
-                                bar,
-                              ],
+                      NavigationDestination(
+                        icon: _LibraryNavIcon(color: Color(0xFF8E8E8E)),
+                        selectedIcon: _LibraryNavIcon(
+                          color: ui.classic ? Colors.white : ui.brand,
+                        ),
+                        label: ui.bold ? 'Моё' : 'Библиотека',
+                      ),
+                      NavigationDestination(
+                        // The settings destination stays white regardless of
+                        // the user-selected app accent color.
+                        icon: Icon(
+                          Icons.settings_outlined,
+                          size: 24,
+                          color: _selected == 3
+                              ? Colors.white
+                              : const Color(0xFF8E8E8E),
+                        ),
+                        selectedIcon: Icon(
+                          ui.bold
+                              ? Icons.person_rounded
+                              : Icons.settings_rounded,
+                          size: 26,
+                          color: ui.classic ? Colors.white : ui.brand,
+                        ),
+                        label: ui.bold ? 'Профиль' : 'Настройки',
+                      ),
+                    ],
+                  ),
+                );
+                final barHeight =
+                    ui.navHeight + MediaQuery.paddingOf(context).bottom;
+                return ValueListenableBuilder<double>(
+                  valueListenable: playerExpansion,
+                  // Leaves downwards together with the bottom of the player.
+                  builder: (context, t, _) => FractionalTranslation(
+                    key: const ValueKey('bottom-bar'),
+                    translation: Offset(0, t),
+                    child: !filled
+                        ? bar
+                        : ClipRect(
+                            key: const ValueKey('nav-fill'),
+                            child: ColoredBox(
+                              color: trackBackdropColor(track),
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: _barBackdrop(
+                                      context,
+                                      track,
+                                      t,
+                                      barHeight,
+                                    ),
+                                  ),
+                                  bar,
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                ),
-              );
-            },
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        DraggableView(
-          key: draggablePlayerKey,
-          onOpenArtist: _openCurrentArtist,
-        ),
-      ],
+          DraggableView(
+            key: draggablePlayerKey,
+            onOpenArtist: _openCurrentArtist,
+          ),
+        ],
       ),
     );
   }
@@ -406,10 +453,10 @@ class _LibraryNavIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 24,
-        height: 24,
-        child: CustomPaint(painter: _LibraryNavPainter(color)),
-      );
+    width: 24,
+    height: 24,
+    child: CustomPaint(painter: _LibraryNavPainter(color)),
+  );
 }
 
 class _LibraryNavPainter extends CustomPainter {

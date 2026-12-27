@@ -1,5 +1,6 @@
+import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:ui' show lerpDouble;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/data/metadata/track_metadata.dart';
 import 'animated_music_player.dart' show AlbumCover;
 import 'big_player_content.dart';
@@ -30,11 +31,7 @@ int miniSwipeStep(double distance, double velocity) {
 /// Один виджет-карточка: мини-плеер и полный плеер — это одно и то же,
 /// все размеры/позиции считаются из одного progress (0 = мини, 1 = полный).
 class DraggableView extends StatefulWidget {
-  const DraggableView({
-    super.key,
-    this.onOpenStateChanged,
-    this.onOpenArtist,
-  });
+  const DraggableView({super.key, this.onOpenStateChanged, this.onOpenArtist});
 
   final ValueChanged<bool>? onOpenStateChanged;
   final ValueChanged<ArtistCredit>? onOpenArtist;
@@ -46,10 +43,16 @@ class DraggableView extends StatefulWidget {
 class DraggableViewState extends State<DraggableView>
     with TickerProviderStateMixin {
   static const double _miniHeight = miniPlayerHeight;
-  static const double _miniMargin = 0;
-  static const double _miniRadius = 12;
-  static const double _navBarHeight = 54; // высота NavigationBar в app.dart
-  static const Duration _transitionDuration = Duration(milliseconds: 260);
+  static const double _miniMargin = ui.bold
+      ? 12
+      : ui.refreshed
+      ? 8
+      : 0;
+  static const double _miniRadius = ui.classic ? 12 : 20;
+  static const double _navBarHeight =
+      ui.navHeight; // высота NavigationBar в app.dart
+  Duration get _transitionDuration => ui.motion(context, ui.bold ? 360 : 260);
+  final _controls = GlobalKey<BigPlayerContentState>();
 
   late final AnimationController _progress;
   late final AnimationController _lyricsProgress;
@@ -64,7 +67,7 @@ class DraggableViewState extends State<DraggableView>
     playerExpansion.value = 0;
     _progress = AnimationController(vsync: this, value: 0);
     _progress.addListener(() => playerExpansion.value = _progress.value);
-    _lyricsProgress = AnimationController(vsync: this, duration: _transitionDuration);
+    _lyricsProgress = AnimationController(vsync: this);
   }
 
   @override
@@ -139,7 +142,7 @@ class DraggableViewState extends State<DraggableView>
     try {
       await _lyricsProgress.animateTo(
         1,
-        duration: _transitionDuration,
+        duration: ui.bold ? ui.motion(context, 340) : _transitionDuration,
         curve: Curves.easeOutCubic,
       );
     } finally {
@@ -158,7 +161,7 @@ class DraggableViewState extends State<DraggableView>
     try {
       await _lyricsProgress.animateTo(
         0,
-        duration: _transitionDuration,
+        duration: ui.bold ? ui.motion(context, 340) : _transitionDuration,
         curve: Curves.easeOutCubic,
       );
     } finally {
@@ -177,8 +180,9 @@ class DraggableViewState extends State<DraggableView>
     final range = MediaQuery.sizeOf(context).height - _miniHeight;
     if (range <= 0) return;
     _progress.stop();
-    _progress.value =
-        (_progress.value - delta / range).clamp(0.0, 1.0).toDouble();
+    _progress.value = (_progress.value - delta / range)
+        .clamp(0.0, 1.0)
+        .toDouble();
   }
 
   Future<void> _onDragEnd(DragEndDetails details) async {
@@ -216,340 +220,424 @@ class DraggableViewState extends State<DraggableView>
       ((value - start) / (end - start)).clamp(0.0, 1.0).toDouble();
 
   Widget _demoTintedCover(PlayerTrack track, double size) => Stack(
-        fit: StackFit.expand,
-        children: [
-          AlbumCover(track: track, size: size),
-          // DEMO ONLY: remove this tint line at release when final cover art is ready.
-          ColoredBox(color: track.color.withValues(alpha: .12)),
-        ],
-      );
+    fit: StackFit.expand,
+    children: [
+      AlbumCover(track: track, size: size),
+      // DEMO ONLY: remove this tint line at release when final cover art is ready.
+      ColoredBox(color: track.color.withValues(alpha: .12)),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     return DefaultTextStyle.merge(
       style: const TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: ui.appFont,
         fontFamilyFallback: ['sans-serif'],
         letterSpacing: 0,
         decoration: TextDecoration.none,
         decorationColor: Colors.transparent,
       ),
       child: AnimatedBuilder(
-        animation: Listenable.merge(
-          [_progress, _lyricsProgress, _player, PlaybackSettings.instance],
-        ),
-      builder: (context, _) {
-        final track = _player.currentTrack;
-        if (track.title.isEmpty) return const SizedBox.shrink();
-        final size = MediaQuery.sizeOf(context);
-        final safeTop = MediaQuery.paddingOf(context).top;
-        final safeBottom = MediaQuery.paddingOf(context).bottom;
-        final t = _progress.value;
-        final lyricsT = _lyricsProgress.value;
-        final expandedArtSize = lerpDouble(40, size.width * 0.72, t)!;
-        final expandedArtTop = lerpDouble(8, safeTop + 90, t)!;
-        final expandedArtLeft = lerpDouble(8, (size.width - expandedArtSize) / 2, t)!;
-        final artSize = lerpDouble(expandedArtSize, 48, lyricsT)!;
-        final artTop = lerpDouble(expandedArtTop, safeTop + 12, lyricsT)!;
-        final artLeft = lerpDouble(expandedArtLeft, 20, lyricsT)!;
-        final cardWidth = size.width - lerpDouble(_miniMargin * 2, 0, t)!;
-        final cardHeight = lerpDouble(_miniHeight, size.height, t)!;
-        final bottomMargin =
-            lerpDouble(_navBarHeight + safeBottom, 0, t)!;
-        final radius = lerpDouble(_miniRadius, 0, t)!;
+        animation: Listenable.merge([
+          _progress,
+          _lyricsProgress,
+          _player,
+          PlaybackSettings.instance,
+        ]),
+        builder: (context, _) {
+          final track = _player.currentTrack;
+          if (track.title.isEmpty) return const SizedBox.shrink();
+          final size = MediaQuery.sizeOf(context);
+          final safeTop = MediaQuery.paddingOf(context).top;
+          final safeBottom = MediaQuery.paddingOf(context).bottom;
+          final t = _progress.value;
+          final lyricsT = _lyricsProgress.value;
+          final expandedArtSize = lerpDouble(
+            40,
+            (size.width *
+                    (ui.bold
+                        ? 1
+                        : ui.refreshed
+                        ? .80
+                        : .72))
+                .clamp(
+                  80.0,
+                  (size.height - safeTop - safeBottom - (ui.bold ? 358 : 400))
+                      .clamp(80.0, double.infinity),
+                )
+                .toDouble(),
+            t,
+          )!;
+          final expandedArtTop = lerpDouble(
+            8,
+            safeTop + (ui.bold ? 64 : 90),
+            t,
+          )!;
+          final expandedArtLeft = lerpDouble(
+            8,
+            (size.width - expandedArtSize) / 2,
+            t,
+          )!;
+          final artSize = lerpDouble(expandedArtSize, 48, lyricsT)!;
+          final artTop = lerpDouble(expandedArtTop, safeTop + 12, lyricsT)!;
+          final artLeft = lerpDouble(expandedArtLeft, 20, lyricsT)!;
+          final cardWidth = size.width - lerpDouble(_miniMargin * 2, 0, t)!;
+          final cardHeight = lerpDouble(_miniHeight, size.height, t)!;
+          final bottomMargin = lerpDouble(_navBarHeight + safeBottom, 0, t)!;
+          final radius = lerpDouble(_miniRadius, 0, t)!;
 
-        final playerBackground = trackBackdropColor(track);
-        final miniOpacity = 1 - _remap(t, 0, 0.3);
-        final expandedOpacity = _remap(t, 0.5, 1);
+          final playerBackground = trackBackdropColor(track);
+          final miniOpacity = 1 - _remap(t, 0, 0.3);
+          final expandedOpacity = _remap(t, 0.5, 1);
 
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: bottomMargin),
-            child: GestureDetector(
-              key: const ValueKey('draggable_player_surface'),
-              behavior: HitTestBehavior.opaque,
-              // Every part of the mini-player bar opens the full player;
-              // child controls keep their own tap handlers.
-              onTap: () {
-                if (_progress.value < 0.5) open();
-              },
-              onVerticalDragUpdate: lyricsT > 0.01 ? null : _onDragUpdate,
-              onVerticalDragEnd: lyricsT > 0.01 ? null : _onDragEnd,
-              onHorizontalDragUpdate: t > 0.01 ? null : _onSwipeUpdate,
-              onHorizontalDragEnd: t > 0.01 ? null : _onSwipeEnd,
-              onHorizontalDragCancel: t > 0.01 ? null : () => _swipe.value = 0,
-              child: Container(
-                width: cardWidth,
-                height: cardHeight,
-                clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: playerBackground,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: PlaybackSettings.instance.barFill
-                        // One picture runs from the player into the bar.
-                        ? TrackBackdrop(
-                            track: track,
-                            spanHeight: cardHeight + bottomMargin,
-                          )
-                        : TrackBackdrop(track: track),
+          return Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: bottomMargin),
+              child: GestureDetector(
+                key: const ValueKey('draggable_player_surface'),
+                behavior: HitTestBehavior.opaque,
+                // Every part of the mini-player bar opens the full player;
+                // child controls keep their own tap handlers.
+                onTap: () {
+                  if (_progress.value < 0.5) open();
+                },
+                onVerticalDragUpdate: lyricsT > 0.01 ? null : _onDragUpdate,
+                onVerticalDragEnd: lyricsT > 0.01 ? null : _onDragEnd,
+                onHorizontalDragUpdate: t > 0.01 ? null : _onSwipeUpdate,
+                onHorizontalDragEnd: t <= .01
+                    ? _onSwipeEnd
+                    : ui.bold && t >= .99 && lyricsT == 0
+                    ? (details) {
+                        final speed = details.primaryVelocity ?? 0;
+                        if (speed < -400) openLyrics();
+                        if (speed > 400) _controls.currentState?.showQueue();
+                      }
+                    : null,
+                onHorizontalDragCancel: t > 0.01
+                    ? null
+                    : () => _swipe.value = 0,
+                child: Container(
+                  width: cardWidth,
+                  height: cardHeight,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: playerBackground,
+                    borderRadius: ui.classic
+                        ? BorderRadius.vertical(top: Radius.circular(radius))
+                        : BorderRadius.circular(radius),
                   ),
-                  if (lyricsT > 0)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: lyricsT < .45,
-                        child: LyricsImmersiveLayer(
-                          player: _player, progress: lyricsT, onClose: closeLyrics,
-                        ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: PlaybackSettings.instance.barFill
+                            // One picture runs from the player into the bar.
+                            ? TrackBackdrop(
+                                track: track,
+                                spanHeight: cardHeight + bottomMargin,
+                              )
+                            : TrackBackdrop(track: track),
                       ),
-                    ),
-                  Positioned(
-                    top: artTop,
-                    left: artLeft,
-                    width: artSize,
-                    height: artSize,
-                    child: ClipRRect(
-                      clipBehavior: Clip.antiAliasWithSaveLayer,
-                      borderRadius: BorderRadius.circular(
-                        lerpDouble(lerpDouble(3.2, 28, t)!, 10, lyricsT)!,
-                      ),
-                      child: _demoTintedCover(track, artSize),
-                    ),
-                  ),
-                  Positioned(
-                    left: 56,
-                    right: 144,
-                    top: 0,
-                    height: _miniHeight,
-                    child: Opacity(
-                      opacity: miniOpacity,
-                      child: IgnorePointer(
-                        ignoring: t > 0.3,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: open,
-                          child: ValueListenableBuilder<double>(
-                            valueListenable: _swipe,
-                            builder: (context, offset, child) =>
-                                Transform.translate(
-                              offset: Offset(offset.clamp(-80.0, 80.0), 0),
-                              child: child,
+                      if (lyricsT > 0)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: lyricsT < .45,
+                            child: LyricsImmersiveLayer(
+                              player: _player,
+                              progress: lyricsT,
+                              onClose: closeLyrics,
                             ),
-                            child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              VerticalTrackLabel(
-                                key: const ValueKey('mini-title-label'),
-                                text: track.title,
-                                trackKey: '${track.title}|${track.artist}',
-                                height: 19,
-                                duration: const Duration(milliseconds: 190),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              ListenableBuilder(
-                                listenable: TrackMetadataService.instance,
-                                builder: (context, _) => VerticalTrackLabel(
-                                  key: const ValueKey('mini-artist-label'),
-                                  text: TrackMetadataService.instance
-                                      .artistLine(track),
-                                  trackKey: '${track.title}|${track.artist}',
-                                  height: 17,
-                                  duration: const Duration(milliseconds: 210),
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      Positioned(
+                        top: artTop,
+                        left: artLeft,
+                        width: artSize,
+                        height: artSize,
+                        child: ClipRRect(
+                          clipBehavior: Clip.antiAliasWithSaveLayer,
+                          borderRadius: BorderRadius.circular(
+                            lerpDouble(
+                              lerpDouble(3.2, ui.bold ? 0 : 28, t)!,
+                              10,
+                              lyricsT,
+                            )!,
+                          ),
+                          child: ui.classic
+                              ? _demoTintedCover(track, artSize)
+                              : AnimatedSwitcher(
+                                  duration: ui.motion(
+                                    context,
+                                    ui.bold ? 420 : 280,
+                                  ),
+                                  child: AlbumCover(
+                                    key: ValueKey((
+                                      track.title,
+                                      track.artist,
+                                      track.imageUrl,
+                                    )),
+                                    track: track,
+                                    size: artSize,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 92,
-                    top: 0,
-                    height: _miniHeight,
-                    child: Opacity(
-                      opacity: miniOpacity,
-                      child: IgnorePointer(
-                        ignoring: t > 0.3,
-                        child: _ActionButton(
-                          key: const ValueKey('mini-previous'),
-                          icon: Icons.skip_previous_rounded,
-                          onTap: _player.previous,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 48,
-                    top: 0,
-                    height: _miniHeight,
-                    child: Opacity(
-                      opacity: miniOpacity,
-                      child: IgnorePointer(
-                        ignoring: t > 0.3,
-                        child: _ActionButton(
-                          icon: _player.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          onTap: _player.togglePlay,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: 4,
-                    top: 0,
-                    height: _miniHeight,
-                    child: Opacity(
-                      opacity: miniOpacity,
-                      child: IgnorePointer(
-                        ignoring: t > 0.3,
-                        child: _ActionButton(
-                          icon: Icons.skip_next_rounded,
-                          onTap: _player.next,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      ignoring: t < 0.5,
-                      child: Opacity(
-                        opacity: expandedOpacity,
-                        child: Offstage(
-                          offstage: t < 0.3,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              24,
-                              artTop + artSize + 32,
-                              24,
-                              16,
-                            ),
-                            child: Opacity(
-                              opacity: 1 - lyricsT,
-                              child: IgnorePointer(
-                                ignoring: lyricsT > .25,
-                                child: BigPlayerContent(
-                                  player: _player, active: t > .5,
-                                  onOpenLyrics: openLyrics,
-                                  onOpenArtist: (credit) =>
-                                      widget.onOpenArtist?.call(credit),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (t >= 0.3)
-                    Positioned(
-                      top: safeTop + 8,
-                      left: 8,
-                      child: IgnorePointer(
-                        ignoring: t < 0.5 || lyricsT > 0.01,
+                      Positioned(
+                        left: 56,
+                        right: 144,
+                        top: 0,
+                        height: _miniHeight,
                         child: Opacity(
-                          opacity: expandedOpacity * (1 - lyricsT),
-                          child: _ActionButton(
-                            icon: Icons.keyboard_arrow_down_rounded,
-                            size: 48,
-                            onTap: close,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (t >= 0.3)
-                    Positioned(
-                      top: safeTop + 16,
-                      left: 64,
-                      right: 64,
-                      child: IgnorePointer(
-                        ignoring: t < 0.5,
-                        child: Opacity(
-                          opacity: expandedOpacity * (1 - lyricsT),
-                          child: const Center(
-                            child: Text(
-                              'Сейчас играет',
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (t >= 0.3)
-                    Positioned(
-                      top: safeTop + 8,
-                      right: 8,
-                      child: IgnorePointer(
-                        ignoring: t < 0.5,
-                        child: Opacity(
-                          opacity: expandedOpacity,
-                          child: GestureDetector(
-                          key: const ValueKey('player_save_track_to_playlist'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (lyricsT > .5) { closeLyrics(); }
-                            else { showSaveTrackToPlaylistSheet(context, track); }
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            width: 48, height: 48,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .16 * lyricsT),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Opacity(
-                                  opacity: 1 - lyricsT,
-                                  child: const Icon(
-                                      Icons.playlist_add_rounded,
-                                      color: Colors.white,
-                                      size: 23,
+                          opacity: miniOpacity,
+                          child: IgnorePointer(
+                            ignoring: t > 0.3,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: open,
+                              child: ValueListenableBuilder<double>(
+                                valueListenable: _swipe,
+                                builder: (context, offset, child) =>
+                                    Transform.translate(
+                                      offset: Offset(
+                                        offset.clamp(-80.0, 80.0),
+                                        0,
+                                      ),
+                                      child: child,
                                     ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    VerticalTrackLabel(
+                                      key: const ValueKey('mini-title-label'),
+                                      text: track.title,
+                                      trackKey:
+                                          '${track.title}|${track.artist}',
+                                      height: 19,
+                                      duration: const Duration(
+                                        milliseconds: 190,
+                                      ),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    ListenableBuilder(
+                                      listenable: TrackMetadataService.instance,
+                                      builder: (context, _) =>
+                                          VerticalTrackLabel(
+                                            key: const ValueKey(
+                                              'mini-artist-label',
+                                            ),
+                                            text: TrackMetadataService.instance
+                                                .artistLine(track),
+                                            trackKey:
+                                                '${track.title}|${track.artist}',
+                                            height: 17,
+                                            duration: const Duration(
+                                              milliseconds: 210,
+                                            ),
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                          ),
+                                    ),
+                                  ],
                                 ),
-                                Opacity(
-                                  opacity: lyricsT,
-                                  child: const Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: Colors.white,
-                                    size: 27,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
+                      ),
+                      Positioned(
+                        right: 92,
+                        top: 0,
+                        height: _miniHeight,
+                        child: Opacity(
+                          opacity: miniOpacity,
+                          child: IgnorePointer(
+                            ignoring: t > 0.3,
+                            child: _ActionButton(
+                              key: const ValueKey('mini-previous'),
+                              icon: Icons.skip_previous_rounded,
+                              onTap: _player.previous,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                      Positioned(
+                        right: 48,
+                        top: 0,
+                        height: _miniHeight,
+                        child: Opacity(
+                          opacity: miniOpacity,
+                          child: IgnorePointer(
+                            ignoring: t > 0.3,
+                            child: _ActionButton(
+                              icon: _player.isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              onTap: _player.togglePlay,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 4,
+                        top: 0,
+                        height: _miniHeight,
+                        child: Opacity(
+                          opacity: miniOpacity,
+                          child: IgnorePointer(
+                            ignoring: t > 0.3,
+                            child: _ActionButton(
+                              icon: Icons.skip_next_rounded,
+                              onTap: _player.next,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: t < 0.5,
+                          child: Opacity(
+                            opacity: expandedOpacity,
+                            child: Offstage(
+                              offstage: t < 0.3,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  24,
+                                  artTop + artSize + 32,
+                                  24,
+                                  16,
+                                ),
+                                child: Opacity(
+                                  opacity: 1 - lyricsT,
+                                  child: IgnorePointer(
+                                    ignoring: lyricsT > .25,
+                                    child: BigPlayerContent(
+                                      key: _controls,
+                                      player: _player,
+                                      active: t > .5,
+                                      onOpenLyrics: openLyrics,
+                                      onOpenArtist: (credit) =>
+                                          widget.onOpenArtist?.call(credit),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (t >= 0.3)
+                        Positioned(
+                          top: safeTop + 8,
+                          left: 8,
+                          child: IgnorePointer(
+                            ignoring: t < 0.5 || lyricsT > 0.01,
+                            child: Opacity(
+                              opacity: expandedOpacity * (1 - lyricsT),
+                              child: _ActionButton(
+                                icon: Icons.keyboard_arrow_down_rounded,
+                                size: 48,
+                                onTap: close,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (t >= 0.3)
+                        Positioned(
+                          top: safeTop + 16,
+                          left: 64,
+                          right: 64,
+                          child: IgnorePointer(
+                            ignoring: t < 0.5,
+                            child: Opacity(
+                              opacity: expandedOpacity * (1 - lyricsT),
+                              child: const Center(
+                                child: Text(
+                                  'Сейчас играет',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (t >= 0.3)
+                        Positioned(
+                          top: safeTop + 8,
+                          right: 8,
+                          child: IgnorePointer(
+                            ignoring: t < 0.5,
+                            child: Opacity(
+                              opacity: expandedOpacity,
+                              child: GestureDetector(
+                                key: const ValueKey(
+                                  'player_save_track_to_playlist',
+                                ),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  if (lyricsT > .5) {
+                                    closeLyrics();
+                                  } else {
+                                    showSaveTrackToPlaylistSheet(
+                                      context,
+                                      track,
+                                    );
+                                  }
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(
+                                      alpha: .16 * lyricsT,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Opacity(
+                                        opacity: 1 - lyricsT,
+                                        child: const Icon(
+                                          Icons.playlist_add_rounded,
+                                          color: Colors.white,
+                                          size: 23,
+                                        ),
+                                      ),
+                                      Opacity(
+                                        opacity: lyricsT,
+                                        child: const Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: Colors.white,
+                                          size: 27,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      );
+          );
         },
       ),
     );
@@ -587,4 +675,3 @@ class _ActionButton extends StatelessWidget {
     );
   }
 }
-

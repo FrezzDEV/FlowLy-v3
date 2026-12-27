@@ -3,17 +3,17 @@ import 'package:flowly/features/player/track_versions.dart';
 import 'package:flowly/features/profile/listening_stats.dart';
 import 'package:flowly/features/profile/profile_screen.dart';
 import 'package:flowly/features/profile/year_recap.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 PlayerTrack _track(String title, {int seconds = 200}) => PlayerTrack(
-      title: title,
-      artist: 'Singer',
-      color: const Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: Duration(seconds: seconds),
-    );
+  title: title,
+  artist: 'Singer',
+  color: const Color(0xFF343943),
+  icon: Icons.music_note_rounded,
+  duration: Duration(seconds: seconds),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,16 +36,22 @@ void main() {
   });
 
   test('YouTube Music rows keep the song name', () {
-    final remix = versionFromYoutube(
-      (videoId: 'abcdefghijk', title: 'Song - Remix', uploader: 'Band - Topic', duration: 200, thumbnail: ''),
-      'Band',
-    )!;
+    final remix = versionFromYoutube((
+      videoId: 'abcdefghijk',
+      title: 'Song - Remix',
+      uploader: 'Band - Topic',
+      duration: 200,
+      thumbnail: '',
+    ), 'Band')!;
     expect(remix.title, 'Song - Remix');
     expect(remix.artist, 'Band');
-    final upload = versionFromYoutube(
-      (videoId: 'abcdefghijk', title: 'Band - Song (Live)', uploader: 'Fan', duration: 200, thumbnail: ''),
-      'Band',
-    )!;
+    final upload = versionFromYoutube((
+      videoId: 'abcdefghijk',
+      title: 'Band - Song (Live)',
+      uploader: 'Fan',
+      duration: 200,
+      thumbnail: '',
+    ), 'Band')!;
     expect(upload.title, 'Song (Live)');
   });
 

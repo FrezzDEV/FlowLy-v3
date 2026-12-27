@@ -3,7 +3,7 @@ import '../player/track_versions.dart';
 import '../rooms/room_service.dart';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/flowly_accent.dart';
 import '../../core/ui/flowly_sheet.dart';
@@ -68,7 +68,8 @@ class _ImportPlaylistDialogState extends State<_ImportPlaylistDialog> {
       );
       message = 'Плейлист «${result.name}»: добавлено ${result.added}.';
       if (result.missing.isNotEmpty) {
-        message += '\nНе найдено (${result.missing.length}):\n'
+        message +=
+            '\nНе найдено (${result.missing.length}):\n'
             '${result.missing.join('\n')}';
       }
     } on FormatException catch (error) {
@@ -85,35 +86,36 @@ class _ImportPlaylistDialogState extends State<_ImportPlaylistDialog> {
 
   @override
   Widget build(BuildContext context) => FlowLySheet(
-        title: 'Перенести плейлист',
-        subtitle: 'Вставьте ссылку на плейлист YouTube Music или Deezer, '
-            'CSV или строки «Артист - Название».',
-        actionLabel: _busy ? 'Переносим…' : 'Перенести',
-        onAction: _busy ? null : _import,
-        cancelLabel: 'Закрыть',
-        children: [
-          TextField(
-            controller: _input,
-            minLines: 3,
-            maxLines: 6,
-            enabled: !_busy,
-            decoration: flowLyInput('Ссылка или список треков'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _name,
-            enabled: !_busy,
-            decoration: flowLyInput('Название (необязательно)'),
-          ),
-          if (_message != null) ...[
-            const SizedBox(height: 14),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 160),
-              child: SingleChildScrollView(child: Text(_message!)),
-            ),
-          ],
-        ],
-      );
+    title: 'Перенести плейлист',
+    subtitle:
+        'Вставьте ссылку на плейлист YouTube Music или Deezer, '
+        'CSV или строки «Артист - Название».',
+    actionLabel: _busy ? 'Переносим…' : 'Перенести',
+    onAction: _busy ? null : _import,
+    cancelLabel: 'Закрыть',
+    children: [
+      TextField(
+        controller: _input,
+        minLines: 3,
+        maxLines: 6,
+        enabled: !_busy,
+        decoration: flowLyInput('Ссылка или список треков'),
+      ),
+      const SizedBox(height: 10),
+      TextField(
+        controller: _name,
+        enabled: !_busy,
+        decoration: flowLyInput('Название (необязательно)'),
+      ),
+      if (_message != null) ...[
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 160),
+          child: SingleChildScrollView(child: Text(_message!)),
+        ),
+      ],
+    ],
+  );
 }
 
 class _CreatePlaylistDialog extends StatefulWidget {
@@ -140,22 +142,21 @@ class _CreatePlaylistDialogState extends State<_CreatePlaylistDialog> {
 
   @override
   Widget build(BuildContext context) => FlowLySheet(
-        title: 'Новый плейлист',
-        actionLabel: 'Создать',
-        onAction: _submit,
-        children: [
-          TextField(
-            controller: _nameController,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            maxLength: 40,
-            decoration: flowLyInput('Название плейлиста'),
-            onSubmitted: (_) => _submit(),
-          ),
-        ],
-      );
+    title: 'Новый плейлист',
+    actionLabel: 'Создать',
+    onAction: _submit,
+    children: [
+      TextField(
+        controller: _nameController,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        maxLength: 40,
+        decoration: flowLyInput('Название плейлиста'),
+        onSubmitted: (_) => _submit(),
+      ),
+    ],
+  );
 }
-
 
 Future<void> showEditPlaylistDialog(
   BuildContext context,
@@ -180,9 +181,9 @@ Future<void> showEditPlaylistDialog(
     );
   } on FormatException catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.message.toString())),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(error.message.toString())));
   }
 }
 
@@ -208,8 +209,9 @@ class _EditPlaylistDialog extends StatefulWidget {
 }
 
 class _EditPlaylistDialogState extends State<_EditPlaylistDialog> {
-  late final TextEditingController _nameController =
-      TextEditingController(text: widget.playlist.name);
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.playlist.name,
+  );
   late String? _coverPath = widget.playlist.coverPath;
   bool _clearCoverPath = false;
   String? _errorText;
@@ -222,8 +224,9 @@ class _EditPlaylistDialogState extends State<_EditPlaylistDialog> {
 
   Future<void> _pickCover() async {
     try {
-      final path =
-          await LocalImageStorage.pickAndPersistImage(folder: 'playlist_covers');
+      final path = await LocalImageStorage.pickAndPersistImage(
+        folder: 'playlist_covers',
+      );
       if (!mounted || path == null) return;
       setState(() {
         _coverPath = path;
@@ -252,62 +255,60 @@ class _EditPlaylistDialogState extends State<_EditPlaylistDialog> {
 
   @override
   Widget build(BuildContext context) => FlowLySheet(
-        title: 'Изменить плейлист',
-        actionLabel: 'Сохранить',
-        onAction: _submit,
-        children: [
-              TextField(
-                controller: _nameController,
-                autofocus: true,
-                maxLength: 40,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: flowLyInput('Название', errorText: _errorText),
-                onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 12),
-              if (_coverPath != null && !_clearCoverPath) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 112,
-                    height: 112,
-                    child: Image.file(
-                      File(_coverPath!),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
-                        color: Color(0xFF282A31),
-                        child: Center(
-                          child: Icon(Icons.broken_image_outlined),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              OutlinedButton.icon(
-                onPressed: _pickCover,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(
-                  _coverPath != null && !_clearCoverPath
-                      ? 'Заменить обложку'
-                      : 'Выбрать обложку',
+    title: 'Изменить плейлист',
+    actionLabel: 'Сохранить',
+    onAction: _submit,
+    children: [
+      TextField(
+        controller: _nameController,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: flowLyInput('Название', errorText: _errorText),
+        onSubmitted: (_) => _submit(),
+      ),
+      const SizedBox(height: 12),
+      if (_coverPath != null && !_clearCoverPath) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              width: 112,
+              height: 112,
+              child: Image.file(
+                File(_coverPath!),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(
+                  color: Color(0xFF282A31),
+                  child: Center(child: Icon(Icons.broken_image_outlined)),
                 ),
               ),
-              if (_coverPath != null && !_clearCoverPath)
-                TextButton.icon(
-                  onPressed: () => setState(() {
-                    _clearCoverPath = true;
-                    _coverPath = null;
-                  }),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  label: const Text('Убрать обложку'),
-                ),
-        ],
-      );
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+      OutlinedButton.icon(
+        onPressed: _pickCover,
+        icon: const Icon(Icons.photo_library_outlined),
+        label: Text(
+          _coverPath != null && !_clearCoverPath
+              ? 'Заменить обложку'
+              : 'Выбрать обложку',
+        ),
+      ),
+      if (_coverPath != null && !_clearCoverPath)
+        TextButton.icon(
+          onPressed: () => setState(() {
+            _clearCoverPath = true;
+            _coverPath = null;
+          }),
+          icon: const Icon(Icons.delete_outline_rounded),
+          label: const Text('Убрать обложку'),
+        ),
+    ],
+  );
 }
 
 Future<void> showSaveTrackToPlaylistSheet(
@@ -328,183 +329,195 @@ Future<void> showSaveTrackToPlaylistSheet(
       builder: (context, scrollController) => AnimatedBuilder(
         animation: controller,
         builder: (context, _) => Material(
-        color: const Color(0xFF17181D),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        clipBehavior: Clip.antiAlias,
-        child: ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(4),
+          color: const Color(0xFF17181D),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          clipBehavior: Clip.antiAlias,
+          child: ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Сохранить в плейлист',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              track.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white60),
-            ),
-            const SizedBox(height: 18),
-            if (controller.currentTrack.title.isNotEmpty &&
-                (controller.currentTrack.title != track.title ||
-                    controller.currentTrack.artist != track.artist)) ...[
-              for (final (icon, label, action) in [
-                (
-                  Icons.playlist_play_rounded,
-                  'Играть следующим',
-                  controller.playNext,
-                ),
-                (
-                  Icons.queue_music_rounded,
-                  'Добавить в очередь',
-                  controller.addToQueue,
-                ),
-              ])
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(icon, color: Colors.white),
-                  title: Text(label),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    action(track);
-                  },
-                ),
-              const Divider(color: Colors.white12),
-            ],
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.layers_rounded, color: Colors.white),
-              title: const Text('Версии трека'),
-              onTap: () => showVersionsSheet(sheetContext, track),
-            ),
-            if (RoomService.instance.isGuest)
+              const SizedBox(height: 20),
+              const Text(
+                'Сохранить в плейлист',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white60),
+              ),
+              const SizedBox(height: 18),
+              if (controller.currentTrack.title.isNotEmpty &&
+                  (controller.currentTrack.title != track.title ||
+                      controller.currentTrack.artist != track.artist)) ...[
+                for (final (icon, label, action) in [
+                  (
+                    Icons.playlist_play_rounded,
+                    'Играть следующим',
+                    controller.playNext,
+                  ),
+                  (
+                    Icons.queue_music_rounded,
+                    'Добавить в очередь',
+                    controller.addToQueue,
+                  ),
+                ])
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(icon, color: Colors.white),
+                    title: Text(label),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      action(track);
+                    },
+                  ),
+                const Divider(color: Colors.white12),
+              ],
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.groups_rounded, color: Colors.white),
-                title: const Text('Добавить в комнату'),
-                onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  Navigator.of(sheetContext).pop();
-                  final sent = await RoomService.instance.suggest(track);
-                  messenger.showSnackBar(SnackBar(
-                    content: Text(sent
-                        ? 'Трек отправлен в общую очередь'
-                        : 'Не удалось отправить трек'),
-                  ));
-                },
+                leading: const Icon(Icons.layers_rounded, color: Colors.white),
+                title: const Text('Версии трека'),
+                onTap: () => showVersionsSheet(sheetContext, track),
               ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: FlowLyAccent.color.withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(13),
+              if (RoomService.instance.isGuest)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.groups_rounded,
+                    color: Colors.white,
+                  ),
+                  title: const Text('Добавить в комнату'),
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    Navigator.of(sheetContext).pop();
+                    final sent = await RoomService.instance.suggest(track);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          sent
+                              ? 'Трек отправлен в общую очередь'
+                              : 'Не удалось отправить трек',
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                child: Icon(Icons.add_rounded, color: FlowLyAccent.color),
-              ),
-              title: const Text('Создать новый плейлист'),
-              onTap: () async {
-                // Keep the picker mounted under the dialog. The current track
-                // is added as part of creation, so the new playlist is ready
-                // immediately when the dialog closes.
-                await showCreatePlaylistDialog(
-                  context,
-                  initialTrack: track,
-                );
-              },
-            ),
-            const Divider(color: Colors.white12),
-            // Keep system playlists first and show the newest custom
-            // playlists near the top, where they remain visible after creation.
-            for (final playlist in [
-              ...controller.playlists.where(
-                (item) => item.id == PlayerController.favoritesPlaylistId,
-              ),
-              ...controller.playlists
-                  .where(
-                    (item) =>
-                        !item.isSystem &&
-                        item.id != PlayerController.downloadsPlaylistId,
-                  )
-                  .toList()
-                  .reversed,
-            ])
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: playlist.id == PlayerController.favoritesPlaylistId
-                        ? const Color(0xFF793A6D)
-                        : const Color(0xFF282A31),
-                    gradient: playlist.id == PlayerController.favoritesPlaylistId
-                        ? favoritesGradient
-                        : playlist.id == PlayerController.downloadsPlaylistId
-                            ? downloadsGradient
-                            : null,
+                    color: FlowLyAccent.color.withValues(alpha: .16),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: playlist.coverPath == null
-                      ? Icon(
-                          playlist.id == PlayerController.favoritesPlaylistId
-                              ? Icons.favorite_rounded
-                              : playlist.id == PlayerController.downloadsPlaylistId
-                                  ? Icons.download_rounded
-                                  : Icons.queue_music_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        )
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(13),
-                          child: Image.file(
-                            File(playlist.coverPath!),
-                            width: 46,
-                            height: 46,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                const FlowLyArtworkSkeleton(
-                              size: 46,
-                              radius: 13,
-                            ),
-                          ),
-                        ),
+                  child: Icon(Icons.add_rounded, color: FlowLyAccent.color),
                 ),
-                title: Text(playlist.name),
-                subtitle: Text('${playlist.tracks.length} треков'),
-                trailing: Icon(
-                  controller.playlistContains(playlist, track)
-                      ? Icons.check_circle_rounded
-                      : Icons.add_circle_outline_rounded,
-                  color: FlowLyAccent.color,
-                ),
+                title: const Text('Создать новый плейлист'),
                 onTap: () async {
-                  final alreadyInPlaylist = controller.playlistContains(playlist, track);
-                  if (alreadyInPlaylist) {
-                    await controller.removeTrackFromPlaylist(playlist.id, track);
-                  } else {
-                    await controller.addTrackToPlaylist(playlist.id, track);
-                  }
-                  // Keep the picker open so the same row can toggle membership.
+                  // Keep the picker mounted under the dialog. The current track
+                  // is added as part of creation, so the new playlist is ready
+                  // immediately when the dialog closes.
+                  await showCreatePlaylistDialog(context, initialTrack: track);
                 },
               ),
-          ],
-        ),
+              const Divider(color: Colors.white12),
+              // Keep system playlists first and show the newest custom
+              // playlists near the top, where they remain visible after creation.
+              for (final playlist in [
+                ...controller.playlists.where(
+                  (item) => item.id == PlayerController.favoritesPlaylistId,
+                ),
+                ...controller.playlists
+                    .where(
+                      (item) =>
+                          !item.isSystem &&
+                          item.id != PlayerController.downloadsPlaylistId,
+                    )
+                    .toList()
+                    .reversed,
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: playlist.id == PlayerController.favoritesPlaylistId
+                          ? const Color(0xFF793A6D)
+                          : const Color(0xFF282A31),
+                      gradient:
+                          playlist.id == PlayerController.favoritesPlaylistId
+                          ? favoritesGradient
+                          : playlist.id == PlayerController.downloadsPlaylistId
+                          ? downloadsGradient
+                          : null,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: playlist.coverPath == null
+                        ? Icon(
+                            playlist.id == PlayerController.favoritesPlaylistId
+                                ? Icons.favorite_rounded
+                                : playlist.id ==
+                                      PlayerController.downloadsPlaylistId
+                                ? Icons.download_rounded
+                                : Icons.queue_music_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(13),
+                            child: Image.file(
+                              File(playlist.coverPath!),
+                              width: 46,
+                              height: 46,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const FlowLyArtworkSkeleton(
+                                    size: 46,
+                                    radius: 13,
+                                  ),
+                            ),
+                          ),
+                  ),
+                  title: Text(playlist.name),
+                  subtitle: Text('${playlist.tracks.length} треков'),
+                  trailing: Icon(
+                    controller.playlistContains(playlist, track)
+                        ? Icons.check_circle_rounded
+                        : Icons.add_circle_outline_rounded,
+                    color: FlowLyAccent.color,
+                  ),
+                  onTap: () async {
+                    final alreadyInPlaylist = controller.playlistContains(
+                      playlist,
+                      track,
+                    );
+                    if (alreadyInPlaylist) {
+                      await controller.removeTrackFromPlaylist(
+                        playlist.id,
+                        track,
+                      );
+                    } else {
+                      await controller.addTrackToPlaylist(playlist.id, track);
+                    }
+                    // Keep the picker open so the same row can toggle membership.
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -621,11 +634,8 @@ Future<void> showPlaylistDetailsSheet(
                                   color: Colors.redAccent,
                                 ),
                               ),
-                              onDismissed: (_) =>
-                                  controller.removeTrackFromPlaylist(
-                                playlistId,
-                                track,
-                              ),
+                              onDismissed: (_) => controller
+                                  .removeTrackFromPlaylist(playlistId, track),
                               child: ListTile(
                                 leading: const FlowLyArtworkSkeleton(
                                   size: 46,
@@ -634,9 +644,14 @@ Future<void> showPlaylistDetailsSheet(
                                 title: Text(track.title),
                                 subtitle: Text(track.artist),
                                 onTap: () {
-                                  controller.playTrack(track, queue: playlist.tracks);
+                                  controller.playTrack(
+                                    track,
+                                    queue: playlist.tracks,
+                                  );
                                   Navigator.of(sheetContext).pop();
-                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  WidgetsBinding.instance.addPostFrameCallback((
+                                    _,
+                                  ) {
                                     draggablePlayerKey.currentState?.open();
                                   });
                                 },

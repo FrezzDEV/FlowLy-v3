@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
+import '../../design_system/style.dart' as ui;
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/flowly_accent.dart';
 
 Future<T?> showFlowLySheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(
       context: context,
+      sheetAnimationStyle: ui.bold
+          ? AnimationStyle(duration: ui.motion(context, 280))
+          : null,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -13,9 +17,9 @@ Future<T?> showFlowLySheet<T>(BuildContext context, WidgetBuilder builder) =>
 
 InputDecoration flowLyInput(String hint, {String? errorText}) {
   OutlineInputBorder border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: color),
-      );
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: color),
+  );
   return InputDecoration(
     hintText: hint,
     hintStyle: const TextStyle(color: Colors.white38),
@@ -52,72 +56,72 @@ class FlowLySheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: Material(
-          color: const Color(0xFF17181D),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          clipBehavior: Clip.antiAlias,
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: Material(
+      color: const Color(0xFF17181D),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      subtitle!,
-                      style: const TextStyle(color: Colors.white60, height: 1.35),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  ...children,
-                  if (children.isNotEmpty) const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: onAction,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: Text(actionLabel),
-                  ),
-                  const SizedBox(height: 4),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                    child: Text(cancelLabel),
-                  ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  subtitle!,
+                  style: const TextStyle(color: Colors.white60, height: 1.35),
+                ),
+              ],
+              const SizedBox(height: 18),
+              ...children,
+              if (children.isNotEmpty) const SizedBox(height: 18),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(actionLabel),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                child: Text(cancelLabel),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class SheetOption {
@@ -140,49 +144,51 @@ Future<void> showOptionsSheet(
   required String title,
   required List<SheetOption> options,
   String? subtitle,
-}) =>
-    showFlowLySheet<void>(
-      context,
-      (sheetContext) => Material(
-        color: const Color(0xFF17181D),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        clipBehavior: Clip.antiAlias,
-        child: SafeArea(
-          top: false,
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            children: [
-              Text(
-                title,
-                style:
-                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-              if (subtitle != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(subtitle,
-                      style: const TextStyle(color: Colors.white60)),
-                ),
-              const SizedBox(height: 8),
-              for (final option in options)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(option.label),
-                  subtitle: option.description == null
-                      ? null
-                      : Text(option.description!,
-                          style: const TextStyle(color: Colors.white54)),
-                  trailing: option.selected
-                      ? Icon(Icons.check_rounded, color: FlowLyAccent.color)
-                      : null,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    option.onTap();
-                  },
-                ),
-            ],
+}) => showFlowLySheet<void>(
+  context,
+  (sheetContext) => Material(
+    color: const Color(0xFF17181D),
+    borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+    clipBehavior: Clip.antiAlias,
+    child: SafeArea(
+      top: false,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
-        ),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                subtitle,
+                style: const TextStyle(color: Colors.white60),
+              ),
+            ),
+          const SizedBox(height: 8),
+          for (final option in options)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(option.label),
+              subtitle: option.description == null
+                  ? null
+                  : Text(
+                      option.description!,
+                      style: const TextStyle(color: Colors.white54),
+                    ),
+              trailing: option.selected
+                  ? Icon(Icons.check_rounded, color: FlowLyAccent.color)
+                  : null,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                option.onTap();
+              },
+            ),
+        ],
       ),
-    );
+    ),
+  ),
+);

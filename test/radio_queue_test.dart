@@ -2,28 +2,27 @@ import 'dart:async';
 
 import 'package:flowly/features/player/player_controller.dart';
 import 'package:flowly/features/player/radio_queue.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Test-only fixture. Titles and artists are unique per ID so the local
 /// recommender never links unrelated fixtures.
 PlayerTrack track(int id, {String? title, String? artist}) => PlayerTrack(
-      title: title ?? 't$id',
-      artist: artist ?? 'a$id',
-      color: const Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: const Duration(minutes: 3),
-      deezerId: id,
-    );
+  title: title ?? 't$id',
+  artist: artist ?? 'a$id',
+  color: const Color(0xFF343943),
+  icon: Icons.music_note_rounded,
+  duration: const Duration(minutes: 3),
+  deezerId: id,
+);
 
 List<PlayerTrack> tracks(int from, int count) =>
     List<PlayerTrack>.generate(count, (i) => track(from + i));
 
 RadioSources only(RadioSource source) => RadioSources(primary: source);
 
-Future<void> settle() =>
-    Future<void>.delayed(const Duration(milliseconds: 30));
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 30));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +56,9 @@ void main() {
       final done = collectRadio(
         sources: RadioSources(
           primary: () => primary.future,
-          fallbacks: [() async => [track(11)]],
+          fallbacks: [
+            () async => [track(11)],
+          ],
         ),
         onBatch: (batch) =>
             received.addAll(batch.map((item) => item.deezerId!)),
@@ -91,14 +92,16 @@ void main() {
     int current() => player.currentTrack.deezerId!;
 
     test('one selected track gets several unique upcoming tracks', () async {
-      player.debugRadioSources = (seed) => only(() async => [
-            seed,
-            track(1001),
-            track(1001),
-            track(1002, title: 't1001', artist: 'a1001'),
-            track(1003),
-            track(1004),
-          ]);
+      player.debugRadioSources = (seed) => only(
+        () async => [
+          seed,
+          track(1001),
+          track(1001),
+          track(1002, title: 't1001', artist: 'a1001'),
+          track(1003),
+          track(1004),
+        ],
+      );
 
       await player.playTrack(track(1000));
       await settle();
@@ -107,8 +110,7 @@ void main() {
     });
 
     test('auto advance, Back and Next keep history and queue', () async {
-      player.debugRadioSources =
-          (seed) => only(() async => tracks(2001, 5));
+      player.debugRadioSources = (seed) => only(() async => tracks(2001, 5));
       await player.playTrack(track(2000));
       await settle();
 
@@ -134,10 +136,10 @@ void main() {
     test('playback keeps going after the queue runs out', () async {
       var nextId = 3001;
       player.debugRadioSources = (seed) => only(() async {
-            final batch = tracks(nextId, 2);
-            nextId += 2;
-            return batch;
-          });
+        final batch = tracks(nextId, 2);
+        nextId += 2;
+        return batch;
+      });
       await player.playTrack(track(3000));
       await settle();
 
@@ -153,9 +155,9 @@ void main() {
 
     test('a failing source falls back to the next one', () async {
       player.debugRadioSources = (_) => RadioSources(
-            primary: () async => throw StateError('503'),
-            fallbacks: [() async => tracks(4001, 3)],
-          );
+        primary: () async => throw StateError('503'),
+        fallbacks: [() async => tracks(4001, 3)],
+      );
 
       await player.playTrack(track(4000));
       await settle();
@@ -166,9 +168,9 @@ void main() {
     test('a temporary outage at the end of the queue is retried', () async {
       var calls = 0;
       player.debugRadioSources = (_) => only(() async {
-            if (++calls < 3) throw StateError('timeout');
-            return tracks(5001, 3);
-          });
+        if (++calls < 3) throw StateError('timeout');
+        return tracks(5001, 3);
+      });
       await player.playTrack(track(5000));
       await settle();
 
@@ -180,9 +182,9 @@ void main() {
     test('a long outage is reported and Next tries again', () async {
       var available = false;
       player.debugRadioSources = (_) => only(() async {
-            if (!available) throw StateError('down');
-            return tracks(6001, 3);
-          });
+        if (!available) throw StateError('down');
+        return tracks(6001, 3);
+      });
       await player.playTrack(track(6000));
       await settle();
 
@@ -198,8 +200,8 @@ void main() {
 
     test('album tracks play in order, then recommendations', () async {
       final album = tracks(7000, 4);
-      player.debugRadioSources =
-          (seed) => only(() async => [album[2], ...tracks(7101, 3)]);
+      player.debugRadioSources = (seed) =>
+          only(() async => [album[2], ...tracks(7101, 3)]);
 
       await player.playTrack(album[1], queue: album);
       await settle();
@@ -267,13 +269,13 @@ void main() {
 
     test('only the same recording replaces a Deezer track', () {
       bool same(String title, String artist, int seconds) => isSameRecording(
-            title: title,
-            artist: artist,
-            duration: Duration(seconds: seconds),
-            wantedTitle: 'Тает лёд (feat. X)',
-            wantedArtist: 'Грибы',
-            wantedDuration: const Duration(seconds: 200),
-          );
+        title: title,
+        artist: artist,
+        duration: Duration(seconds: seconds),
+        wantedTitle: 'Тает лёд (feat. X)',
+        wantedArtist: 'Грибы',
+        wantedDuration: const Duration(seconds: 200),
+      );
 
       expect(same('Грибы - Тает лёд', 'Грибы', 203), isTrue);
       expect(same('Тает лёд', 'Griby', 201), isTrue);
@@ -285,8 +287,8 @@ void main() {
       player.debugRadioSources = (_) => only(() async => tracks(9201, 4));
       await player.playTrack(track(9200));
       await settle();
-      player.debugStartPlayback =
-          (_) async => 'SocketException: Failed host lookup';
+      player.debugStartPlayback = (_) async =>
+          'SocketException: Failed host lookup';
 
       await player.handleTrackCompleted();
 

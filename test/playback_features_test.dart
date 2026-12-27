@@ -1,18 +1,18 @@
 import 'package:flowly/core/settings/playback_settings.dart';
 import 'package:flowly/features/player/fade.dart';
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 PlayerTrack _track(int id) => PlayerTrack(
-      title: 'Song $id',
-      artist: 'Artist',
-      color: const Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: const Duration(seconds: 100),
-      deezerId: id,
-    );
+  title: 'Song $id',
+  artist: 'Artist',
+  color: const Color(0xFF343943),
+  icon: Icons.music_note_rounded,
+  duration: const Duration(seconds: 100),
+  deezerId: id,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,7 +30,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await PlaybackSettings.instance.load();
     await PlaybackSettings.instance.setQuality(AudioQuality.medium);
-    expect(await PlaybackSettings.instance.streamQuality(), AudioQuality.medium);
+    expect(
+      await PlaybackSettings.instance.streamQuality(),
+      AudioQuality.medium,
+    );
     final store = await SharedPreferences.getInstance();
     expect(store.getString('flowly.audio.quality.v1'), 'medium');
   });

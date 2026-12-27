@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/metadata/track_metadata.dart';
@@ -39,12 +39,11 @@ class YearRecapScreen extends StatefulWidget {
 
 class _YearRecapScreenState extends State<YearRecapScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _timer = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 7),
-  )..addStatusListener((status) {
-      if (status == AnimationStatus.completed) _step(1);
-    });
+  late final AnimationController _timer =
+      AnimationController(vsync: this, duration: const Duration(seconds: 7))
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed) _step(1);
+        });
   int _page = 0;
   int _count = 1;
 
@@ -64,7 +63,16 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     ListeningStats.instance.load().then((_) {
       if (mounted) setState(() {});
     });
-    _timer.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _timer.stop();
+    } else if (!_timer.isAnimating) {
+      _timer.forward();
+    }
   }
 
   @override
@@ -78,18 +86,22 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     // The last story stays until it is closed.
     if (next == _page && by > 0) return;
     setState(() => _page = next);
-    _timer.forward(from: 0);
+    if (!MediaQuery.disableAnimationsOf(context)) _timer.forward(from: 0);
   }
 
   void _openDetails() {
     _timer.stop();
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
-    final summary = yearSummary(ListeningStats.instance.months, DateTime.now().year);
+    final summary = yearSummary(
+      ListeningStats.instance.months,
+      DateTime.now().year,
+    );
     final pages = _pages(summary.year, summary.stats, summary.bestMonth);
     _count = pages.length;
     final page = _page.clamp(0, _count - 1);
@@ -97,10 +109,14 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: (details) => _step(
-          details.localPosition.dx < MediaQuery.sizeOf(context).width / 3 ? -1 : 1,
+          details.localPosition.dx < MediaQuery.sizeOf(context).width / 3
+              ? -1
+              : 1,
         ),
         onLongPressStart: (_) => _timer.stop(),
-        onLongPressEnd: (_) => _timer.forward(),
+        onLongPressEnd: MediaQuery.disableAnimationsOf(context)
+            ? null
+            : (_) => _timer.forward(),
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -126,8 +142,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                                 value: i < page
                                     ? 1
                                     : i == page
-                                        ? _timer.value
-                                        : 0,
+                                    ? _timer.value
+                                    : 0,
                                 minHeight: 3,
                                 color: Colors.white,
                                 backgroundColor: Colors.white24,
@@ -142,7 +158,10 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                     child: IconButton(
                       tooltip: 'Закрыть',
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                   Expanded(
@@ -188,7 +207,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       _story([
         _small('Ты слушал музыку'),
         _big('$minutes мин'),
-        _small(minutes >= 60 ? 'Это ${listenedText(stats.seconds)}' : 'Всё только начинается'),
+        _small(
+          minutes >= 60
+              ? 'Это ${listenedText(stats.seconds)}'
+              : 'Всё только начинается',
+        ),
       ]),
       if (artists.isNotEmpty)
         _story([
@@ -197,7 +220,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           _big(artists.first.key),
           _small(listenedText(artists.first.value)),
         ]),
-      if (artists.isNotEmpty) _story([_big('Топ исполнителей'), ..._ranking(artists)]),
+      if (artists.isNotEmpty)
+        _story([_big('Топ исполнителей'), ..._ranking(artists)]),
       if (tracks.isNotEmpty) _story([_big('Топ треков'), ..._ranking(tracks)]),
       if (genres.isNotEmpty) _story([_big('Твои жанры'), ..._ranking(genres)]),
       _story([
@@ -217,14 +241,17 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         FilledButton.icon(
           onPressed: () {
             _timer.stop();
-            SharePlus.instance.share(ShareParams(
-              text: [
-                'Мои итоги $year в FlowLy',
-                '$minutes минут музыки',
-                if (artists.isNotEmpty) 'Исполнитель года: ${artists.first.key}',
-                if (tracks.isNotEmpty) 'Трек года: ${tracks.first.key}',
-              ].join('\n'),
-            ));
+            SharePlus.instance.share(
+              ShareParams(
+                text: [
+                  'Мои итоги $year в FlowLy',
+                  '$minutes минут музыки',
+                  if (artists.isNotEmpty)
+                    'Исполнитель года: ${artists.first.key}',
+                  if (tracks.isNotEmpty) 'Трек года: ${tracks.first.key}',
+                ].join('\n'),
+              ),
+            );
           },
           style: FilledButton.styleFrom(
             backgroundColor: Colors.white,
@@ -239,40 +266,65 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 
   Widget _story(List<Widget> children) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final child in children)
-            Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: child),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final child in children)
+        Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: child),
+    ],
+  );
 
   Widget _big(String text) => Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 40, height: 1.1, fontWeight: FontWeight.w900, color: Colors.white),
-      );
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(
+      fontSize: 40,
+      height: 1.1,
+      fontWeight: FontWeight.w900,
+      color: Colors.white,
+    ),
+  );
 
   Widget _small(String text) => Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 17, height: 1.4, color: Colors.white),
-      );
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(fontSize: 17, height: 1.4, color: Colors.white),
+  );
 
   List<Widget> _ranking(List<MapEntry<String, int>> top) => [
-        for (var i = 0; i < top.length; i++)
-          Row(children: [
-            SizedBox(
-              width: 40,
-              child: Text('${i + 1}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
+    for (var i = 0; i < top.length; i++)
+      Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Text(
+              '${i + 1}',
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
             ),
-            Expanded(
-              child: Text(top[i].key, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+          ),
+          Expanded(
+            child: Text(
+              top[i].key,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
-            const SizedBox(width: 8),
-            Text(listenedText(top[i].value), style: const TextStyle(fontSize: 12, color: Colors.white70)),
-          ]),
-      ];
+          ),
+          const SizedBox(width: 8),
+          Text(
+            listenedText(top[i].value),
+            style: const TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+        ],
+      ),
+  ];
 }
 
 class _ArtistAvatar extends StatefulWidget {
@@ -291,15 +343,19 @@ class _ArtistAvatarState extends State<_ArtistAvatar> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<String?>(
-        future: _picture,
-        builder: (context, snapshot) {
-          final url = snapshot.data ?? '';
-          return CircleAvatar(
-            radius: 90,
-            backgroundColor: Colors.white12,
-            foregroundImage: url.isEmpty ? null : NetworkImage(url),
-            child: const Icon(Icons.person_rounded, size: 80, color: Colors.white70),
-          );
-        },
+    future: _picture,
+    builder: (context, snapshot) {
+      final url = snapshot.data ?? '';
+      return CircleAvatar(
+        radius: 90,
+        backgroundColor: Colors.white12,
+        foregroundImage: url.isEmpty ? null : NetworkImage(url),
+        child: const Icon(
+          Icons.person_rounded,
+          size: 80,
+          color: Colors.white70,
+        ),
       );
+    },
+  );
 }

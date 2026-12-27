@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Анимация элемента списка относительно входа родительского маршрута.
 ///
@@ -8,11 +8,7 @@ import 'package:flutter/material.dart';
 /// списков. Отдельная временная шкала позволяет последним элементам завершить
 /// появление даже после окончания 700-миллисекундного кругового раскрытия.
 class RevealStagger extends StatefulWidget {
-  const RevealStagger({
-    super.key,
-    required this.index,
-    required this.child,
-  });
+  const RevealStagger({super.key, required this.index, required this.child});
 
   final int index;
   final Widget child;
@@ -42,8 +38,7 @@ class _RevealStaggerState extends State<RevealStagger>
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    _reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    _reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final nextAnimation = ModalRoute.of(context)?.animation;
     if (nextAnimation != _routeAnimation) {
       _routeAnimation?.removeStatusListener(_handleRouteStatus);
@@ -156,8 +151,7 @@ class RevealHeader extends StatelessWidget {
       animation: headerAnimation,
       child: child,
       builder: (context, child) {
-        final progress =
-            headerAnimation.value.clamp(0.0, 1.0).toDouble();
+        final progress = headerAnimation.value.clamp(0.0, 1.0).toDouble();
         return Opacity(
           opacity: progress,
           child: Transform.translate(

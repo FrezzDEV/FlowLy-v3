@@ -3,7 +3,7 @@ import 'package:flowly/core/data/metadata/cover_url.dart';
 import 'package:flowly/core/data/metadata/track_metadata.dart';
 import 'package:flowly/features/player/artist_tap.dart';
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PlayerTrack _track({String artist = 'Main', int? id = 5, String? image}) =>
@@ -23,7 +23,9 @@ void main() {
 
   test('cover links ask for 1000x1000', () {
     expect(
-      highResCover('https://cdn-images.dzcdn.net/images/cover/a/250x250-000000.jpg'),
+      highResCover(
+        'https://cdn-images.dzcdn.net/images/cover/a/250x250-000000.jpg',
+      ),
       'https://cdn-images.dzcdn.net/images/cover/a/1000x1000-000000.jpg',
     );
     expect(
@@ -43,7 +45,8 @@ void main() {
 
   test('takes every contributor from the Deezer track', () async {
     final service = TrackMetadataService(
-      fetch: (uri) async => '{"contributors":['
+      fetch: (uri) async =>
+          '{"contributors":['
           '{"id":1,"name":"Main"},{"id":2,"name":"Guest"}],'
           '"album":{"cover_xl":"https://e.dzcdn.net/c/1000x1000-0.jpg"}}',
     );
@@ -73,8 +76,8 @@ void main() {
     final service = TrackMetadataService(
       fetch: (uri) async => uri.host == 'itunes.apple.com'
           ? '{"results":[{"trackName":"Song","artistName":"Main",'
-              '"trackTimeMillis":100000,'
-              '"artworkUrl100":"https://a.mzstatic.com/x/100x100bb.jpg"}]}'
+                '"trackTimeMillis":100000,'
+                '"artworkUrl100":"https://a.mzstatic.com/x/100x100bb.jpg"}]}'
           : '{"data":[]}',
     );
     final track = _track(id: null);
@@ -100,17 +103,19 @@ void main() {
     final track = _track(id: null);
     await service.load(track);
     expect(service.artistLine(track), 'Main, Guest');
-    expect(service.coverFor(track),
-        'https://coverartarchive.org/release/abc/1-1200.jpg');
+    expect(
+      service.coverFor(track),
+      'https://coverartarchive.org/release/abc/1-1200.jpg',
+    );
   });
 
   test('finds which name in the line was tapped', () {
     int at(double dx) => artistIndexAt(
-          names: const ['AAAA', 'BBBB', 'CCCC'],
-          dx: dx,
-          style: const TextStyle(fontSize: 10),
-          textScaler: TextScaler.noScaling,
-        );
+      names: const ['AAAA', 'BBBB', 'CCCC'],
+      dx: dx,
+      style: const TextStyle(fontSize: 10),
+      textScaler: TextScaler.noScaling,
+    );
     expect(at(1), 0);
     expect(at(75), 1);
     expect(at(10000), 2);

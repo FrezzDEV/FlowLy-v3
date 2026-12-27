@@ -23,7 +23,8 @@ class TrackLyrics {
   const TrackLyrics({required this.plain, required this.synced});
   final String? plain;
   final List<LyricsLine> synced;
-  bool get hasLyrics => (plain?.trim().isNotEmpty ?? false) || synced.isNotEmpty;
+  bool get hasLyrics =>
+      (plain?.trim().isNotEmpty ?? false) || synced.isNotEmpty;
 }
 
 class LrclibService {
@@ -31,7 +32,8 @@ class LrclibService {
   static final instance = LrclibService._();
 
   final Map<String, TrackLyrics?> _cache = <String, TrackLyrics?>{};
-  final Map<String, Future<TrackLyrics?>> _inFlight = <String, Future<TrackLyrics?>>{};
+  final Map<String, Future<TrackLyrics?>> _inFlight =
+      <String, Future<TrackLyrics?>>{};
 
   TrackLyrics? _parseLyrics(String? plain, String? lrc) {
     final lines = <LyricsLine>[];
@@ -56,15 +58,17 @@ class LrclibService {
     lines.sort((a, b) => a.time.compareTo(b.time));
     final normalized = <LyricsLine>[];
     for (final line in lines) {
-      if (normalized.isNotEmpty &&
-          normalized.last.time == line.time) {
+      if (normalized.isNotEmpty && normalized.last.time == line.time) {
         // For duplicate timestamps keep the last non-empty lyric payload.
         normalized[normalized.length - 1] = line;
       } else {
         normalized.add(line);
       }
     }
-    final result = TrackLyrics(plain: plain, synced: List.unmodifiable(normalized));
+    final result = TrackLyrics(
+      plain: plain,
+      synced: List.unmodifiable(normalized),
+    );
     return result.hasLyrics ? result : null;
   }
 
@@ -78,20 +82,29 @@ class LrclibService {
       ? 'deezer:$deezerId'
       : '${title.trim().toLowerCase()}|${artist.trim().toLowerCase()}|${album.trim().toLowerCase()}|${duration.inSeconds}';
 
-
-  Future<List<Map<String, dynamic>>> search(String query, {int limit = 20}) async {
+  Future<List<Map<String, dynamic>>> search(
+    String query, {
+    int limit = 20,
+  }) async {
     final clean = query.trim();
     if (clean.isEmpty) return const [];
     final uri = Uri.https('lrclib.net', '/api/search', {'q': clean});
-    final response = await http.get(uri, headers: {
-      'User-Agent': 'FlowLy/0.1.0 (https://github.com/FrezzDEV/FlowLy-v2)',
-    }).timeout(const Duration(seconds: 12));
+    final response = await http
+        .get(
+          uri,
+          headers: {
+            'User-Agent':
+                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
       throw Exception('LRCLIB search HTTP ${response.statusCode}');
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! List) return const [];
-    return decoded.whereType<Map>()
+    return decoded
+        .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
         .take(limit)
         .toList(growable: false);
@@ -115,14 +128,17 @@ class LrclibService {
     final pending = _inFlight[key];
     if (pending != null) return pending;
 
-    final request = _read(key).then((saved) async => saved ??
-        await _fetchUncached(
-          deezerId: deezerId,
-          title: title,
-          artist: artist,
-          album: album,
-          duration: duration,
-        ));
+    final request = _read(key).then(
+      (saved) async =>
+          saved ??
+          await _fetchUncached(
+            deezerId: deezerId,
+            title: title,
+            artist: artist,
+            album: album,
+            duration: duration,
+          ),
+    );
     _inFlight[key] = request;
     try {
       final result = await request;
@@ -151,13 +167,15 @@ class LrclibService {
         duration: duration,
       );
       if (lyrics == null) return;
-      final file = await _file(_cacheKey(
-        deezerId: deezerId,
-        title: title,
-        artist: artist,
-        album: album,
-        duration: duration,
-      ));
+      final file = await _file(
+        _cacheKey(
+          deezerId: deezerId,
+          title: title,
+          artist: artist,
+          album: album,
+          duration: duration,
+        ),
+      );
       await file.parent.create(recursive: true);
       await file.writeAsString(encodeLyrics(lyrics));
     } catch (_) {
@@ -172,9 +190,11 @@ class LrclibService {
   void debugForget() => _cache.clear();
 
   Future<File> _file(String key) async {
-    final root = debugDirectory ??
+    final root =
+        debugDirectory ??
         Directory(
-            '${(await getApplicationSupportDirectory()).path}/FlowLy/lyrics');
+          '${(await getApplicationSupportDirectory()).path}/FlowLy/lyrics',
+        );
     // A short stable name: titles can be longer than a file name may be.
     var hash = 0x811c9dc5;
     for (final byte in utf8.encode(key)) {
@@ -198,8 +218,10 @@ class LrclibService {
     final parts = value.split(':');
     double seconds;
     if (parts.length == 3) {
-      seconds = int.parse(parts[0]) * 3600 +
-          int.parse(parts[1]) * 60 + double.parse(parts[2]);
+      seconds =
+          int.parse(parts[0]) * 3600 +
+          int.parse(parts[1]) * 60 +
+          double.parse(parts[2]);
     } else if (parts.length == 2) {
       seconds = int.parse(parts[0]) * 60 + double.parse(parts[1]);
     } else {
@@ -243,11 +265,13 @@ class LrclibService {
       if (syllables.isEmpty) continue;
       syllables.sort((a, b) => a.start.compareTo(b.start));
       final start = _parseTtmlTime(pAttrs['begin']) ?? syllables.first.start;
-      lines.add(LyricsLine(
-        start,
-        syllables.map((item) => item.text).join(),
-        syllables: List.unmodifiable(syllables),
-      ));
+      lines.add(
+        LyricsLine(
+          start,
+          syllables.map((item) => item.text).join(),
+          syllables: List.unmodifiable(syllables),
+        ),
+      );
     }
     lines.sort((a, b) => a.time.compareTo(b.time));
     return lines.isEmpty
@@ -267,17 +291,20 @@ class LrclibService {
     // Prefer real syllable timing. Cached Better Lyrics responses need no API key.
     // A miss or upstream failure falls through to line-synced LRC.
     try {
-      final response = await http.get(
-        Uri.https('api.betterlyrics.org', '/getLyrics', {
-          's': title,
-          'a': artist,
-          'al': album,
-          'd': '${duration.inSeconds}',
-        }),
-        headers: {
-          'User-Agent': 'FlowLy/0.1.0 (https://github.com/FrezzDEV/FlowLy-v2)',
-        },
-      ).timeout(const Duration(seconds: 7));
+      final response = await http
+          .get(
+            Uri.https('api.betterlyrics.org', '/getLyrics', {
+              's': title,
+              'a': artist,
+              'al': album,
+              'd': '${duration.inSeconds}',
+            }),
+            headers: {
+              'User-Agent':
+                  'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+            },
+          )
+          .timeout(const Duration(seconds: 7));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic> && data['ttml'] is String) {
@@ -300,8 +327,12 @@ class LrclibService {
           final data = jsonDecode(response.body);
           if (data is Map<String, dynamic>) {
             return _parseLyrics(
-              data['plain_lyrics'] is String ? data['plain_lyrics'] as String : null,
-              data['synced_lyrics'] is String ? data['synced_lyrics'] as String : null,
+              data['plain_lyrics'] is String
+                  ? data['plain_lyrics'] as String
+                  : null,
+              data['synced_lyrics'] is String
+                  ? data['synced_lyrics'] as String
+                  : null,
             );
           }
         }
@@ -317,9 +348,15 @@ class LrclibService {
       if (album.trim().isNotEmpty) 'album_name': album,
       if (duration.inSeconds > 0) 'duration': '${duration.inSeconds}',
     });
-    final response = await http.get(uri, headers: {
-      'User-Agent': 'FlowLy/0.1.0 (https://github.com/FrezzDEV/FlowLy-v2)',
-    }).timeout(const Duration(seconds: 12));
+    final response = await http
+        .get(
+          uri,
+          headers: {
+            'User-Agent':
+                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
     if (response.statusCode == 404) {
       return _fetchByLooseMatch(title, artist, duration);
     }
@@ -349,9 +386,15 @@ class LrclibService {
       'track_name': lyricsSearchTitle(title),
       'artist_name': lyricsSearchArtist(artist),
     });
-    final response = await http.get(uri, headers: {
-      'User-Agent': 'FlowLy/0.1.0 (https://github.com/FrezzDEV/FlowLy-v2)',
-    }).timeout(const Duration(seconds: 12));
+    final response = await http
+        .get(
+          uri,
+          headers: {
+            'User-Agent':
+                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+          },
+        )
+        .timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) return null;
     final data = jsonDecode(response.body);
     if (data is! List) return null;
@@ -373,7 +416,10 @@ String lyricsSearchTitle(String title) {
         ),
         '',
       )
-      .replaceAll(RegExp(r'\s+(feat\.|ft\.|prod\. by)\s.*$', caseSensitive: false), '')
+      .replaceAll(
+        RegExp(r'\s+(feat\.|ft\.|prod\. by)\s.*$', caseSensitive: false),
+        '',
+      )
       .trim();
   return clean.isEmpty ? title : clean;
 }
@@ -410,23 +456,19 @@ Map<dynamic, dynamic>? pickLyricsMatch(
 }
 
 String encodeLyrics(TrackLyrics lyrics) => jsonEncode({
-      'plain': lyrics.plain,
-      'synced': [
-        for (final line in lyrics.synced)
-          {
-            't': line.time.inMilliseconds,
-            'x': line.text,
-            's': [
-              for (final part in line.syllables)
-                [
-                  part.start.inMilliseconds,
-                  part.end.inMilliseconds,
-                  part.text,
-                ],
-            ],
-          },
-      ],
-    });
+  'plain': lyrics.plain,
+  'synced': [
+    for (final line in lyrics.synced)
+      {
+        't': line.time.inMilliseconds,
+        'x': line.text,
+        's': [
+          for (final part in line.syllables)
+            [part.start.inMilliseconds, part.end.inMilliseconds, part.text],
+        ],
+      },
+  ],
+});
 
 TrackLyrics decodeLyrics(String text) {
   final data = jsonDecode(text) as Map<String, dynamic>;

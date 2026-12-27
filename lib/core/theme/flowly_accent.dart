@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flowly/design_system/style.dart' as ui;
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Shared app-wide accent color. White is the default; the profile editor
@@ -7,9 +8,10 @@ class FlowLyAccent {
   FlowLyAccent._();
 
   static const _preferenceKey = 'flowly.appearance.accentColor';
-  static const defaultColor = Color(0xFFF5F5F5);
-  static final ValueNotifier<Color> listenable =
-      ValueNotifier<Color>(defaultColor);
+  static const defaultColor = ui.brand;
+  static final ValueNotifier<Color> listenable = ValueNotifier<Color>(
+    defaultColor,
+  );
 
   static Color get color => listenable.value;
 
@@ -19,8 +21,9 @@ class FlowLyAccent {
       final storedValue = preferences.getInt(_preferenceKey);
       // Always resolve the accent from persistent storage on initialization.
       // This avoids retaining a stale in-memory color when no preference exists.
-      listenable.value =
-          storedValue == null ? defaultColor : Color(storedValue);
+      listenable.value = storedValue == null
+          ? defaultColor
+          : Color(storedValue);
     } catch (_) {
       // Keep the default accent when platform storage is unavailable.
     }

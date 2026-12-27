@@ -1,6 +1,9 @@
+import 'package:flowly/core/storage/library_store.dart';
+import 'package:drift/native.dart';
+import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flowly/app.dart';
@@ -30,9 +33,27 @@ Future<void> pumpUi(WidgetTester tester) async {
   }
 }
 
+// Widget tests advance a fake frame clock. SQL round trips use real async
+// scheduling and are exercised separately in v3_test.dart.
+class _FrameStore extends LibraryStore {
+  _FrameStore() : super(NativeDatabase.memory());
+
+  final values = <String, String>{};
+  @override
+  Future<void> setString(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  String? getString(String key) => values[key];
+}
+
 void main() {
   SharedPreferences.setMockInitialValues({});
+  final database = _FrameStore();
+  tearDownAll(database.close);
   setUpAll(() {
+    LibraryStore.injected = database;
     PlayerController.catalog = [
       const PlayerTrack(
         title: 'Midnight Flow',
@@ -100,73 +121,76 @@ void main() {
       ),
     ];
   });
-  test('local recommendations rank listened artists and exclude heard tracks', () {
-    const seed = PlayerTrack(
-      title: 'Cadillac',
-      artist: 'Morgenshtern',
-      album: 'Legendary',
-      color: Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: Duration(minutes: 3),
-      deezerId: 101,
-    );
-    const duplicateWithoutProviderId = PlayerTrack(
-      title: 'Cadillac',
-      artist: 'Morgenshtern',
-      album: 'Legendary',
-      color: Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: Duration(minutes: 3),
-    );
-    const sameArtist = PlayerTrack(
-      title: 'El Problema',
-      artist: 'Morgenshtern',
-      album: 'Legendary',
-      color: Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: Duration(minutes: 2, seconds: 50),
-      deezerId: 102,
-    );
-    const similarArtist = PlayerTrack(
-      title: 'Similar Sound',
-      artist: 'Similar Artist',
-      album: 'Debut',
-      color: Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: Duration(minutes: 3, seconds: 5),
-      deezerId: 103,
-      recommendationAffinity: .85,
-    );
-    const unrelated = PlayerTrack(
-      title: 'Classical Piano',
-      artist: 'Piano Artist',
-      album: 'Nocturnes',
-      color: Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: Duration(minutes: 5),
-      deezerId: 104,
-    );
+  test(
+    'local recommendations rank listened artists and exclude heard tracks',
+    () {
+      const seed = PlayerTrack(
+        title: 'Cadillac',
+        artist: 'Morgenshtern',
+        album: 'Legendary',
+        color: Color(0xFF343943),
+        icon: Icons.music_note_rounded,
+        duration: Duration(minutes: 3),
+        deezerId: 101,
+      );
+      const duplicateWithoutProviderId = PlayerTrack(
+        title: 'Cadillac',
+        artist: 'Morgenshtern',
+        album: 'Legendary',
+        color: Color(0xFF343943),
+        icon: Icons.music_note_rounded,
+        duration: Duration(minutes: 3),
+      );
+      const sameArtist = PlayerTrack(
+        title: 'El Problema',
+        artist: 'Morgenshtern',
+        album: 'Legendary',
+        color: Color(0xFF343943),
+        icon: Icons.music_note_rounded,
+        duration: Duration(minutes: 2, seconds: 50),
+        deezerId: 102,
+      );
+      const similarArtist = PlayerTrack(
+        title: 'Similar Sound',
+        artist: 'Similar Artist',
+        album: 'Debut',
+        color: Color(0xFF343943),
+        icon: Icons.music_note_rounded,
+        duration: Duration(minutes: 3, seconds: 5),
+        deezerId: 103,
+        recommendationAffinity: .85,
+      );
+      const unrelated = PlayerTrack(
+        title: 'Classical Piano',
+        artist: 'Piano Artist',
+        album: 'Nocturnes',
+        color: Color(0xFF343943),
+        icon: Icons.music_note_rounded,
+        duration: Duration(minutes: 5),
+        deezerId: 104,
+      );
 
-    final results = MusicRecommendationEngine.recommend(
-      history: const [seed],
-      favorites: const [],
-      candidates: const [
-        unrelated,
-        similarArtist,
-        duplicateWithoutProviderId,
-        sameArtist,
-        seed,
-      ],
-      limit: 10,
-    );
+      final results = MusicRecommendationEngine.recommend(
+        history: const [seed],
+        favorites: const [],
+        candidates: const [
+          unrelated,
+          similarArtist,
+          duplicateWithoutProviderId,
+          sameArtist,
+          seed,
+        ],
+        limit: 10,
+      );
 
-    expect(results, hasLength(2));
-    expect(results.first.deezerId, 102);
-    expect(results.map((track) => track.deezerId), contains(103));
-    expect(results.map((track) => track.deezerId), isNot(contains(101)));
-    expect(results.map((track) => track.title), isNot(contains('Cadillac')));
-    expect(results.map((track) => track.deezerId), isNot(contains(104)));
-  });
+      expect(results, hasLength(2));
+      expect(results.first.deezerId, 102);
+      expect(results.map((track) => track.deezerId), contains(103));
+      expect(results.map((track) => track.deezerId), isNot(contains(101)));
+      expect(results.map((track) => track.title), isNot(contains('Cadillac')));
+      expect(results.map((track) => track.deezerId), isNot(contains(104)));
+    },
+  );
 
   test('cold start recommendations use the local catalog', () {
     const first = PlayerTrack(
@@ -196,24 +220,29 @@ void main() {
     expect(results, isEmpty);
   });
 
-  test('favorite lookup uses the same identity as playlist mutations', () async {
-    final player = PlayerController.instance;
-    final track = PlayerController.catalog.first;
+  test(
+    'favorite lookup uses the same identity as playlist mutations',
+    () async {
+      final player = PlayerController.instance;
+      final track = PlayerController.catalog.first;
 
-    await player.addTrackToPlaylist(
-      PlayerController.favoritesPlaylistId,
-      track,
-    );
-    expect(player.isTrackFavorite(track), isTrue);
+      await player.addTrackToPlaylist(
+        PlayerController.favoritesPlaylistId,
+        track,
+      );
+      expect(player.isTrackFavorite(track), isTrue);
 
-    await player.removeTrackFromPlaylist(
-      PlayerController.favoritesPlaylistId,
-      track,
-    );
-    expect(player.isTrackFavorite(track), isFalse);
-  });
+      await player.removeTrackFromPlaylist(
+        PlayerController.favoritesPlaylistId,
+        track,
+      );
+      expect(player.isTrackFavorite(track), isFalse);
+    },
+  );
 
-  testWidgets('FlowLy opens on home and navigation changes tabs', (tester) async {
+  testWidgets('FlowLy opens on home and navigation changes tabs', (
+    tester,
+  ) async {
     await tester.pumpWidget(const FlowLyApp());
 
     expect(find.text('Flow'), findsOneWidget);
@@ -224,10 +253,12 @@ void main() {
     expect(find.text('Популярное'), findsNothing);
     expect(find.byIcon(Icons.skip_next_rounded), findsNothing);
 
-    await tester.tap(find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.byIcon(Icons.search_rounded),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.search_rounded),
+      ),
+    );
     await pumpUi(tester);
     expect(find.text('Популярные жанры'), findsNothing);
     expect(find.text('Введи название трека или исполнителя'), findsOneWidget);
@@ -255,19 +286,23 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Внешний вид'),
       240,
-      scrollable: find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byType(Scrollable),
-      ).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('Внешний вид'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Язык'),
       240,
-      scrollable: find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byType(Scrollable),
-      ).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await pumpUi(tester);
     expect(find.text('Язык'), findsOneWidget);
@@ -276,12 +311,16 @@ void main() {
     expect(find.text('Редактировать'), findsNothing);
   });
 
-  testWidgets('settings rows are grouped and open their own pages', (tester) async {
+  testWidgets('settings rows are grouped and open their own pages', (
+    tester,
+  ) async {
     await tester.pumpWidget(const FlowLyApp());
-    await tester.tap(find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.byIcon(Icons.settings_outlined),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.settings_outlined),
+      ),
+    );
     await pumpUi(tester);
 
     expect(find.text('Аккаунт FlowLy'), findsNothing);
@@ -292,8 +331,12 @@ void main() {
     expect(find.text('Phonk'), findsOneWidget);
   });
 
-  testWidgets('home favorites quick tile opens the playlist screen', (tester) async {
+  testWidgets('home favorites quick tile opens the playlist screen', (
+    tester,
+  ) async {
     await tester.pumpWidget(const FlowLyApp());
+    await tester.ensureVisible(find.text('Избранное').first);
+    await tester.pump();
     await tester.tap(find.text('Избранное').first);
     await pumpUi(tester);
 
@@ -301,8 +344,12 @@ void main() {
     expect(find.text('Твои любимые треки'), findsOneWidget);
   });
 
-  testWidgets('system back closes the opened screen, not the app', (tester) async {
+  testWidgets('system back closes the opened screen, not the app', (
+    tester,
+  ) async {
     await tester.pumpWidget(const FlowLyApp());
+    await tester.ensureVisible(find.text('Избранное').first);
+    await tester.pump();
     await tester.tap(find.text('Избранное').first);
     await pumpUi(tester);
     expect(find.byType(PlaylistDetailScreen), findsOneWidget);
@@ -312,7 +359,9 @@ void main() {
     expect(find.byType(PlaylistDetailScreen), findsNothing);
   });
 
-  testWidgets('track without a Deezer preview does not fake playback', (tester) async {
+  testWidgets('track without a Deezer preview does not fake playback', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     final track = PlayerController.catalog.first;
     await player.playTrack(track);
@@ -322,13 +371,17 @@ void main() {
     expect(player.playbackError, contains('полный аудиопоток'));
   });
 
-  testWidgets('profile accent defaults to white', (tester) async {
+  testWidgets('profile accent defaults to edition color', (tester) async {
     await tester.pumpWidget(const FlowLyApp());
-    expect(Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
-        const Color(0xFFF5F5F5));
+    expect(
+      Theme.of(tester.element(find.byType(Scaffold).first)).colorScheme.primary,
+      ui.brand,
+    );
   });
 
-  testWidgets('playback does not advance without an audio preview', (tester) async {
+  testWidgets('playback does not advance without an audio preview', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     final track = PlayerController.catalog.first;
     await player.playTrack(track);
@@ -342,7 +395,9 @@ void main() {
     expect(player.isPlaying, isFalse);
   });
 
-  testWidgets('playlists can be created and tracks added and removed', (tester) async {
+  testWidgets('playlists can be created and tracks added and removed', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     final playlist = await player.createPlaylist(
       'Тестовый плейлист FlowLy',
@@ -360,20 +415,25 @@ void main() {
     expect(added, isTrue);
     expect(player.playlistById(playlist.id)!.tracks, hasLength(2));
 
-    await player.removeTrackFromPlaylist(playlist.id, PlayerController.catalog.first);
+    await player.removeTrackFromPlaylist(
+      playlist.id,
+      PlayerController.catalog.first,
+    );
     expect(player.playlistById(playlist.id)!.tracks, hasLength(1));
   });
 
-  testWidgets('custom playlists support editing and track reordering', (tester) async {
+  testWidgets('custom playlists support editing and track reordering', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     final playlist = await player.createPlaylist(
       'Плейлист для изменения и порядка',
       initialTrack: PlayerController.catalog[0],
     );
-    await player.addTracksToPlaylist(
-      playlist.id,
-      [PlayerController.catalog[1], PlayerController.catalog[2]],
-    );
+    await player.addTracksToPlaylist(playlist.id, [
+      PlayerController.catalog[1],
+      PlayerController.catalog[2],
+    ]);
 
     await player.reorderPlaylistTracks(playlist.id, 0, 3);
     expect(
@@ -398,7 +458,9 @@ void main() {
     );
   });
 
-  testWidgets('playlist detail screen offers a real bulk download action', (tester) async {
+  testWidgets('playlist detail screen offers a real bulk download action', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     final playlist = await player.createPlaylist(
       'Тест загрузки всех треков',
@@ -416,28 +478,30 @@ void main() {
     expect(find.text('Midnight Flow'), findsOneWidget);
     expect(find.text('Afterlife'), findsOneWidget);
     final button = tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byTooltip('Скачать плейлист'),
-        matching: find.byType(IconButton),
-      ).first,
+      find
+          .ancestor(
+            of: find.byTooltip('Скачать плейлист'),
+            matching: find.byType(IconButton),
+          )
+          .first,
     );
     expect(button.onPressed, isNotNull);
-    expect(
-      (button.icon as Icon).icon,
-      Icons.download_rounded,
-    );
+    expect((button.icon as Icon).icon, Icons.download_rounded);
     expect(find.text('Скачано'), findsNothing);
   });
 
-  testWidgets('downloaded playlist hides redundant downloaded action label', (tester) async {
+  testWidgets('downloaded playlist hides redundant downloaded action label', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
-    await player.addTracksToPlaylist(
-      PlayerController.downloadsPlaylistId,
-      [
-        PlayerController.catalog.first.copyWith(localAudioPath: '/offline/track.mp3'),
-        PlayerController.catalog[1].copyWith(localAudioPath: '/offline/track-2.mp3'),
-      ],
-    );
+    await player.addTracksToPlaylist(PlayerController.downloadsPlaylistId, [
+      PlayerController.catalog.first.copyWith(
+        localAudioPath: '/offline/track.mp3',
+      ),
+      PlayerController.catalog[1].copyWith(
+        localAudioPath: '/offline/track-2.mp3',
+      ),
+    ]);
 
     await tester.pumpWidget(
       const MaterialApp(
@@ -455,7 +519,12 @@ void main() {
 
   testWidgets('library categories open artists and albums', (tester) async {
     await tester.pumpWidget(const FlowLyApp());
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.byType(CustomPaint)));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byType(CustomPaint),
+      ),
+    );
     await pumpUi(tester);
 
     await tester.tap(find.text('Исполнители'));
@@ -463,8 +532,18 @@ void main() {
     expect(find.text('Ed Sheeran'), findsWidgets);
     await tester.tap(find.text('Ed Sheeran').first);
     await pumpUi(tester);
-    expect(find.text('Afterlife'), findsWidgets);
     expect(find.byType(CatalogCollectionScreen), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Afterlife'),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(CatalogCollectionScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Afterlife'), findsWidgets);
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded).last);
     await pumpUi(tester);
@@ -473,16 +552,20 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('OutRun'),
       220,
-      scrollable: find.descendant(
-        of: find.byType(LibraryScreen),
-        matching: find.byType(Scrollable),
-      ).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(LibraryScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await pumpUi(tester);
     expect(find.text('OutRun'), findsOneWidget);
   });
 
-  testWidgets('creating a playlist from the full player menu saves the track', (tester) async {
+  testWidgets('creating a playlist from the full player menu saves the track', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -496,7 +579,9 @@ void main() {
     await pumpPlayerUi(tester);
     unawaited(draggablePlayerKey.currentState?.open());
     await pumpPlayerUi(tester);
-    await tester.tap(find.byKey(const ValueKey('player_save_track_to_playlist')));
+    await tester.tap(
+      find.byKey(const ValueKey('player_save_track_to_playlist')),
+    );
     await pumpPlayerUi(tester);
 
     expect(find.text('Создать новый плейлист'), findsOneWidget);
@@ -519,19 +604,26 @@ void main() {
     if (player.isPlaying) player.togglePlay();
   });
 
-  testWidgets('playlist screen keeps bottom navigation and mini player visible', (tester) async {
-    await tester.pumpWidget(const FlowLyApp());
-    await tester.tap(find.text('Избранное').first);
-    await pumpUi(tester);
+  testWidgets(
+    'playlist screen keeps bottom navigation and mini player visible',
+    (tester) async {
+      await tester.pumpWidget(const FlowLyApp());
+      await tester.ensureVisible(find.text('Избранное').first);
+      await tester.pump();
+      await tester.tap(find.text('Избранное').first);
+      await pumpUi(tester);
 
-    expect(find.byType(PlaylistDetailScreen), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(DraggableView), findsOneWidget);
-    expect(draggablePlayerKey.currentState?.isOpen, isFalse);
-    expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
-  });
+      expect(find.byType(PlaylistDetailScreen), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(DraggableView), findsOneWidget);
+      expect(draggablePlayerKey.currentState?.isOpen, isFalse);
+      expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+    },
+  );
 
-  testWidgets('playlist picker stays open and toggles track membership', (tester) async {
+  testWidgets('playlist picker stays open and toggles track membership', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -545,7 +637,9 @@ void main() {
     );
     unawaited(draggablePlayerKey.currentState?.open());
     await pumpPlayerUi(tester);
-    await tester.tap(find.byKey(const ValueKey('player_save_track_to_playlist')));
+    await tester.tap(
+      find.byKey(const ValueKey('player_save_track_to_playlist')),
+    );
     await pumpPlayerUi(tester);
 
     expect(find.text('Сохранить в плейлист'), findsOneWidget);
@@ -576,7 +670,9 @@ void main() {
     if (player.isPlaying) player.togglePlay();
   });
 
-  testWidgets('tapping any part of the mini player opens the full player', (tester) async {
+  testWidgets('tapping any part of the mini player opens the full player', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     await tester.pumpWidget(const FlowLyApp());
     await pumpUi(tester);
@@ -589,7 +685,9 @@ void main() {
     if (player.isPlaying) player.togglePlay();
   });
 
-  testWidgets('circular reveal demo opens the selected playlist and exits', (tester) async {
+  testWidgets('circular reveal demo opens the selected playlist and exits', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: CircleRevealDemoPage()));
 
     expect(find.text('Neon Nights'), findsOneWidget);
@@ -601,9 +699,13 @@ void main() {
     expect(find.byType(PlaylistPage), findsOneWidget);
 
     expect(find.text('First Light'), findsOneWidget);
-    expect(find.byType(IconButton).evaluate().any(
-      (element) => (element.widget as IconButton).key != null,
-    ), isTrue);
+    expect(
+      find
+          .byType(IconButton)
+          .evaluate()
+          .any((element) => (element.widget as IconButton).key != null),
+      isTrue,
+    );
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded).last);
     await tester.pumpAndSettle();
@@ -611,7 +713,9 @@ void main() {
     expect(find.text('Подборки'), findsOneWidget);
   });
 
-  testWidgets('mini player opens and closes the full-screen player', (tester) async {
+  testWidgets('mini player opens and closes the full-screen player', (
+    tester,
+  ) async {
     final player = PlayerController.instance;
     if (player.currentTrack.title != PlayerController.catalog.first.title) {
       player.playTrack(PlayerController.catalog.first);
@@ -620,9 +724,7 @@ void main() {
     unawaited(draggablePlayerKey.currentState?.close());
     await pumpPlayerUi(tester);
 
-    final miniTitle = find.byKey(
-      const ValueKey('mini-title-label'),
-    );
+    final miniTitle = find.byKey(const ValueKey('mini-title-label'));
     expect(miniTitle, findsOneWidget);
     await tester.tap(miniTitle);
     await pumpPlayerUi(tester);
@@ -635,5 +737,4 @@ void main() {
     expect(find.byKey(const ValueKey('mini-title-label')), findsOneWidget);
     if (player.isPlaying) player.togglePlay();
   });
-
 }

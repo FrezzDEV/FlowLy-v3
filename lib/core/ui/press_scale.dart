@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flowly/design_system/style.dart' as ui;
+import 'package:material_ui/material_ui.dart';
 
 /// Shrinks the child a little while it is pressed. A quick tap still plays the
 /// whole animation.
@@ -16,12 +17,13 @@ class _PressScaleState extends State<PressScale>
     with SingleTickerProviderStateMixin {
   late final AnimationController _press = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 90),
+    duration: const Duration(milliseconds: ui.bold ? 100 : 90),
     reverseDuration: const Duration(milliseconds: 140),
   );
   bool _held = false;
 
   void _changed(bool pressed) {
+    if (MediaQuery.disableAnimationsOf(context)) return;
     _held = pressed;
     if (pressed) {
       _press.forward();
@@ -40,7 +42,7 @@ class _PressScaleState extends State<PressScale>
 
   @override
   Widget build(BuildContext context) => ScaleTransition(
-        scale: Tween<double>(begin: 1, end: .93).animate(_press),
-        child: widget.builder(_changed),
-      );
+    scale: Tween<double>(begin: 1, end: .93).animate(_press),
+    child: widget.builder(_changed),
+  );
 }

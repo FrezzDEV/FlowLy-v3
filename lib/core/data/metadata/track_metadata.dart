@@ -61,13 +61,13 @@ bool _isDeezerId(int? id) => id != null && id > 0 && id < 8000000000000000000;
 /// lacks: covers, the release date, the explicit mark and guest artists.
 class TrackMetadataService extends ChangeNotifier {
   TrackMetadataService({Future<String> Function(Uri uri)? fetch})
-      : _fetch = fetch ?? _httpFetch,
-        // MusicBrainz allows one request per second.
-        _musicBrainzGap = fetch == null
-            ? const Duration(milliseconds: 1100)
-            : Duration.zero,
-        _enabled =
-            fetch != null || !Platform.environment.containsKey('FLUTTER_TEST');
+    : _fetch = fetch ?? _httpFetch,
+      // MusicBrainz allows one request per second.
+      _musicBrainzGap = fetch == null
+          ? const Duration(milliseconds: 1100)
+          : Duration.zero,
+      _enabled =
+          fetch != null || !Platform.environment.containsKey('FLUTTER_TEST');
 
   static final TrackMetadataService instance = TrackMetadataService();
 
@@ -80,9 +80,15 @@ class TrackMetadataService extends ChangeNotifier {
   final Set<String> _loading = <String>{};
 
   static Future<String> _httpFetch(Uri uri) async {
-    final response = await http.get(uri, headers: {
-      'User-Agent': 'FlowLy/0.1.0 (https://github.com/FrezzDEV/FlowLy-v2)',
-    }).timeout(const Duration(seconds: 8));
+    final response = await http
+        .get(
+          uri,
+          headers: {
+            'User-Agent':
+                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200) {
       throw HttpException('HTTP ${response.statusCode}', uri: uri);
     }
@@ -185,15 +191,17 @@ class TrackMetadataService extends ChangeNotifier {
     String quoted(String value) =>
         '"${value.replaceAll(RegExp(r'["\\]'), ' ')}"';
     final turn = _musicBrainzTurn;
-    _musicBrainzTurn =
-        turn.then((_) => Future<void>.delayed(_musicBrainzGap));
+    _musicBrainzTurn = turn.then((_) => Future<void>.delayed(_musicBrainzGap));
     await turn;
-    final found = await _json(Uri.https('musicbrainz.org', '/ws/2/recording', {
-      'query': 'recording:${quoted(track.title)} AND '
-          'artist:${quoted(primaryArtist(track.artist))}',
-      'fmt': 'json',
-      'limit': '5',
-    }));
+    final found = await _json(
+      Uri.https('musicbrainz.org', '/ws/2/recording', {
+        'query':
+            'recording:${quoted(track.title)} AND '
+            'artist:${quoted(primaryArtist(track.artist))}',
+        'fmt': 'json',
+        'limit': '5',
+      }),
+    );
     for (final row
         in (found['recordings'] as List? ?? const []).whereType<Map>()) {
       final names = <String>[
@@ -202,8 +210,12 @@ class TrackMetadataService extends ChangeNotifier {
           '${credit['name'] ?? ''}'.trim(),
       ]..removeWhere((name) => name.isEmpty);
       final millis = row['length'] as num?;
-      if (!_matches(track, row['title'], names.join(', '),
-          millis == null ? null : millis / 1000)) {
+      if (!_matches(
+        track,
+        row['title'],
+        names.join(', '),
+        millis == null ? null : millis / 1000,
+      )) {
         continue;
       }
       String? cover;
@@ -227,7 +239,8 @@ class TrackMetadataService extends ChangeNotifier {
   Future<String?> _archiveCover(String releaseId) async {
     try {
       final data = await _json(
-          Uri.https('coverartarchive.org', '/release/$releaseId'));
+        Uri.https('coverartarchive.org', '/release/$releaseId'),
+      );
       for (final image
           in (data['images'] as List? ?? const []).whereType<Map>()) {
         if (image['front'] != true) continue;
@@ -251,28 +264,38 @@ class TrackMetadataService extends ChangeNotifier {
     return decoded;
   }
 
-  bool _matches(PlayerTrack track, Object? title, Object? artist, num? seconds) =>
-      isSameRecording(
-        title: '${title ?? ''}',
-        artist: '${artist ?? ''}',
-        duration: Duration(seconds: seconds?.toInt() ?? 0),
-        wantedTitle: track.title,
-        wantedArtist: track.artist,
-        wantedDuration: track.duration,
-      );
+  bool _matches(
+    PlayerTrack track,
+    Object? title,
+    Object? artist,
+    num? seconds,
+  ) => isSameRecording(
+    title: '${title ?? ''}',
+    artist: '${artist ?? ''}',
+    duration: Duration(seconds: seconds?.toInt() ?? 0),
+    wantedTitle: track.title,
+    wantedArtist: track.artist,
+    wantedDuration: track.duration,
+  );
 
   Future<TrackMetadata?> _fromDeezer(PlayerTrack track) async {
     var id = track.deezerId;
     if (!_isDeezerId(id)) {
-      final found = await _json(Uri.https('api.deezer.com', '/search', {
-        'q': '${primaryArtist(track.artist)} ${track.title}',
-        'limit': '5',
-      }));
+      final found = await _json(
+        Uri.https('api.deezer.com', '/search', {
+          'q': '${primaryArtist(track.artist)} ${track.title}',
+          'limit': '5',
+        }),
+      );
       id = null;
       for (final row in (found['data'] as List? ?? const []).whereType<Map>()) {
         final artist = row['artist'];
-        if (_matches(track, row['title'], artist is Map ? artist['name'] : null,
-            row['duration'] as num?)) {
+        if (_matches(
+          track,
+          row['title'],
+          artist is Map ? artist['name'] : null,
+          row['duration'] as num?,
+        )) {
           id = (row['id'] as num?)?.toInt();
           break;
         }
@@ -287,13 +310,14 @@ class TrackMetadataService extends ChangeNotifier {
         in (data['contributors'] as List? ?? const []).whereType<Map>()) {
       final name = '${row['name'] ?? ''}'.trim();
       if (name.isEmpty || !seen.add(name.toLowerCase())) continue;
-      final picture =
-          '${row['picture_xl'] ?? row['picture_big'] ?? ''}'.trim();
-      credits.add(ArtistCredit(
-        name,
-        id: (row['id'] as num?)?.toInt(),
-        picture: picture.isEmpty ? null : picture,
-      ));
+      final picture = '${row['picture_xl'] ?? row['picture_big'] ?? ''}'.trim();
+      credits.add(
+        ArtistCredit(
+          name,
+          id: (row['id'] as num?)?.toInt(),
+          picture: picture.isEmpty ? null : picture,
+        ),
+      );
     }
     final album = data['album'];
     final cover = album is Map
@@ -308,15 +332,22 @@ class TrackMetadataService extends ChangeNotifier {
   }
 
   Future<TrackMetadata?> _fromItunes(PlayerTrack track) async {
-    final found = await _json(Uri.https('itunes.apple.com', '/search', {
-      'term': '${primaryArtist(track.artist)} ${track.title}',
-      'entity': 'song',
-      'limit': '5',
-    }));
-    for (final row in (found['results'] as List? ?? const []).whereType<Map>()) {
+    final found = await _json(
+      Uri.https('itunes.apple.com', '/search', {
+        'term': '${primaryArtist(track.artist)} ${track.title}',
+        'entity': 'song',
+        'limit': '5',
+      }),
+    );
+    for (final row
+        in (found['results'] as List? ?? const []).whereType<Map>()) {
       final millis = row['trackTimeMillis'] as num?;
-      if (!_matches(track, row['trackName'], row['artistName'],
-          millis == null ? null : millis / 1000)) {
+      if (!_matches(
+        track,
+        row['trackName'],
+        row['artistName'],
+        millis == null ? null : millis / 1000,
+      )) {
         continue;
       }
       final cover = '${row['artworkUrl100'] ?? ''}';
@@ -333,10 +364,12 @@ class TrackMetadataService extends ChangeNotifier {
   Future<ArtistCredit> resolveArtist(ArtistCredit credit) async {
     if (credit.id != null) return credit;
     try {
-      final found = await _json(Uri.https('api.deezer.com', '/search/artist', {
-        'q': credit.name,
-        'limit': '10',
-      }));
+      final found = await _json(
+        Uri.https('api.deezer.com', '/search/artist', {
+          'q': credit.name,
+          'limit': '10',
+        }),
+      );
       final wanted = normalizeTrackText(credit.name);
       for (final row in (found['data'] as List? ?? const []).whereType<Map>()) {
         if (normalizeTrackText('${row['name'] ?? ''}') != wanted) continue;

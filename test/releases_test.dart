@@ -2,7 +2,7 @@ import 'package:flowly/core/data/metadata/track_metadata.dart';
 import 'package:flowly/core/ui/flowly_sheet.dart';
 import 'package:flowly/features/home/new_releases.dart';
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -47,24 +47,27 @@ void main() {
   });
 
   test('offline recommendations have their own system playlist', () {
-    final playlist = PlayerController.instance
-        .playlistById(PlayerController.offlinePlaylistId);
+    final playlist = PlayerController.instance.playlistById(
+      PlayerController.offlinePlaylistId,
+    );
     expect(playlist?.isSystem, isTrue);
     expect(playlist?.name, 'Офлайн-рекомендации');
   });
 
   testWidgets('the sheet runs its action', (tester) async {
     var done = false;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: FlowLySheet(
-          title: 'Title',
-          actionLabel: 'Go',
-          onAction: () => done = true,
-          children: const [],
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FlowLySheet(
+            title: 'Title',
+            actionLabel: 'Go',
+            onAction: () => done = true,
+            children: const [],
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('Go'));
     expect(done, isTrue);
   });

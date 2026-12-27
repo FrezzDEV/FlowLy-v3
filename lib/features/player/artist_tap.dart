@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Which of [names], shown as one "A, B" line, lies under the horizontal
 /// position [dx]. A tap past the end of the text counts as the last name.

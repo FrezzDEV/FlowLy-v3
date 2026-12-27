@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../navigation/circle_reveal_route.dart';
 import 'playlist_page.dart';
@@ -67,7 +67,8 @@ class CircleRevealDemoPage extends StatelessWidget {
                   playlist: playlist,
                   backButtonKey: backButtonKey,
                 ),
-                tapPosition: tapPosition ??
+                tapPosition:
+                    tapPosition ??
                     Offset(
                       MediaQuery.sizeOf(context).width / 2,
                       MediaQuery.sizeOf(context).height / 2,

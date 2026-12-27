@@ -1,23 +1,23 @@
 import 'package:flowly/features/player/favorite_artists.dart';
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PlayerTrack track(int id, String artist, {String? title}) => PlayerTrack(
-      title: title ?? 't$id',
-      artist: artist,
-      color: const Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: const Duration(minutes: 3),
-      deezerId: id,
-    );
+  title: title ?? 't$id',
+  artist: artist,
+  color: const Color(0xFF343943),
+  icon: Icons.music_note_rounded,
+  duration: const Duration(minutes: 3),
+  deezerId: id,
+);
 
 ArtistCatalog catalog(String name, List<PlayerTrack> tracks) => ArtistCatalog(
-      name: name,
-      tracks: tracks,
-      related: const [],
-      fetchedAt: DateTime.now(),
-    );
+  name: name,
+  tracks: tracks,
+  related: const [],
+  fetchedAt: DateTime.now(),
+);
 
 void main() {
   test('artists are matched by whole name', () {
@@ -28,10 +28,10 @@ void main() {
   });
 
   test('the pool follows the selection and survives failures', () async {
-    final pool = FavoriteArtistPool(maxAge: Duration.zero)
-      ..select(['A', 'B']);
-    await pool.refresh((name) async =>
-        catalog(name, [track(name == 'A' ? 1 : 2, name)]));
+    final pool = FavoriteArtistPool(maxAge: Duration.zero)..select(['A', 'B']);
+    await pool.refresh(
+      (name) async => catalog(name, [track(name == 'A' ? 1 : 2, name)]),
+    );
     expect(pool.tracks.map((item) => item.artist), ['A', 'B']);
 
     await pool.refresh((_) async => throw StateError('offline'));
@@ -52,16 +52,11 @@ void main() {
 
   test('For you holds up to 60% favorites and three songs per artist', () {
     final result = blendFavorites(
-      favorites: [
-        for (var i = 0; i < 40; i++) track(i, 'Fav ${i % 8}'),
-      ],
+      favorites: [for (var i = 0; i < 40; i++) track(i, 'Fav ${i % 8}')],
       others: [for (var i = 100; i < 140; i++) track(i, 'Other $i')],
     );
     expect(result, hasLength(24));
-    expect(
-      result.where((item) => item.artist.startsWith('Fav')).length,
-      14,
-    );
+    expect(result.where((item) => item.artist.startsWith('Fav')).length, 14);
 
     final single = blendFavorites(
       favorites: [for (var i = 0; i < 10; i++) track(i, 'Fav')],
@@ -78,10 +73,7 @@ void main() {
       names: ['Fav'],
       seedArtist: 'Seed',
     );
-    expect(
-      result.map((item) => item.deezerId),
-      [1, 2, 50, 3, 4, 5, 51, 6, 7],
-    );
+    expect(result.map((item) => item.deezerId), [1, 2, 50, 3, 4, 5, 51, 6, 7]);
   });
 
   test('excluded categories are read from version markers only', () {

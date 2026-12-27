@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/ui/flowly_sheet.dart';
 import 'player_controller.dart';
@@ -12,8 +12,8 @@ Future<void> showSleepTimerSheet(BuildContext context) {
     subtitle: player.sleepAfterTrack
         ? 'Выключится после этого трека'
         : left == null
-            ? null
-            : 'Осталось ${left.inMinutes + 1} мин',
+        ? null
+        : 'Осталось ${left.inMinutes + 1} мин',
     options: [
       for (final minutes in const [15, 30, 45, 60])
         SheetOption(

@@ -1,7 +1,7 @@
 import 'package:flowly/core/ui/download_ring.dart';
 import 'package:flowly/features/home/new_releases.dart';
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,8 +39,9 @@ void main() {
     );
     expect(result.added, 1);
     expect(result.missing, isEmpty);
-    final playlist =
-        controller.playlists.firstWhere((p) => p.name == result.name);
+    final playlist = controller.playlists.firstWhere(
+      (p) => p.name == result.name,
+    );
     expect(playlist.isBookmarked, isTrue);
     final track = playlist.tracks.single;
     expect(track.videoId, 'abcdefghijk');
@@ -58,21 +59,29 @@ void main() {
   });
 
   test('similar artists take turns and skip the followed', () {
-    final similar = pickSimilar([
+    final similar = pickSimilar(
       [
-        {'id': 1, 'name': 'Followed'},
-        {'id': 2, 'name': 'A'},
+        [
+          {'id': 1, 'name': 'Followed'},
+          {'id': 2, 'name': 'A'},
+        ],
+        [
+          {'id': 3, 'name': 'B'},
+          {'id': 2, 'name': 'A'},
+        ],
       ],
-      [
-        {'id': 3, 'name': 'B'},
-        {'id': 2, 'name': 'A'},
-      ],
-    ], ['followed'], limit: 2);
+      ['followed'],
+      limit: 2,
+    );
     expect(similar.map((artist) => artist.name), ['B', 'A']);
   });
 
   testWidgets('the download ring shows 1 to 100 percent', (tester) async {
-    for (final (progress, label) in [(0.0, '1%'), (.42, '42%'), (1.0, '100%')]) {
+    for (final (progress, label) in [
+      (0.0, '1%'),
+      (.42, '42%'),
+      (1.0, '100%'),
+    ]) {
       await tester.pumpWidget(
         MaterialApp(home: DownloadRing(progress: progress)),
       );

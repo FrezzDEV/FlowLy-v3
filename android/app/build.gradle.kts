@@ -20,6 +20,11 @@ android {
     defaultConfig {
         applicationId = "com.frezzdev.flowly.$edition"
         resValue("string", "app_name", "FlowLy " + edition.replaceFirstChar { it.uppercaseChar() })
+        resValue("color", "flowly_brand", when (edition) {
+            "refreshed" -> "#B49AFF"
+            "reimagined" -> "#C8FF56"
+            else -> "#F5F5F5"
+        })
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

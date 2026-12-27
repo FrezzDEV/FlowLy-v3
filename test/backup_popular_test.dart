@@ -1,17 +1,17 @@
 import 'package:flowly/features/artist/popular_tracks.dart';
 import 'package:flowly/features/library/backup.dart';
 import 'package:flowly/features/player/player_controller.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PlayerTrack _track(int id) => PlayerTrack(
-      title: 'Song $id',
-      artist: 'Artist',
-      color: const Color(0xFF343943),
-      icon: Icons.music_note_rounded,
-      duration: const Duration(seconds: 163),
-      deezerId: id,
-    );
+  title: 'Song $id',
+  artist: 'Artist',
+  color: const Color(0xFF343943),
+  icon: Icons.music_note_rounded,
+  duration: const Duration(seconds: 163),
+  deezerId: id,
+);
 
 void main() {
   test('a backup reads back and rejects other files', () {
@@ -28,13 +28,16 @@ void main() {
     expect(() => Backup.decode('not json'), throwsFormatException);
   });
 
-  testWidgets('a profile shows three songs and opens the full list',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: PopularTracks(tracks: [for (var i = 1; i <= 5; i++) _track(i)]),
+  testWidgets('a profile shows three songs and opens the full list', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PopularTracks(tracks: [for (var i = 1; i <= 5; i++) _track(i)]),
+        ),
       ),
-    ));
+    );
     expect(find.text('Song 3'), findsOneWidget);
     // The next page peeks from the side.
     expect(find.text('Song 4'), findsOneWidget);
