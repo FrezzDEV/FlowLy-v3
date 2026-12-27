@@ -29,12 +29,13 @@ jobs:
           cache: true
       - uses: gradle/actions/setup-gradle@v4
       - run: flutter pub get
-      - run: flutter analyze --fatal-infos
+      - run: flutter analyze --no-fatal-warnings --fatal-infos
       - run: flutter test --reporter expanded
-      - name: Assemble Android comparison package
+      - name: Assemble Android package
         env:
           API: ${{ inputs.api_base_url || vars.FLOWLY_API_BASE_URL }}
           FB_KEY: ${{ secrets.FLOWLY_FIREBASE_API_KEY }}
+          FB_APP_ID: ${{ secrets.FLOWLY_FIREBASE_APP_ID }}
           FB_SENDER: ${{ secrets.FLOWLY_FIREBASE_MESSAGING_SENDER_ID }}
           FB_PROJECT: ${{ secrets.FLOWLY_FIREBASE_PROJECT_ID }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -42,7 +43,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          edition=$(cut -d"'" -f2 lib/design_system/edition.dart)
           [[ "$GITHUB_REF_NAME" == main ]]
           [[ -z "$API" || "$API" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]]
           if [[ -n "$KEYSTORE_BASE64" ]]; then

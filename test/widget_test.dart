@@ -268,12 +268,17 @@ void main() {
 
     final settingsDestination = find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.byIcon(Icons.settings_outlined),
+      matching: find.byIcon(Icons.settings_rounded),
     );
     expect(settingsDestination, findsOneWidget);
+    expect(
+      tester.widget<Icon>(settingsDestination).color,
+      const Color(0xFF8E8E8E),
+    );
 
     await tester.tap(settingsDestination);
     await pumpUi(tester);
+    expect(tester.widget<Icon>(settingsDestination).color, Colors.white);
 
     expect(
       find.descendant(
@@ -318,7 +323,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byIcon(Icons.settings_outlined),
+        matching: find.byIcon(Icons.settings_rounded),
       ),
     );
     await pumpUi(tester);
@@ -327,8 +332,11 @@ void main() {
     expect(find.text('О приложении'), findsNothing); // Only at the bottom.
 
     await tester.tap(find.text('Не рекомендовать'));
-    await pumpUi(tester);
+    await tester.pump();
     expect(find.text('Phonk'), findsOneWidget);
+    final route = ModalRoute.of(tester.element(find.text('Phonk')))!;
+    expect(route.transitionDuration, Duration.zero);
+    expect(route.reverseTransitionDuration, Duration.zero);
   });
 
   testWidgets('home favorites quick tile opens the playlist screen', (

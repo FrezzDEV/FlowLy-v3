@@ -209,22 +209,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     unawaited(_savePreferences());
   }
 
-  // The app's pages have no transition, which leaves a plain route waiting
-  // before it disappears; settings pages slide in and out instead.
   void _push(Widget page) => Navigator.of(context).push(
     PageRouteBuilder<void>(
-      transitionDuration: ui.motion(context, 220),
-      reverseTransitionDuration: ui.motion(context, 180),
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
       pageBuilder: (_, __, ___) => page,
-      transitionsBuilder: (_, animation, __, child) => SlideTransition(
-        position: animation.drive(
-          Tween(
-            begin: const Offset(1, 0),
-            end: Offset.zero,
-          ).chain(CurveTween(curve: Curves.easeOutCubic)),
-        ),
-        child: child,
-      ),
     ),
   );
 

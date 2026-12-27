@@ -365,21 +365,17 @@ class _AppShellState extends State<AppShell> {
                         label: false ? 'Моё' : 'Библиотека',
                       ),
                       NavigationDestination(
-                        // The settings destination stays white regardless of
-                        // the user-selected app accent color.
                         icon: Icon(
-                          Icons.settings_outlined,
+                          Icons.settings_rounded,
                           size: 24,
-                          color: _selected == 3
-                              ? Colors.white
-                              : const Color(0xFF8E8E8E),
+                          color: Color(0xFF8E8E8E),
                         ),
                         selectedIcon: Icon(
-                          false ? Icons.person_rounded : Icons.settings_rounded,
+                          Icons.settings_rounded,
                           size: 26,
-                          color: ui.defaultStyle ? Colors.white : ui.brand,
+                          color: Colors.white,
                         ),
-                        label: false ? 'Профиль' : 'Настройки',
+                        label: 'Настройки',
                       ),
                     ],
                   ),
