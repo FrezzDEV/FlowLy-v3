@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The disk and the lensed back of the disk share a single orbital phase.
 class BlackHole extends StatefulWidget {
