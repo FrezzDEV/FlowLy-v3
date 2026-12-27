@@ -71,7 +71,7 @@ jobs:
             echo "Temporary signing key. Fingerprints can change on the next build." >> "$GITHUB_STEP_SUMMARY"
           fi
           for algo in SHA-1 SHA-256; do
-            digest=$(awk -v algo="$algo" '$1 == "Signer" && $3 == "certificate" && $4 == algo {print $NF}' "$RUNNER_TEMP/certs.txt")
+            digest=$(awk -v algo="$algo" '$3 == "certificate" && $4 == algo && $5 == "digest:" {print $NF; exit}' "$RUNNER_TEMP/certs.txt")
             [[ -n "$digest" ]]
             formatted=$(echo "$digest" | tr 'a-f' 'A-F' | sed 's/../&:/g;s/:$//')
             echo "- $algo: \`$formatted\`" >> "$GITHUB_STEP_SUMMARY"
