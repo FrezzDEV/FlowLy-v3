@@ -2,11 +2,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'welcome.dart';
 import '../../core/firebase/flowly_firebase.dart';
 import '../../core/data/api/flowly_api_service.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.onAuthenticated});
+
+  final VoidCallback? onAuthenticated;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -21,6 +24,27 @@ class _AuthScreenState extends State<AuthScreen> {
   static Future<void>? _googleReady;
   bool _showEmail = _webId.isEmpty;
   bool _register = false;
+  bool _emailMode = false;
+
+  void _selectEmail(bool register) {
+    setState(() {
+      _emailMode = true;
+      _register = register;
+      _showEmail = true;
+      _error = null;
+      _notice = null;
+    });
+  }
+
+  void _backToWelcome() {
+    if (_busy) return;
+    _password.clear();
+    setState(() {
+      _emailMode = false;
+      _error = null;
+      _notice = null;
+    });
+  }
   bool _busy = false;
   bool _obscurePassword = true;
   String? _error;
@@ -74,7 +98,11 @@ class _AuthScreenState extends State<AuthScreen> {
         );
         final displayName = _name.text.trim();
         if (displayName.isNotEmpty) {
-          await credential.user?.updateDisplayName(displayName);
+          try {
+            await credential.user?.updateDisplayName(displayName);
+          } on FirebaseAuthException {
+            // The account was created even if the profile update failed.
+          }
         }
         var notice = 'Аккаунт создан.';
         try {
@@ -89,6 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
         await auth.signInWithEmailAndPassword(email: email, password: password);
       }
       await _syncAccount();
+      if (mounted) widget.onAuthenticated?.call();
     } on FirebaseAuthException catch (error) {
       _error = _authError(error);
     } catch (_) {
@@ -125,6 +154,7 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       await auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
       await _syncAccount();
+      if (mounted) widget.onAuthenticated?.call();
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
         _error = 'Проверьте SHA-1 этого APK и настройки Google в Firebase.';
@@ -197,6 +227,47 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = FlowLyFirebase.auth;
+    if (widget.onAuthenticated != null && auth != null) {
+      if (!_emailMode) {
+        return Welcome(
+          busy: _busy,
+          error: _error,
+          onCreate: () => _selectEmail(true),
+          onLogin: () => _selectEmail(false),
+          onGoogle: () {
+            if (_webId.isEmpty) {
+              setState(() => _error = 'Вход через Google недоступен в этой сборке.');
+              return;
+            }
+            _googleLogin(auth);
+          },
+        );
+      }
+      return PopScope<void>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _backToWelcome();
+        },
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            leading: BackButton(onPressed: _backToWelcome),
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: _buildForm(auth),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF08090B),
       appBar: AppBar(
@@ -302,7 +373,7 @@ class _AuthScreenState extends State<AuthScreen> {
           style: TextStyle(color: Color(0xFFB8BBC2)),
         ),
         const SizedBox(height: 28),
-        if (_webId.isNotEmpty) ...[
+        if (_webId.isNotEmpty && !_emailMode) ...[
           FilledButton(
             onPressed: _busy ? null : () => _googleLogin(auth),
             style: FilledButton.styleFrom(

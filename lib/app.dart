@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'core/data/metadata/track_metadata.dart';
 import 'core/theme/flowly_accent.dart';
 
+import 'core/firebase/flowly_firebase.dart';
+import 'features/auth/auth_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/search/search_screen.dart';
 import 'features/library/library_screen.dart';
@@ -176,6 +178,7 @@ class _AppShellState extends State<AppShell> {
       GlobalKey<SearchScreenState>();
 
   bool _openingPicker = false;
+  bool _welcome = false;
   late final List<Widget> _pages = [
     const HomeScreen(),
     SearchScreen(key: _searchScreenKey),
@@ -187,8 +190,10 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     PlaybackSettings.instance.load();
-    _openingPicker = widget.askForArtists;
-    if (widget.askForArtists) {
+    final auth = FlowLyFirebase.auth;
+    _welcome = widget.askForArtists && auth != null && auth.currentUser == null;
+    _openingPicker = widget.askForArtists && !_welcome;
+    if (_openingPicker) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         showArtistOnboarding(context);
@@ -267,6 +272,13 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_welcome) {
+      return AuthScreen(onAuthenticated: () {
+        if (!mounted || !_welcome) return;
+        setState(() => _welcome = false);
+        showArtistOnboarding(context);
+      });
+    }
     if (_openingPicker) return const ColoredBox(color: ui.canvas);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope<void>(
