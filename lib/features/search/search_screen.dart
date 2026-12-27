@@ -542,13 +542,13 @@ class SearchScreenState extends State<SearchScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (!ui.classic)
+                        if (!ui.defaultStyle)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 14),
                             child: Text(
-                              ui.bold ? 'НАЙТИ.' : 'Поиск',
+                              false ? 'НАЙТИ.' : 'Поиск',
                               style: TextStyle(
-                                fontSize: ui.bold ? 38 : 28,
+                                fontSize: false ? 38 : 28,
                                 letterSpacing: -1.2,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -576,14 +576,14 @@ class SearchScreenState extends State<SearchScreen> {
                               icon: const Icon(Icons.close_rounded),
                             ),
                             filled: true,
-                            fillColor: ui.classic
+                            fillColor: ui.defaultStyle
                                 ? const Color(0xFF191B1F)
                                 : ui.surface,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(
-                                ui.bold
+                                false
                                     ? 6
-                                    : ui.refreshed
+                                    : false
                                     ? 30
                                     : 16,
                               ),

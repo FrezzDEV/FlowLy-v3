@@ -17,7 +17,7 @@ class _PressScaleState extends State<PressScale>
     with SingleTickerProviderStateMixin {
   late final AnimationController _press = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: ui.bold ? 100 : 90),
+    duration: const Duration(milliseconds: 90),
     reverseDuration: const Duration(milliseconds: 140),
   );
   bool _held = false;

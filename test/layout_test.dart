@@ -17,7 +17,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     await tester.runAsync(() async {
       final loader = FontLoader(style.appFont);
-      if (style.classic) {
+      if (style.defaultStyle) {
         final root =
             Platform.environment['FLUTTER_ROOT'] ??
             File(

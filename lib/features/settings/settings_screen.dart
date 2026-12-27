@@ -308,7 +308,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       key: const ValueKey('settings-list'),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
       children: [
-        if (!ui.classic)
+        if (!ui.defaultStyle)
           AnimatedBuilder(
             animation: ListeningStats.instance,
             builder: (_, child) {
@@ -316,23 +316,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               return Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: ui.bold ? ui.brand : ui.surfaceHigh,
-                  borderRadius: BorderRadius.circular(ui.bold ? 6 : 22),
+                  color: false ? ui.brand : ui.surfaceHigh,
+                  borderRadius: BorderRadius.circular(false ? 6 : 22),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      ui.bold ? 'МОЙ ПРОФИЛЬ' : 'Слушаю в FlowLy',
+                      false ? 'МОЙ ПРОФИЛЬ' : 'Слушаю в FlowLy',
                       style: TextStyle(
-                        color: ui.bold ? Colors.black : ui.secondary,
+                        color: false ? Colors.black : ui.secondary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       '${stats.seconds ~/ 60} мин',
                       style: TextStyle(
-                        color: ui.bold ? Colors.black : Colors.white,
+                        color: false ? Colors.black : Colors.white,
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                       ),
@@ -340,7 +340,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       'Треков — ${stats.tracks.length}   •   Артистов — ${stats.artists.length}',
                       style: TextStyle(
-                        color: ui.bold ? Colors.black : Colors.white70,
+                        color: false ? Colors.black : Colors.white70,
                       ),
                     ),
                   ],
@@ -487,7 +487,7 @@ class _SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: ui.classic ? const Color(0xFF141519) : ui.surface,
+    color: ui.defaultStyle ? const Color(0xFF141519) : ui.surface,
     borderRadius: BorderRadius.circular(20),
     clipBehavior: Clip.antiAlias,
     child: Column(

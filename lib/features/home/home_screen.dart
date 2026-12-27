@@ -30,7 +30,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
               sliver: SliverToBoxAdapter(child: _header()),
             ),
-            if (!ui.classic) const SliverToBoxAdapter(child: Spotlight()),
+            if (!ui.defaultStyle) const SliverToBoxAdapter(child: Spotlight()),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverToBoxAdapter(child: _sectionTitle('Недавние')),
@@ -40,7 +40,7 @@ class HomeScreen extends StatelessWidget {
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [if (ui.bold) const ContinueList(), _quickGrid()],
+                  children: [if (false) const ContinueList(), _quickGrid()],
                 ),
               ),
             ),
@@ -55,7 +55,7 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 28),
               sliver: SliverToBoxAdapter(child: _mixSection()),
             ),
-            if (!ui.bold)
+            if (!false)
               SliverPadding(
                 padding: const EdgeInsets.only(bottom: 28),
                 sliver: SliverToBoxAdapter(child: _recentSection(context)),
@@ -115,7 +115,7 @@ class HomeScreen extends StatelessWidget {
       Text(
         title,
         style: const TextStyle(
-          fontSize: ui.bold ? 26 : 22,
+          fontSize: false ? 26 : 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -.4,
         ),
@@ -134,13 +134,13 @@ class HomeScreen extends StatelessWidget {
 
   Widget _quickGrid() {
     final recentTracks = PlayerController.instance.recentlyPlayed
-        .take(ui.bold ? 0 : 7)
+        .take(false ? 0 : 7)
         .toList();
     final count = recentTracks.length + 2;
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 10.0;
-        final tile = ui.bold || (ui.refreshed && count == 2)
+        final tile = false || (false && count == 2)
             ? (constraints.maxWidth - spacing) / 2
             : (constraints.maxWidth - spacing * 2) / 3;
         Offset? tapPosition;
@@ -152,18 +152,18 @@ class HomeScreen extends StatelessWidget {
               SizedBox(
                 width: tile,
                 child: AspectRatio(
-                  aspectRatio: ui.bold
+                  aspectRatio: false
                       ? 1.72
-                      : ui.refreshed
+                      : false
                       ? 1.15
                       : 1.06,
                   child: PressScale(
                     builder: (onHighlightChanged) => Material(
                       color: ui.surface,
                       borderRadius: BorderRadius.circular(
-                        ui.bold
+                        false
                             ? 6
-                            : ui.refreshed
+                            : false
                             ? 22
                             : 14,
                       ),
@@ -297,7 +297,7 @@ class HomeScreen extends StatelessWidget {
           child: Text(
             'Популярное',
             style: TextStyle(
-              fontSize: ui.bold ? 26 : 22,
+              fontSize: false ? 26 : 22,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -395,7 +395,7 @@ class HomeScreen extends StatelessWidget {
           child: Text(
             'Для тебя',
             style: TextStyle(
-              fontSize: ui.bold ? 26 : 22,
+              fontSize: false ? 26 : 22,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -485,9 +485,9 @@ class HomeScreen extends StatelessWidget {
                 width: 142,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(
-                    ui.bold
+                    false
                         ? 6
-                        : ui.refreshed
+                        : false
                         ? 22
                         : 14,
                   ),
@@ -497,9 +497,9 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(
-                          ui.bold
+                          false
                               ? 6
-                              : ui.refreshed
+                              : false
                               ? 22
                               : 14,
                         ),

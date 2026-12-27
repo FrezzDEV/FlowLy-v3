@@ -4,7 +4,7 @@ plugins {
 }
 
 val edition = file("../../lib/design_system/edition.dart").readText().substringAfter("'").substringBefore("'")
-require(edition in setOf("classic", "refreshed", "reimagined"))
+require(edition == "default")
 android {
     buildFeatures { resValues = true }
     namespace = "com.frezzdev.flowly"
@@ -18,13 +18,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.frezzdev.flowly.$edition"
-        resValue("string", "app_name", "FlowLy " + edition.replaceFirstChar { it.uppercaseChar() })
-        resValue("color", "flowly_brand", when (edition) {
-            "refreshed" -> "#B49AFF"
-            "reimagined" -> "#C8FF56"
-            else -> "#F5F5F5"
-        })
+        applicationId = "com.frezzdev.flowly"
+        resValue("string", "app_name", "FlowLy")
+        resValue("color", "flowly_brand", "#F5F5F5")
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

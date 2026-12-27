@@ -82,7 +82,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     child: Text(
                       'Библиотека',
                       style: TextStyle(
-                        fontSize: ui.bold ? 34 : 28,
+                        fontSize: false ? 34 : 28,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -.5,
                       ),
@@ -406,17 +406,17 @@ class _FilterChip extends StatelessWidget {
       label: Text(
         label,
         style: TextStyle(
-          fontWeight: ui.classic ? null : FontWeight.w700,
-          color: ui.bold && selected ? Colors.black : null,
+          fontWeight: ui.defaultStyle ? null : FontWeight.w700,
+          color: false && selected ? Colors.black : null,
         ),
       ),
-      shape: ui.classic
+      shape: ui.defaultStyle
           ? null
-          : ui.bold
+          : false
           ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))
           : const StadiumBorder(),
       backgroundColor: selected
-          ? ui.bold
+          ? false
                 ? ui.brand
                 : FlowLyAccent.color.withValues(alpha: .18)
           : const Color(0xFF1A1C20),
@@ -472,15 +472,15 @@ class _LibraryRow extends StatelessWidget {
         }
       },
       child: ListTile(
-        shape: ui.classic
+        shape: ui.defaultStyle
             ? null
             : RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(ui.bold ? 4 : 20),
+                borderRadius: BorderRadius.circular(false ? 4 : 20),
               ),
-        tileColor: ui.classic ? null : ui.surface,
+        tileColor: ui.defaultStyle ? null : ui.surface,
         contentPadding: EdgeInsets.symmetric(
-          horizontal: ui.classic ? 2 : 12,
-          vertical: ui.refreshed ? 6 : 2,
+          horizontal: ui.defaultStyle ? 2 : 12,
+          vertical: false ? 6 : 2,
         ),
         leading: Container(
           width: 52,
@@ -489,9 +489,9 @@ class _LibraryRow extends StatelessWidget {
             color: color,
             gradient: gradient,
             borderRadius: BorderRadius.circular(
-              ui.bold
+              false
                   ? 4
-                  : ui.refreshed
+                  : false
                   ? 20
                   : 14,
             ),

@@ -44,7 +44,7 @@ class FlowLyApp extends StatelessWidget {
                 onPrimary: accent.computeLuminance() > .20
                     ? const Color(0xFF08090B)
                     : Colors.white,
-                secondary: ui.classic ? accent : ui.secondary,
+                secondary: ui.defaultStyle ? accent : ui.secondary,
                 onSecondary: accent.computeLuminance() > .20
                     ? const Color(0xFF08090B)
                     : Colors.white,
@@ -309,38 +309,38 @@ class _AppShellState extends State<AppShell> {
                   top: false,
                   child: NavigationBar(
                     height: ui.navHeight,
-                    labelBehavior: ui.classic
+                    labelBehavior: ui.defaultStyle
                         ? NavigationDestinationLabelBehavior.alwaysHide
                         : NavigationDestinationLabelBehavior.alwaysShow,
                     selectedIndex: _selected,
                     onDestinationSelected: _selectTab,
                     backgroundColor: filled
                         ? Colors.transparent
-                        : ui.classic
+                        : ui.defaultStyle
                         ? const Color(0xFF101114)
                         : ui.surface,
                     elevation: 0,
-                    indicatorColor: ui.classic
+                    indicatorColor: ui.defaultStyle
                         ? Colors.transparent
                         : ui.brand.withValues(alpha: .16),
-                    animationDuration: ui.classic
+                    animationDuration: ui.defaultStyle
                         ? null
-                        : ui.motion(context, ui.bold ? 220 : 300),
+                        : ui.motion(context, false ? 220 : 300),
                     destinations: [
                       NavigationDestination(
                         icon: Icon(
-                          ui.bold ? Icons.waves : Icons.home_rounded,
+                          false ? Icons.waves : Icons.home_rounded,
                           size: 24,
                           color: _selected == 0
                               ? Colors.white
                               : const Color(0xFF8E8E8E),
                         ),
                         selectedIcon: Icon(
-                          ui.bold ? Icons.waves : Icons.home_rounded,
+                          false ? Icons.waves : Icons.home_rounded,
                           size: 26,
-                          color: ui.classic ? Colors.white : ui.brand,
+                          color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
-                        label: ui.bold ? 'Поток' : 'Главная',
+                        label: false ? 'Поток' : 'Главная',
                       ),
                       NavigationDestination(
                         icon: Icon(
@@ -353,16 +353,16 @@ class _AppShellState extends State<AppShell> {
                         selectedIcon: Icon(
                           Icons.search_rounded,
                           size: 26,
-                          color: ui.classic ? Colors.white : ui.brand,
+                          color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
                         label: 'Поиск',
                       ),
                       NavigationDestination(
                         icon: _LibraryNavIcon(color: Color(0xFF8E8E8E)),
                         selectedIcon: _LibraryNavIcon(
-                          color: ui.classic ? Colors.white : ui.brand,
+                          color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
-                        label: ui.bold ? 'Моё' : 'Библиотека',
+                        label: false ? 'Моё' : 'Библиотека',
                       ),
                       NavigationDestination(
                         // The settings destination stays white regardless of
@@ -375,13 +375,11 @@ class _AppShellState extends State<AppShell> {
                               : const Color(0xFF8E8E8E),
                         ),
                         selectedIcon: Icon(
-                          ui.bold
-                              ? Icons.person_rounded
-                              : Icons.settings_rounded,
+                          false ? Icons.person_rounded : Icons.settings_rounded,
                           size: 26,
-                          color: ui.classic ? Colors.white : ui.brand,
+                          color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
-                        label: ui.bold ? 'Профиль' : 'Настройки',
+                        label: false ? 'Профиль' : 'Настройки',
                       ),
                     ],
                   ),

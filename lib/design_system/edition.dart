@@ -1,1 +1,1 @@
-const edition = 'classic';
+const edition = 'default';

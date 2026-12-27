@@ -6,9 +6,7 @@ import '../theme/flowly_accent.dart';
 Future<T?> showFlowLySheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(
       context: context,
-      sheetAnimationStyle: ui.bold
-          ? AnimationStyle(duration: ui.motion(context, 280))
-          : null,
+      sheetAnimationStyle: null,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

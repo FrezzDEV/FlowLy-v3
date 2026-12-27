@@ -542,7 +542,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
 
   Future<void> showQueue() async {
     await showModalBottomSheet<void>(
-      sheetAnimationStyle: ui.bold
+      sheetAnimationStyle: false
           ? AnimationStyle(duration: ui.motion(context, 320))
           : null,
       context: context,
@@ -917,12 +917,12 @@ class BigPlayerContentState extends State<BigPlayerContent>
                   behavior: HitTestBehavior.opaque,
                   onTap: _player.togglePlay,
                   child: Container(
-                    width: ui.bold ? 76 : 68,
+                    width: false ? 76 : 68,
                     height: 68,
                     decoration: BoxDecoration(
-                      color: ui.classic ? Colors.white : ui.brand,
-                      shape: ui.bold ? BoxShape.rectangle : BoxShape.circle,
-                      borderRadius: ui.bold ? BorderRadius.circular(18) : null,
+                      color: ui.defaultStyle ? Colors.white : ui.brand,
+                      shape: false ? BoxShape.rectangle : BoxShape.circle,
+                      borderRadius: false ? BorderRadius.circular(18) : null,
                     ),
                     alignment: Alignment.center,
                     child: Icon(

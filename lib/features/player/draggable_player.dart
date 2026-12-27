@@ -43,15 +43,15 @@ class DraggableView extends StatefulWidget {
 class DraggableViewState extends State<DraggableView>
     with TickerProviderStateMixin {
   static const double _miniHeight = miniPlayerHeight;
-  static const double _miniMargin = ui.bold
+  static const double _miniMargin = false
       ? 12
-      : ui.refreshed
+      : false
       ? 8
       : 0;
-  static const double _miniRadius = ui.classic ? 12 : 20;
+  static const double _miniRadius = ui.defaultStyle ? 12 : 20;
   static const double _navBarHeight =
       ui.navHeight; // высота NavigationBar в app.dart
-  Duration get _transitionDuration => ui.motion(context, ui.bold ? 360 : 260);
+  Duration get _transitionDuration => ui.motion(context, false ? 360 : 260);
   final _controls = GlobalKey<BigPlayerContentState>();
 
   late final AnimationController _progress;
@@ -142,7 +142,7 @@ class DraggableViewState extends State<DraggableView>
     try {
       await _lyricsProgress.animateTo(
         1,
-        duration: ui.bold ? ui.motion(context, 340) : _transitionDuration,
+        duration: false ? ui.motion(context, 340) : _transitionDuration,
         curve: Curves.easeOutCubic,
       );
     } finally {
@@ -161,7 +161,7 @@ class DraggableViewState extends State<DraggableView>
     try {
       await _lyricsProgress.animateTo(
         0,
-        duration: ui.bold ? ui.motion(context, 340) : _transitionDuration,
+        duration: false ? ui.motion(context, 340) : _transitionDuration,
         curve: Curves.easeOutCubic,
       );
     } finally {
@@ -255,7 +255,7 @@ class DraggableViewState extends State<DraggableView>
           final lyricsT = _lyricsProgress.value;
           final available = size.height - safeTop - safeBottom;
           final compact = available < 710;
-          final topInset = ui.bold || compact ? 64.0 : 90.0;
+          final topInset = false || compact ? 64.0 : 90.0;
           final titleGap = compact ? 16.0 : 32.0;
           // Reserve the two control rows before sizing artwork. Short screens
           // still have a scrollable fallback for large system font sizes.
@@ -263,9 +263,9 @@ class DraggableViewState extends State<DraggableView>
           final expandedArtSize = lerpDouble(
             40,
             (size.width *
-                    (ui.bold
+                    (false
                         ? 1
-                        : ui.refreshed
+                        : false
                         ? .80
                         : .72))
                 .clamp(
@@ -310,7 +310,7 @@ class DraggableViewState extends State<DraggableView>
                 onHorizontalDragUpdate: t > 0.01 ? null : _onSwipeUpdate,
                 onHorizontalDragEnd: t <= .01
                     ? _onSwipeEnd
-                    : ui.bold && t >= .99 && lyricsT == 0
+                    : false && t >= .99 && lyricsT == 0
                     ? (details) {
                         final speed = details.primaryVelocity ?? 0;
                         if (speed < -400) openLyrics();
@@ -326,7 +326,7 @@ class DraggableViewState extends State<DraggableView>
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: playerBackground,
-                    borderRadius: ui.classic
+                    borderRadius: ui.defaultStyle
                         ? BorderRadius.vertical(top: Radius.circular(radius))
                         : BorderRadius.circular(radius),
                   ),
@@ -361,17 +361,17 @@ class DraggableViewState extends State<DraggableView>
                           clipBehavior: Clip.antiAliasWithSaveLayer,
                           borderRadius: BorderRadius.circular(
                             lerpDouble(
-                              lerpDouble(3.2, ui.bold ? 0 : 28, t)!,
+                              lerpDouble(3.2, false ? 0 : 28, t)!,
                               10,
                               lyricsT,
                             )!,
                           ),
-                          child: ui.classic
+                          child: ui.defaultStyle
                               ? _demoTintedCover(track, artSize)
                               : AnimatedSwitcher(
                                   duration: ui.motion(
                                     context,
-                                    ui.bold ? 420 : 280,
+                                    false ? 420 : 280,
                                   ),
                                   child: AlbumCover(
                                     key: ValueKey((

@@ -41,7 +41,7 @@ class AlbumCover extends StatelessWidget {
       return SizedBox.square(
         dimension: size,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(ui.bold ? 0 : size * .08),
+          borderRadius: BorderRadius.circular(size * .08),
           child: source == null
               ? placeholder
               : Image(
