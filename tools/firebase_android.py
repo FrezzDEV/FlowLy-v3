@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-PACKAGE = "com.blink.flowly"
+PACKAGE = "com.blinkk.flowly"
 NAMES = ("API_KEY", "APP_ID", "MESSAGING_SENDER_ID", "PROJECT_ID")
 
 

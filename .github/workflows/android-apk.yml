@@ -72,7 +72,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "FlowLy.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --verbose --print-certs FlowLy.apk | tee "$RUNNER_TEMP/certs.txt"
-          echo "### Firebase Android • com.blink.flowly" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Firebase Android • com.blinkk.flowly" >> "$GITHUB_STEP_SUMMARY"
           if [[ -z "$KEYSTORE_BASE64" ]]; then
             echo "Temporary signing key. Fingerprints can change on the next build." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -83,7 +83,7 @@ jobs:
             echo "- $algo: \`$formatted\`" >> "$GITHUB_STEP_SUMMARY"
           done
           "$tools/aapt" dump badging "FlowLy.apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.blink.flowly'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.blinkk.flowly'" "$RUNNER_TEMP/badging.txt"
           sha256sum "FlowLy.apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary Firebase configuration
         if: always()

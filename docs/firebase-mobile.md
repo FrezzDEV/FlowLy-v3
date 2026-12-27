@@ -2,7 +2,7 @@
 
 Все действия можно выполнить в браузере. Если элементы консоли скрыты, включите «Версия для ПК» в меню браузера.
 
-1. В [Firebase Console](https://console.firebase.google.com/) откройте свой проект или создайте его. В настройках проекта на вкладке General выберите Android-приложение с именем пакета `com.blink.flowly`. Если такого приложения нет, добавьте его через Add app → Android.
+1. В [Firebase Console](https://console.firebase.google.com/) откройте свой проект или создайте его. В настройках проекта на вкладке General выберите Android-приложение с именем пакета `com.blinkk.flowly`. Если такого приложения нет, добавьте его через Add app → Android.
 2. В Authentication → Sign-in method включите Google, укажите адрес поддержки и сохраните. Email/Password можно включить отдельно по желанию. В Project settings → General → Your apps → Android добавьте SHA-1 сертификата APK из раздела Firebase Android на странице сборки GitHub Actions. При желании добавьте и SHA-256.
 3. В Project settings → General → Your apps скачайте **google-services.json** для Android. Откройте его как текст на телефоне и скопируйте содержимое целиком. Не используйте сторонние онлайн-конвертеры или приватный ключ сервисного аккаунта.
 4. В [GitHub Actions Secrets](https://github.com/FrezzDEV/FlowLy-v3/settings/secrets/actions/new) создайте секрет с именем `GOOGLE_SERVICES_JSON`. Вставьте содержимое файла в Secret и нажмите Add secret. Настройки действуют для следующих сборок. Изменение секрета само по себе сборку не запускает.
@@ -19,7 +19,7 @@
 
 ### Постоянная подпись с телефона
 
-Если у приложения уже есть постоянный ключ, сохраняйте его. Для новой установки с пакетом `com.blink.flowly` откройте [Termux](https://f-droid.org/packages/com.termux/) и выполните по очереди:
+Если у приложения уже есть постоянный ключ, сохраняйте его. Для новой установки с пакетом `com.blinkk.flowly` откройте [Termux](https://f-droid.org/packages/com.termux/) и выполните по очереди:
 
 ```sh
 pkg install openjdk-21 gh
