@@ -5,6 +5,10 @@ on:
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
     inputs:
+      require_firebase:
+        description: Require Firebase Android configuration
+        type: boolean
+        default: false
       api_base_url:
         description: Optional HTTPS origin of the v2 API
         required: false
@@ -19,6 +23,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tools -p test_firebase_android.py
+      - name: Check Firebase Android configuration
+        if: github.ref == 'refs/heads/main'
+        env:
+          REQUIRE_FIREBASE: ${{ inputs.require_firebase }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          FB_KEY: ${{ secrets.FLOWLY_FIREBASE_API_KEY }}
+          FB_APP_ID: ${{ secrets.FLOWLY_FIREBASE_APP_ID }}
+          FB_SENDER: ${{ secrets.FLOWLY_FIREBASE_MESSAGING_SENDER_ID }}
+          FB_PROJECT: ${{ secrets.FLOWLY_FIREBASE_PROJECT_ID }}
+        run: python3 tools/firebase_android.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,10 +49,6 @@ jobs:
       - name: Assemble Android package
         env:
           API: ${{ inputs.api_base_url || vars.FLOWLY_API_BASE_URL }}
-          FB_KEY: ${{ secrets.FLOWLY_FIREBASE_API_KEY }}
-          FB_APP_ID: ${{ secrets.FLOWLY_FIREBASE_APP_ID }}
-          FB_SENDER: ${{ secrets.FLOWLY_FIREBASE_MESSAGING_SENDER_ID }}
-          FB_PROJECT: ${{ secrets.FLOWLY_FIREBASE_PROJECT_ID }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -51,16 +62,16 @@ jobs:
           fi
           flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
             --dart-define="FLOWLY_API_BASE_URL=$API" \
-            --dart-define="FLOWLY_FIREBASE_API_KEY=$FB_KEY" \
-            --dart-define="FLOWLY_FIREBASE_APP_ID=$FB_APP_ID" \
-            --dart-define="FLOWLY_FIREBASE_MESSAGING_SENDER_ID=$FB_SENDER" \
-            --dart-define="FLOWLY_FIREBASE_PROJECT_ID=$FB_PROJECT"
+            --dart-define-from-file="$RUNNER_TEMP/flowly-firebase.json"
           cp build/app/outputs/flutter-apk/app-release.apk "FlowLy.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --verbose "FlowLy.apk"
           "$tools/aapt" dump badging "FlowLy.apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.frezzdev.flowly'" "$RUNNER_TEMP/badging.txt"
           sha256sum "FlowLy.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary Firebase configuration
+        if: always()
+        run: rm -f "$RUNNER_TEMP/flowly-firebase.json"
       - uses: actions/upload-artifact@v4
         with:
           name: FlowLy
