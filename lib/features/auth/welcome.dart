@@ -44,7 +44,7 @@ class Welcome extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: FractionallySizedBox(
-                        heightFactor: .90,
+                        heightFactor: .96,
                         alignment: Alignment.topCenter,
                         widthFactor: 1,
                         child: BlackHole(),

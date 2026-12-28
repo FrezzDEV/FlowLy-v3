@@ -44,5 +44,6 @@ flutter:
       fonts:
         - asset: assets/fonts/Onest.ttf
   assets:
+    - assets/auth/black_hole.png
     - assets/fonts/Manrope-OFL.txt
     - assets/fonts/Onest-OFL.txt
