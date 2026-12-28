@@ -1,3 +1,5 @@
+import 'package:flowly/core/settings/playback_settings.dart';
+import 'package:flowly/features/player/track_backdrop.dart';
 import 'package:flowly/core/storage/library_store.dart';
 import 'package:drift/native.dart';
 import 'package:flowly/design_system/style.dart' as ui;
@@ -722,7 +724,9 @@ void main() {
     expect(find.text('Подборки'), findsOneWidget);
   });
 
-  testWidgets('first launch picker covers both bottom controls', (tester) async {
+  testWidgets('first launch picker covers both bottom controls', (
+    tester,
+  ) async {
     await tester.pumpWidget(const FlowLyApp(askForArtists: true));
     await pumpUi(tester);
     expect(find.text('Выбрано 0 из 50'), findsOneWidget);
@@ -744,11 +748,39 @@ void main() {
     unawaited(draggablePlayerKey.currentState?.close());
     await pumpPlayerUi(tester);
 
-    final backdrop = find.byKey(const ValueKey('expanded-player-backdrop'));
-    expect(backdrop, findsNothing);
-    expect(tester.widget<NavigationBar>(find.byType(NavigationBar)).backgroundColor, ui.canvas);
+    final backdrop = find.byKey(const ValueKey('player-backdrop'));
+    expect(backdrop, findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).backgroundColor,
+      ui.canvas,
+    );
     final miniTitle = find.byKey(const ValueKey('mini-title-label'));
     expect(miniTitle, findsOneWidget);
+    expect(tester.getSize(backdrop).height, miniPlayerHeight);
+    final surface = tester.widget<GestureDetector>(
+      find.byKey(const ValueKey('draggable_player_surface')),
+    );
+    final panel = surface.child! as Container;
+    final decoration = panel.decoration! as BoxDecoration;
+    expect(panel.clipBehavior, Clip.antiAlias);
+    expect(
+      decoration.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(18)),
+    );
+    await PlaybackSettings.instance.setBarFill(true);
+    await tester.pump();
+    final nav = find.descendant(
+      of: find.byKey(const ValueKey('nav-fill')),
+      matching: find.byType(TrackBackdrop),
+    );
+    final top = tester.widget<TrackBackdrop>(backdrop);
+    final bottom = tester.widget<TrackBackdrop>(nav);
+    expect(top.track, same(bottom.track));
+    expect(top.spanHeight, bottom.spanHeight);
+    expect(bottom.spanTop, miniPlayerHeight);
+    await PlaybackSettings.instance.setBarFill(false);
+    await tester.pump();
+    expect(nav, findsNothing);
     final origin = tester.getTopLeft(miniTitle);
     final drag = await tester.startGesture(tester.getCenter(miniTitle));
     await drag.moveBy(const Offset(25, 0));
@@ -760,13 +792,26 @@ void main() {
     await tester.tap(miniTitle);
     await pumpPlayerUi(tester);
     expect(backdrop, findsOneWidget);
+    await tester.tap(find.byTooltip('Очередь'));
+    await pumpPlayerUi(tester);
+    final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
+    final queue = tester.widget<ReorderableListView>(
+      find.byType(ReorderableListView),
+    );
+    final proxy =
+        queue.proxyDecorator!(const SizedBox(), 1, kAlwaysCompleteAnimation)
+            as Material;
+    expect(proxy.color, sheet.backgroundColor);
+    expect(proxy.surfaceTintColor, Colors.transparent);
+    await tester.binding.handlePopRoute();
+    await pumpPlayerUi(tester);
 
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
     await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
     await pumpPlayerUi(tester);
 
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
-    expect(backdrop, findsNothing);
+    expect(tester.getSize(backdrop).height, miniPlayerHeight);
     expect(find.byKey(const ValueKey('mini-title-label')), findsOneWidget);
     if (player.isPlaying) player.togglePlay();
   });

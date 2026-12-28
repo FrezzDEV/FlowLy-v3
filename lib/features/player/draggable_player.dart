@@ -47,7 +47,7 @@ class DraggableViewState extends State<DraggableView>
       : false
       ? 8
       : 0;
-  static const double _miniRadius = ui.defaultStyle ? 12 : 20;
+  static const double _miniRadius = ui.defaultStyle ? 18 : 20;
   static const double _navBarHeight =
       ui.navHeight; // высота NavigationBar в app.dart
   Duration get _transitionDuration => ui.motion(context, false ? 360 : 260);
@@ -286,7 +286,8 @@ class DraggableViewState extends State<DraggableView>
           final bottomMargin = lerpDouble(_navBarHeight + safeBottom, 0, t)!;
           final radius = lerpDouble(_miniRadius, 0, t)!;
 
-          final playerBackground = Color.lerp(ui.canvas, trackBackdropColor(track), t);
+          final joined = PlaybackSettings.instance.barFill;
+          final background = trackBackdropColor(track);
           final miniOpacity = 1 - _remap(t, 0, 0.3);
           final expandedOpacity = _remap(t, 0.5, 1);
 
@@ -322,26 +323,22 @@ class DraggableViewState extends State<DraggableView>
                   height: cardHeight,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: playerBackground,
+                    color: background,
                     borderRadius: ui.defaultStyle
                         ? BorderRadius.vertical(top: Radius.circular(radius))
                         : BorderRadius.circular(radius),
                   ),
                   child: Stack(
                     children: [
-                      if (t > 0)
-                        Positioned.fill(
-                          child: Opacity(
-                            key: const ValueKey('expanded-player-backdrop'),
-                            opacity: t,
-                            child: TrackBackdrop(
-                              track: track,
-                              spanHeight: PlaybackSettings.instance.barFill
-                                  ? cardHeight + bottomMargin
-                                  : cardHeight,
-                            ),
-                          ),
+                      Positioned.fill(
+                        child: TrackBackdrop(
+                          key: const ValueKey('player-backdrop'),
+                          track: track,
+                          spanHeight: joined
+                              ? cardHeight + bottomMargin
+                              : cardHeight,
                         ),
+                      ),
                       if (lyricsT > 0)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -416,8 +413,9 @@ class DraggableViewState extends State<DraggableView>
                                   ListenableBuilder(
                                     listenable: TrackMetadataService.instance,
                                     builder: (context, _) => Text(
-                                      TrackMetadataService.instance
-                                          .artistLine(track),
+                                      TrackMetadataService.instance.artistLine(
+                                        track,
+                                      ),
                                       key: const ValueKey('mini-artist-label'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,

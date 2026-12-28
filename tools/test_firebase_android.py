@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from firebase_android import PACKAGE, parse_config
+from firebase_android import PACKAGE, parse_config, has_android_signer
 
 
 def fixture(package=PACKAGE):
@@ -46,6 +46,15 @@ class ConfigTest(unittest.TestCase):
         ]
         result = parse_config({"GOOGLE_SERVICES_JSON": json.dumps(data)})
         self.assertEqual(result["FLOWLY_GOOGLE_WEB_CLIENT_ID"], web_id)
+
+    def test_android_certificate_requires_matching_package_and_signer(self):
+        data = fixture()
+        info = {"package_name": PACKAGE, "certificate_hash": "ab" * 20}
+        data["client"][0]["oauth_client"] = [{"client_type": 1, "android_info": info}]
+        self.assertTrue(has_android_signer(json.dumps(data), ":".join(["AB"] * 20)))
+        self.assertFalse(has_android_signer(json.dumps(data), "cd" * 20))
+        info["package_name"] = "other.package"
+        self.assertFalse(has_android_signer(json.dumps(data), "ab" * 20))
 
     def test_guest_and_legacy(self):
         self.assertEqual(parse_config({}), {})

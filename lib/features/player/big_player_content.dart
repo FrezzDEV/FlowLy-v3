@@ -541,13 +541,14 @@ class BigPlayerContentState extends State<BigPlayerContent>
   }
 
   Future<void> showQueue() async {
+    const queueColor = Color(0xFF202020);
     await showModalBottomSheet<void>(
       sheetAnimationStyle: false
           ? AnimationStyle(duration: ui.motion(context, 320))
           : null,
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF202020),
+      backgroundColor: queueColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -604,6 +605,11 @@ class BigPlayerContentState extends State<BigPlayerContent>
                   Expanded(
                     child: ReorderableListView.builder(
                       buildDefaultDragHandles: false,
+                      proxyDecorator: (child, index, animation) => Material(
+                        color: queueColor,
+                        surfaceTintColor: Colors.transparent,
+                        child: child,
+                      ),
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                       itemCount: visibleTracks.length,
                       onReorderItem: (from, to) =>

@@ -443,7 +443,7 @@ class _AppearanceSection extends StatelessWidget {
       secondary: const _SettingsIcon(Icons.gradient_rounded),
       title: const Text('Заливка нижней панели'),
       subtitle: const Text(
-        'Мягкий оттенок обложки за значками навигации',
+        'Продолжить фон мини-плеера под значками навигации',
         style: TextStyle(color: Color(0xFF9B9DA4)),
       ),
       value: PlaybackSettings.instance.barFill,
@@ -497,16 +497,17 @@ class _SettingsGroup extends StatelessWidget {
 }
 
 class ArtistPicker extends StatefulWidget {
-  static Future<List<String>?> open(BuildContext context, List<String> initial) =>
-      Navigator.of(context, rootNavigator: true).push<List<String>>(
-        PageRouteBuilder<List<String>>(
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-          pageBuilder: (_, __, ___) => Scaffold(
-            body: ArtistPicker(initial: initial),
-          ),
-        ),
-      );
+  static Future<List<String>?> open(
+    BuildContext context,
+    List<String> initial,
+  ) => Navigator.of(context, rootNavigator: true).push<List<String>>(
+    PageRouteBuilder<List<String>>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, __, ___) =>
+          Scaffold(body: ArtistPicker(initial: initial)),
+    ),
+  );
 
   const ArtistPicker({
     super.key,
@@ -588,12 +589,14 @@ class _ArtistPickerState extends State<ArtistPicker> {
     }
     refresh();
     for (var i = 0; mounted && i < missing.length; i += 4) {
-      await Future.wait(missing.skip(i).take(4).map((artist) async {
-        final credit = await TrackMetadataService.instance.resolveArtist(
-          ArtistCredit('${artist['name']}'),
-        );
-        artist['picture_medium'] = credit.picture;
-      }));
+      await Future.wait(
+        missing.skip(i).take(4).map((artist) async {
+          final credit = await TrackMetadataService.instance.resolveArtist(
+            ArtistCredit('${artist['name']}'),
+          );
+          artist['picture_medium'] = credit.picture;
+        }),
+      );
       refresh();
     }
   }

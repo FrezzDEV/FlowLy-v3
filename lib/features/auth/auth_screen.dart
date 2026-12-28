@@ -45,6 +45,7 @@ class _AuthScreenState extends State<AuthScreen> {
       _notice = null;
     });
   }
+
   bool _busy = false;
   bool _obscurePassword = true;
   String? _error;
@@ -152,19 +153,24 @@ class _AuthScreenState extends State<AuthScreen> {
         _error = 'Google не подтвердил вход. Попробуйте ещё раз.';
         return;
       }
-      await auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+      await auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
       await _syncAccount();
       if (mounted) widget.onAuthenticated?.call();
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.clientConfigurationError) {
         _error = 'Проверьте SHA-1 этого APK и настройки Google в Firebase.';
-      } else if (error.code != GoogleSignInExceptionCode.canceled) {
+      } else if (error.code == GoogleSignInExceptionCode.canceled) {
+        _error =
+            'Вход не завершён. Если аккаунт уже выбран, проверьте SHA-1 подписи в Firebase.';
+      } else {
         _error = 'Не удалось войти через Google. Попробуйте ещё раз.';
       }
     } on FirebaseAuthException catch (error) {
       _error = error.code == 'operation-not-allowed'
           ? 'Включите вход через Google в Firebase Authentication.'
-          : 'Firebase не подтвердил вход через Google. Проверьте подключение.';
+          : 'Firebase не подтвердил вход через Google (${error.code}).';
     } catch (_) {
       _error = 'Не удалось подключиться к Google.';
     } finally {
@@ -236,7 +242,9 @@ class _AuthScreenState extends State<AuthScreen> {
           onLogin: () => _selectEmail(false),
           onGoogle: () {
             if (_webId.isEmpty) {
-              setState(() => _error = 'Вход через Google недоступен в этой сборке.');
+              setState(
+                () => _error = 'Вход через Google недоступен в этой сборке.',
+              );
               return;
             }
             _googleLogin(auth);
@@ -373,7 +381,7 @@ class _AuthScreenState extends State<AuthScreen> {
           style: TextStyle(color: Color(0xFFB8BBC2)),
         ),
         const SizedBox(height: 28),
-        if (_webId.isNotEmpty && !_emailMode) ...[
+        if (_webId.isNotEmpty) ...[
           FilledButton(
             onPressed: _busy ? null : () => _googleLogin(auth),
             style: FilledButton.styleFrom(
@@ -383,14 +391,17 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             child: const Text('Войти через Google'),
           ),
-          TextButton(
-            onPressed: _busy ? null : () => setState(() {
-              _showEmail = !_showEmail;
-              _register = false;
-              _error = null;
-            }),
-            child: Text(_showEmail ? 'Скрыть форму' : 'Войти по почте'),
-          ),
+          if (!_emailMode)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _showEmail = !_showEmail;
+                      _register = false;
+                      _error = null;
+                    }),
+              child: Text(_showEmail ? 'Скрыть форму' : 'Войти по почте'),
+            ),
         ],
         if (!_showEmail && _error != null)
           Text(_error!, style: const TextStyle(color: Colors.redAccent)),

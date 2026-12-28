@@ -79,12 +79,33 @@ jobs:
           for algo in SHA-1 SHA-256; do
             digest=$(awk -v algo="$algo" '$3 == "certificate" && $4 == algo && $5 == "digest:" {print $NF; exit}' "$RUNNER_TEMP/certs.txt")
             [[ -n "$digest" ]]
+            if [[ "$algo" == SHA-1 ]]; then
+              echo "$digest" > "$RUNNER_TEMP/flowly-sha1"
+            fi
             formatted=$(echo "$digest" | tr 'a-f' 'A-F' | sed 's/../&:/g;s/:$//')
             echo "- $algo: \`$formatted\`" >> "$GITHUB_STEP_SUMMARY"
           done
           "$tools/aapt" dump badging "FlowLy.apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.blinkk.flowly'" "$RUNNER_TEMP/badging.txt"
           sha256sum "FlowLy.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check Google Android OAuth registration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from tools.firebase_android import has_android_signer
+          sha1 = (Path(os.environ['RUNNER_TEMP']) / 'flowly-sha1').read_text().strip()
+          if has_android_signer(os.environ['GOOGLE_SERVICES_JSON'], sha1):
+              result = 'Google Android OAuth: certificate matches JSON'
+          else:
+              result = 'Google Android OAuth: certificate absent from JSON. Verify SHA-1 in Firebase and refresh GOOGLE_SERVICES_JSON.'
+              print('::warning::' + result)
+          print(result)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print(result, file=summary)
+          PYTHON
       - name: Remove temporary Firebase configuration
         if: always()
         run: rm -f "$RUNNER_TEMP/flowly-firebase.json" "$RUNNER_TEMP/flowly.jks"

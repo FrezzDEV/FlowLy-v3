@@ -8,6 +8,19 @@ PACKAGE = "com.blinkk.flowly"
 NAMES = ("API_KEY", "APP_ID", "MESSAGING_SENDER_ID", "PROJECT_ID")
 
 
+def has_android_signer(raw, sha1):
+    if not raw.strip():
+        return False
+    return any(
+        entry.get("client_type") == 1
+        and android.get("package_name") == PACKAGE
+        and android.get("certificate_hash", "").lower().replace(":", "") == sha1.lower().replace(":", "")
+        for client in json.loads(raw)["client"]
+        for entry in client.get("oauth_client", [])
+        for android in [entry.get("android_info", {})]
+    )
+
+
 def parse_config(env):
     web_id = None
     raw = env.get("GOOGLE_SERVICES_JSON", "").strip()

@@ -273,11 +273,13 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     if (_welcome) {
-      return AuthScreen(onAuthenticated: () {
-        if (!mounted || !_welcome) return;
-        setState(() => _welcome = false);
-        showArtistOnboarding(context);
-      });
+      return AuthScreen(
+        onAuthenticated: () {
+          if (!mounted || !_welcome) return;
+          setState(() => _welcome = false);
+          showArtistOnboarding(context);
+        },
+      );
     }
     if (_openingPicker) return const ColoredBox(color: ui.canvas);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -415,21 +417,6 @@ class _AppShellState extends State<AppShell> {
                                       track,
                                       t,
                                       barHeight,
-                                    ),
-                                  ),
-                                  const Positioned.fill(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            ui.canvas,
-                                            Color(0xB308090B),
-                                            ui.canvas,
-                                          ],
-                                        ),
-                                      ),
                                     ),
                                   ),
                                   bar,
