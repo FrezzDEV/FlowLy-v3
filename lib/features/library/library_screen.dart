@@ -78,16 +78,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             children: [
               const Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Библиотека',
-                      style: TextStyle(
-                        fontSize: false ? 34 : 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.5,
-                      ),
-                    ),
-                  ),
+                  Expanded(child: Text('Библиотека', style: ui.pageHeading)),
                   ImportAudio(),
                 ],
               ),
@@ -115,10 +106,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
               const SizedBox(height: 24),
               if (_category == 0) ...[
-                const Text(
-                  'Твоя музыка',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                ),
+                const Text('Твоя музыка', style: ui.sectionHeading),
                 const SizedBox(height: 8),
                 _LibraryRow(
                   Icons.favorite_rounded,
@@ -195,13 +183,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 Row(
                   children: [
                     const Expanded(
-                      child: Text(
-                        'Мои плейлисты',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: Text('Мои плейлисты', style: ui.sectionHeading),
                     ),
                     Text(
                       '${customPlaylists.length}',
@@ -241,10 +223,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   },
                 ),
               ] else if (_category == 1) ...[
-                const Text(
-                  'Исполнители',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                ),
+                const Text('Исполнители', style: ui.sectionHeading),
                 const SizedBox(height: 8),
                 for (final artistKey in artists)
                   _LibraryRow(
@@ -262,10 +241,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     ),
                   ),
               ] else ...[
-                const Text(
-                  'Альбомы',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                ),
+                const Text('Альбомы', style: ui.sectionHeading),
                 const SizedBox(height: 8),
                 for (final albumKey in albums)
                   _LibraryRow(
@@ -527,13 +503,13 @@ class _LibraryRow extends StatelessWidget {
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          style: ui.rowTitle,
         ),
         subtitle: Text(
           subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white54),
+          style: ui.rowSubtitle,
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,

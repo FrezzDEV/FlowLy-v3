@@ -10,3 +10,9 @@
 -dontwarn javax.script.**
 -keep class jdk.dynalink.** { *; }
 -dontwarn jdk.dynalink.**
+
+# Protobuf Lite resolves generated message fields (e.g. browseId_) by name.
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessage { <fields>; }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageV3 { <fields>; }
+-keepclassmembers class org.schabi.newpipe.extractor.** { <fields>; }

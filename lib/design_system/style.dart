@@ -55,3 +55,25 @@ Duration motion(BuildContext context, int ms) =>
     MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
     : Duration(milliseconds: ms);
+
+const pageHeading = TextStyle(
+  fontSize: 25,
+  fontWeight: FontWeight.w800,
+  letterSpacing: -.5,
+);
+const sectionHeading = TextStyle(
+  fontSize: 20,
+  fontWeight: FontWeight.w700,
+  letterSpacing: -.3,
+);
+const rowTitle = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+const rowSubtitle = TextStyle(
+  fontSize: 13,
+  fontWeight: FontWeight.w400,
+  color: Color(0xFF9B9DA4),
+);
+const artistCaption = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w400,
+  color: Colors.white70,
+);

@@ -1,6 +1,5 @@
 import 'package:flowly/core/version.dart';
 import 'queue_controller.dart';
-import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -1660,11 +1659,9 @@ class PlayerController extends ChangeNotifier {
     }
     try {
       return await NewPipeStreamService.instance.fetchPlaylist(id);
-    } catch (error) {
-      final reason = error is PlatformException ? error.message : null;
-      throw FormatException(
-        'Не удалось открыть плейлист YouTube Music. Проверьте, что доступ '
-        '«Открытый» или «По ссылке».${reason == null ? '' : ' ($reason)'}',
+    } catch (_) {
+      throw const FormatException(
+        'Не удалось загрузить список треков YouTube Music. Попробуйте ещё раз позже.',
       );
     }
   }

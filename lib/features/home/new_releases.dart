@@ -1,3 +1,4 @@
+import '../../design_system/style.dart' as ui;
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -244,10 +245,7 @@ class _NewReleasesSectionState extends State<NewReleasesSection> {
         children: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              'Новинки',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
+            child: Text('Новинки', style: ui.sectionHeading),
           ),
           const SizedBox(height: 14),
           SizedBox(

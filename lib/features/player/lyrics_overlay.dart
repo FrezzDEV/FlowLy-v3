@@ -1,3 +1,5 @@
+import '../../core/data/metadata/track_metadata.dart';
+import '../../design_system/style.dart' show artistCaption;
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -537,13 +539,16 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text(
-                        track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
+                      ListenableBuilder(
+                        listenable: TrackMetadataService.instance,
+                        builder: (context, _) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Text(
+                            TrackMetadataService.instance.artistLine(track),
+                            key: const ValueKey('lyrics-artists'),
+                            maxLines: 1,
+                            style: artistCaption,
+                          ),
                         ),
                       ),
                     ],

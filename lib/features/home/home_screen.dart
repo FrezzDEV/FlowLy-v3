@@ -1,3 +1,4 @@
+import '../library/community_playlists.dart';
 import 'spotlight.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/ui/library_gradients.dart';
@@ -47,6 +48,7 @@ class HomeScreen extends StatelessWidget {
             // Not const: a rebuild lets it notice new favorite artists.
             // ignore: prefer_const_constructors
             SliverToBoxAdapter(child: NewReleasesSection()),
+            const SliverToBoxAdapter(child: CommunitySection()),
             SliverPadding(
               padding: const EdgeInsets.only(bottom: 28),
               sliver: SliverToBoxAdapter(child: _popularSection()),
@@ -85,23 +87,8 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        const Text(
-          'Flow',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.8,
-          ),
-        ),
-        Text(
-          'Ly',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
-            color: FlowLyAccent.color,
-            letterSpacing: -.8,
-          ),
-        ),
+        const Text('Flow', style: ui.pageHeading),
+        Text('Ly', style: ui.pageHeading.copyWith(color: FlowLyAccent.color)),
       ],
     );
   }
@@ -112,14 +99,7 @@ class HomeScreen extends StatelessWidget {
     VoidCallback? onAction,
   }) => Row(
     children: [
-      Text(
-        title,
-        style: const TextStyle(
-          fontSize: false ? 26 : 22,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -.4,
-        ),
-      ),
+      Text(title, style: ui.sectionHeading),
       const Spacer(),
       if (action != null)
         TextButton(
@@ -294,13 +274,7 @@ class HomeScreen extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Популярное',
-            style: TextStyle(
-              fontSize: false ? 26 : 22,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          child: Text('Популярное', style: ui.sectionHeading),
         ),
         const SizedBox(height: 14),
         SizedBox(
@@ -353,20 +327,14 @@ class HomeScreen extends StatelessWidget {
                                 track.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
+                                style: ui.rowTitle,
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 track.artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _muted,
-                                  fontSize: 13,
-                                ),
+                                style: ui.rowSubtitle,
                               ),
                             ],
                           ),
@@ -392,13 +360,7 @@ class HomeScreen extends StatelessWidget {
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Для тебя',
-            style: TextStyle(
-              fontSize: false ? 26 : 22,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
+          child: Text('Для тебя', style: ui.sectionHeading),
         ),
         const SizedBox(height: 14),
         SizedBox(

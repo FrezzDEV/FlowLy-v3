@@ -450,8 +450,40 @@ class _AppShellState extends State<AppShell> {
                     translation: Offset(0, t),
                     child: !filled
                         ? bar
-                        : ClipRect(
+                        : t == 0
+                        ? Stack(
                             key: const ValueKey('nav-fill'),
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                top: -miniPlayerHeight,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(18),
+                                  ),
+                                  child: ColoredBox(
+                                    color: trackBackdropColor(track),
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        TrackBackdrop(
+                                          key: const ValueKey(
+                                            'player-backdrop',
+                                          ),
+                                          track: track,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              bar,
+                            ],
+                          )
+                        : ClipRect(
                             child: ColoredBox(
                               color: trackBackdropColor(track),
                               child: Stack(

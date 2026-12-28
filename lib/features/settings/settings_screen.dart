@@ -265,10 +265,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_loadError != null)
       Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          _loadError!,
-          style: const TextStyle(color: Color(0xFF9B9DA4), fontSize: 13),
-        ),
+        child: Text(_loadError!, style: ui.rowSubtitle),
       ),
     if (_saving)
       const Padding(
@@ -283,10 +280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     appBar: AppBar(
       backgroundColor: _background,
       automaticallyImplyLeading: false,
-      title: const Text(
-        'Настройки',
-        style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
-      ),
+      title: const Text('Настройки', style: ui.pageHeading),
     ),
     body: ListView(
       key: const ValueKey('settings-list'),
@@ -737,10 +731,7 @@ class _SettingsSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-    child: Text(
-      title,
-      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-    ),
+    child: Text(title, style: ui.sectionHeading),
   );
 }
 
@@ -762,11 +753,8 @@ class _SettingsRow extends StatelessWidget {
     onTap: onTap,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
     leading: _SettingsIcon(icon),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-    subtitle: Text(
-      subtitle,
-      style: const TextStyle(color: Color(0xFF9B9DA4), fontSize: 13),
-    ),
+    title: Text(title, style: ui.rowTitle),
+    subtitle: Text(subtitle, style: ui.rowSubtitle),
     trailing: onTap == null
         ? null
         : const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E8E8E)),

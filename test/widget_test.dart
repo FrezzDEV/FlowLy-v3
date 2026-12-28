@@ -793,11 +793,25 @@ void main() {
       of: find.byKey(const ValueKey('nav-fill')),
       matching: find.byType(TrackBackdrop),
     );
-    final top = tester.widget<TrackBackdrop>(backdrop);
-    final bottom = tester.widget<TrackBackdrop>(nav);
-    expect(top.track, same(bottom.track));
-    expect(top.spanHeight, bottom.spanHeight);
-    expect(bottom.spanTop, miniPlayerHeight);
+    expect(nav, findsOneWidget);
+    expect(find.byType(TrackBackdrop), findsOneWidget);
+    expect(
+      tester.getRect(nav).top,
+      tester
+          .getRect(find.byKey(const ValueKey('draggable_player_surface')))
+          .top,
+    );
+    expect(
+      tester.getRect(nav).bottom,
+      tester.getRect(find.byType(NavigationBar)).bottom,
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('mini-artist-label')))
+          .style
+          ?.fontWeight,
+      FontWeight.w400,
+    );
     await PlaybackSettings.instance.setBarFill(false);
     await tester.pump();
     expect(nav, findsNothing);

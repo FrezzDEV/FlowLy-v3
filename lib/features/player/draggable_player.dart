@@ -287,7 +287,10 @@ class DraggableViewState extends State<DraggableView>
           final radius = lerpDouble(_miniRadius, 0, t)!;
 
           final joined = PlaybackSettings.instance.barFill;
-          final background = trackBackdropColor(track);
+          final unified = joined && t == 0;
+          final background = unified
+              ? Colors.transparent
+              : trackBackdropColor(track);
           final miniOpacity = 1 - _remap(t, 0, 0.3);
           final expandedOpacity = _remap(t, 0.5, 1);
 
@@ -330,15 +333,16 @@ class DraggableViewState extends State<DraggableView>
                   ),
                   child: Stack(
                     children: [
-                      Positioned.fill(
-                        child: TrackBackdrop(
-                          key: const ValueKey('player-backdrop'),
-                          track: track,
-                          spanHeight: joined
-                              ? cardHeight + bottomMargin
-                              : cardHeight,
+                      if (!unified)
+                        Positioned.fill(
+                          child: TrackBackdrop(
+                            key: const ValueKey('player-backdrop'),
+                            track: track,
+                            spanHeight: joined
+                                ? cardHeight + bottomMargin
+                                : cardHeight,
+                          ),
                         ),
-                      ),
                       if (lyricsT > 0)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -419,10 +423,7 @@ class DraggableViewState extends State<DraggableView>
                                       key: const ValueKey('mini-artist-label'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 12,
-                                      ),
+                                      style: ui.artistCaption,
                                     ),
                                   ),
                                 ],

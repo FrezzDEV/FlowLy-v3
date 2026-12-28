@@ -1,3 +1,4 @@
+import 'community_playlists.dart';
 import '../links/flow_link.dart';
 import '../../core/ui/download_ring.dart';
 import '../../core/ui/library_gradients.dart';
@@ -130,6 +131,12 @@ class PlaylistDetailScreen extends StatelessWidget {
             backgroundColor: const Color(0xFF08090B),
             surfaceTintColor: Colors.transparent,
             actions: [
+              if (ownPlaylist && Community.signedIn)
+                IconButton(
+                  tooltip: 'Опубликовать на главной',
+                  icon: const Icon(Icons.public_rounded),
+                  onPressed: () => Community.publish(context, playlist),
+                ),
               if (ownPlaylist)
                 IconButton(
                   tooltip: 'Удалить плейлист',
