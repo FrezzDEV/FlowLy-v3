@@ -83,4 +83,39 @@ void main() {
     expect(listenedText(3660), '1 ч 1 мин');
     expect(monthTitle('2026-12'), 'Декабрь 2026');
   });
+
+  testWidgets('recap shows both leaders and listening share without details', (
+    tester,
+  ) async {
+    await ListeningStats.instance.add(
+      listened: 90,
+      artist: 'A',
+      track: 'A - Song',
+    );
+    await ListeningStats.instance.add(
+      listened: 30,
+      artist: 'B',
+      track: 'B - Song',
+    );
+    await tester.pumpWidget(const MaterialApp(home: YearRecapScreen()));
+    await tester.pump();
+    Future<void> step() async {
+      await tester.tapAt(const Offset(620, 300));
+      await tester.pump();
+    }
+
+    await step();
+    await step();
+    expect(find.text('Исполнитель года'), findsOneWidget);
+    await step();
+    expect(find.text('Трек года'), findsOneWidget);
+    expect(find.text('A - Song'), findsOneWidget);
+    expect(find.textContaining('75,0%'), findsOneWidget);
+    for (var i = 0; i < 6; i++) {
+      await step();
+    }
+    expect(find.text('Поделиться'), findsOneWidget);
+    expect(find.text('Вся статистика'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

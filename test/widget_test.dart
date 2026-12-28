@@ -768,6 +768,8 @@ void main() {
     unawaited(draggablePlayerKey.currentState?.close());
     await pumpPlayerUi(tester);
 
+    await PlaybackSettings.instance.setBarFill(false);
+    await tester.pump();
     final backdrop = find.byKey(const ValueKey('player-backdrop'));
     expect(backdrop, findsOneWidget);
     expect(

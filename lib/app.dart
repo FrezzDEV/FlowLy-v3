@@ -335,28 +335,14 @@ class _AppShellState extends State<AppShell> {
       child: Stack(
         children: [
           Scaffold(
-            // The mini player floats over the content just above the navigation
-            // bar, so the content has to end where it begins.
-            body: AnimatedBuilder(
-              animation: PlayerController.instance,
-              builder: (_, child) => Padding(
-                padding: EdgeInsets.only(
-                  bottom:
-                      keyboardOpen ||
-                          PlayerController.instance.currentTrack.title.isEmpty
-                      ? 0
-                      : miniPlayerHeight,
-                ),
-                child: child,
-              ),
-              child: Navigator(
-                key: _contentNavigatorKey,
-                onGenerateRoute: (_) => MaterialPageRoute<void>(
-                  builder: (_) => ValueListenableBuilder<int>(
-                    valueListenable: _selectedTab,
-                    builder: (context, selected, child) =>
-                        IndexedStack(index: selected, children: _pages),
-                  ),
+            // The bottom panel owns the reserved space on every route.
+            body: Navigator(
+              key: _contentNavigatorKey,
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => ValueListenableBuilder<int>(
+                  valueListenable: _selectedTab,
+                  builder: (context, selected, child) =>
+                      IndexedStack(index: selected, children: _pages),
                 ),
               ),
             ),
@@ -442,66 +428,72 @@ class _AppShellState extends State<AppShell> {
                 );
                 final barHeight =
                     ui.navHeight + MediaQuery.paddingOf(context).bottom;
+                // Let artwork and lists continue behind the rounded top corners.
+                final reserved = keyboardOpen || track.title.isEmpty
+                    ? 0.0
+                    : miniPlayerHeight - miniPlayerRadius;
                 return ValueListenableBuilder<double>(
                   valueListenable: playerExpansion,
-                  // Leaves downwards together with the bottom of the player.
-                  builder: (context, t, _) => FractionalTranslation(
-                    key: const ValueKey('bottom-bar'),
-                    translation: Offset(0, t),
-                    child: !filled
-                        ? bar
+                  builder: (context, t, _) {
+                    final dock = Padding(
+                      padding: EdgeInsets.only(top: reserved),
+                      child: bar,
+                    );
+                    final panel = !filled
+                        ? dock
                         : t == 0
                         ? Stack(
                             key: const ValueKey('nav-fill'),
                             clipBehavior: Clip.none,
                             children: [
                               Positioned(
-                                top: -miniPlayerHeight,
                                 left: 0,
                                 right: 0,
                                 bottom: 0,
+                                top: reserved - miniPlayerHeight,
                                 child: ClipRRect(
                                   borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(18),
+                                    top: Radius.circular(miniPlayerRadius),
                                   ),
                                   child: ColoredBox(
                                     color: trackBackdropColor(track),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        TrackBackdrop(
-                                          key: const ValueKey(
-                                            'player-backdrop',
-                                          ),
-                                          track: track,
-                                        ),
-                                      ],
+                                    child: TrackBackdrop(
+                                      key: const ValueKey('player-backdrop'),
+                                      track: track,
                                     ),
                                   ),
                                 ),
                               ),
-                              bar,
+                              dock,
                             ],
                           )
-                        : ClipRect(
-                            child: ColoredBox(
-                              color: trackBackdropColor(track),
-                              child: Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: _barBackdrop(
-                                      context,
-                                      track,
-                                      t,
-                                      barHeight,
+                        : Padding(
+                            padding: EdgeInsets.only(top: reserved),
+                            child: ClipRect(
+                              child: ColoredBox(
+                                color: trackBackdropColor(track),
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: _barBackdrop(
+                                        context,
+                                        track,
+                                        t,
+                                        barHeight,
+                                      ),
                                     ),
-                                  ),
-                                  bar,
-                                ],
+                                    bar,
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                  ),
+                          );
+                    return Transform.translate(
+                      key: const ValueKey('bottom-bar'),
+                      offset: Offset(0, barHeight * t),
+                      child: panel,
+                    );
+                  },
                 );
               },
             ),

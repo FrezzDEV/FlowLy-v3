@@ -14,6 +14,7 @@ final GlobalKey<DraggableViewState> draggablePlayerKey =
     GlobalKey<DraggableViewState>();
 
 const double miniPlayerHeight = 56;
+const double miniPlayerRadius = 18;
 
 /// How far the big player is pulled out (0 to 1). The bottom bar leaves the
 /// screen by the same amount.
@@ -47,7 +48,7 @@ class DraggableViewState extends State<DraggableView>
       : false
       ? 8
       : 0;
-  static const double _miniRadius = ui.defaultStyle ? 18 : 20;
+  static const double _miniRadius = ui.defaultStyle ? miniPlayerRadius : 20;
   static const double _navBarHeight =
       ui.navHeight; // высота NavigationBar в app.dart
   Duration get _transitionDuration => ui.motion(context, false ? 360 : 260);

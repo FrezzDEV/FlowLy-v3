@@ -24,7 +24,11 @@ class Welcome extends StatelessWidget {
       backgroundColor: Colors.white,
       foregroundColor: Colors.black,
       minimumSize: const Size.fromHeight(48),
-      textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+      textStyle: const TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
     );
     return Scaffold(
@@ -36,7 +40,17 @@ class Welcome extends StatelessWidget {
               height: math.max(box.maxHeight, 480.0),
               child: Column(
                 children: [
-                  const Expanded(child: SizedBox.expand(child: BlackHole())),
+                  const Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: .90,
+                        alignment: Alignment.topCenter,
+                        widthFactor: 1,
+                        child: BlackHole(),
+                      ),
+                    ),
+                  ),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 480),
                     child: Padding(
@@ -47,8 +61,11 @@ class Welcome extends StatelessWidget {
                           if (error != null)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(error!, textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white70)),
+                              child: Text(
+                                error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white70),
+                              ),
                             ),
                           FilledButton(
                             style: button,
@@ -58,9 +75,15 @@ class Welcome extends StatelessWidget {
                           const SizedBox(height: 10),
                           FilledButton(
                             style: button.copyWith(
-                              backgroundColor: const WidgetStatePropertyAll(Colors.black),
-                              foregroundColor: const WidgetStatePropertyAll(Colors.white),
-                              side: const WidgetStatePropertyAll(BorderSide(color: Colors.white54)),
+                              backgroundColor: const WidgetStatePropertyAll(
+                                Colors.black,
+                              ),
+                              foregroundColor: const WidgetStatePropertyAll(
+                                Colors.white,
+                              ),
+                              side: const WidgetStatePropertyAll(
+                                BorderSide(color: Colors.white54),
+                              ),
                             ),
                             onPressed: busy ? null : onLogin,
                             child: const Text('Войти'),
@@ -69,13 +92,21 @@ class Welcome extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              _social('Войти через Apple', const Icon(Icons.apple, size: 29), () {
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(const SnackBar(
-                                    content: Text('Вход через Apple пока недоступен'),
-                                  ));
-                              }),
+                              _social(
+                                'Войти через Apple',
+                                const Icon(Icons.apple, size: 29),
+                                () {
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Вход через Apple пока недоступен',
+                                        ),
+                                      ),
+                                    );
+                                },
+                              ),
                               const SizedBox(width: 29),
                               _social(
                                 'Войти через Google',
@@ -83,7 +114,9 @@ class Welcome extends StatelessWidget {
                                     ? const SizedBox.square(
                                         dimension: 20,
                                         child: CircularProgressIndicator(
-                                          strokeWidth: 2, color: Colors.white),
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
                                       )
                                     : const CustomPaint(
                                         size: Size.square(22),

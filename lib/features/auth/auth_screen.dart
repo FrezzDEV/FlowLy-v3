@@ -1,3 +1,5 @@
+import 'black_hole.dart';
+import '../player/player_controller.dart' show AccountLibrary;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,7 +24,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   static const _webId = String.fromEnvironment('FLOWLY_GOOGLE_WEB_CLIENT_ID');
   static Future<void>? _googleReady;
-  bool _showEmail = _webId.isEmpty;
+
   bool _register = false;
   bool _emailMode = false;
 
@@ -30,7 +32,8 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _emailMode = true;
       _register = register;
-      _showEmail = true;
+      _obscurePassword = true;
+      _formKey.currentState?.reset();
       _error = null;
       _notice = null;
     });
@@ -129,6 +132,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _syncAccount() async {
+    await AccountLibrary.instance.selectUser();
     if (!FlowLyApiService.instance.isConfigured) return;
     try {
       await FlowLyApiService.instance.connectAccount();
@@ -187,6 +191,8 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     try {
       await auth.signOut();
+      await AccountLibrary.instance.selectUser();
+      _emailMode = false;
       if (_webId.isNotEmpty) {
         try {
           final google = GoogleSignIn.instance;
@@ -233,78 +239,149 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = FlowLyFirebase.auth;
-    if (widget.onAuthenticated != null && auth != null) {
-      if (!_emailMode) {
-        return Welcome(
-          busy: _busy,
-          error: _error,
-          onCreate: () => _selectEmail(true),
-          onLogin: () => _selectEmail(false),
-          onGoogle: () {
-            if (_webId.isEmpty) {
-              setState(
-                () => _error = 'Вход через Google недоступен в этой сборке.',
-              );
-              return;
-            }
-            _googleLogin(auth);
-          },
-        );
-      }
-      return PopScope<void>(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _backToWelcome();
-        },
-        child: Scaffold(
+    if (auth == null)
+      return Scaffold(appBar: AppBar(), body: _buildFirebaseSetupNotice());
+    if (widget.onAuthenticated != null) return _entry(auth);
+    return StreamBuilder<User?>(
+      stream: auth.authStateChanges(),
+      initialData: auth.currentUser,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        if (user == null) return _entry(auth);
+        return Scaffold(
           backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black,
-            leading: BackButton(onPressed: _backToWelcome),
-          ),
+          appBar: AppBar(title: const Text('Аккаунт FlowLy')),
           body: SafeArea(
             child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: _buildForm(auth),
-                ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: _buildSignedIn(user, auth),
               ),
             ),
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  Widget _entry(FirebaseAuth auth) {
+    if (!_emailMode)
+      return Stack(
+        children: [
+          Welcome(
+            busy: _busy,
+            error: _error,
+            onCreate: () => _selectEmail(true),
+            onLogin: () => _selectEmail(false),
+            onGoogle: () {
+              if (_webId.isEmpty) {
+                setState(
+                  () => _error = 'Вход через Google недоступен в этой сборке.',
+                );
+                return;
+              }
+              _googleLogin(auth);
+            },
+          ),
+          if (widget.onAuthenticated == null)
+            _back(() => Navigator.of(context).pop()),
+        ],
       );
-    }
-    return Scaffold(
-      backgroundColor: const Color(0xFF08090B),
-      appBar: AppBar(
-        title: const Text('Аккаунт FlowLy'),
-        backgroundColor: const Color(0xFF08090B),
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-              child: auth == null
-                  ? _buildFirebaseSetupNotice()
-                  : StreamBuilder<User?>(
-                      stream: auth.authStateChanges(),
-                      builder: (context, snapshot) {
-                        final user = snapshot.data;
-                        if (user != null) return _buildSignedIn(user, auth);
-                        return _buildForm(auth);
-                      },
-                    ),
-            ),
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _backToWelcome();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final width = box.maxWidth.clamp(0.0, 480.0);
+                    final artHeight = (width * (_register ? .69 : .82)).clamp(
+                      156.0,
+                      box.maxHeight.clamp(156.0, 440.0),
+                    );
+                    return SingleChildScrollView(
+                      key: ValueKey(_register),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: Center(
+                        child: SizedBox(
+                          width: width,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: box.maxHeight,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  children: [
+                                    SizedBox(
+                                      height: artHeight,
+                                      width: width,
+                                      child: const BlackHole(),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: width * .065,
+                                      ),
+                                      child: _buildForm(auth),
+                                    ),
+                                  ],
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(10, 22, 10, 40),
+                                  child: Text(
+                                    'Рекомендации доступны и без аккаунта.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              _back(_backToWelcome, safe: false),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _back(VoidCallback action, {bool safe = true}) => Positioned(
+    left: 18,
+    top: 12,
+    child: SafeArea(
+      top: safe,
+      child: Material(
+        color: const Color(0xff0a0a0a),
+        shape: const CircleBorder(side: BorderSide(color: Colors.white24)),
+        child: IconButton(
+          tooltip: 'Назад',
+          onPressed: _busy ? null : action,
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: Colors.white,
+            size: 21,
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _buildFirebaseSetupNotice() => const Center(
     child: Text(
@@ -355,6 +432,17 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ],
+      ValueListenableBuilder<String>(
+        valueListenable: AccountLibrary.instance.status,
+        builder: (_, status, __) => TextButton.icon(
+          onPressed: () => AccountLibrary.instance.refresh(),
+          icon: const Icon(Icons.sync_rounded),
+          label: Text(
+            status.isEmpty ? 'Синхронизировать' : status,
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
       const SizedBox(height: 26),
       SizedBox(
         width: double.infinity,
@@ -368,164 +456,164 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Widget _buildForm(FirebaseAuth auth) => Form(
     key: _formKey,
-    child: ListView(
-      children: [
-        const SizedBox(height: 12),
-        Text(
-          _register ? 'Создать аккаунт' : 'Войти в аккаунт',
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Рекомендации работают без регистрации. Аккаунт нужен для синхронизации истории между устройствами.',
-          style: TextStyle(color: Color(0xFFB8BBC2)),
-        ),
-        const SizedBox(height: 28),
-        if (_webId.isNotEmpty) ...[
-          FilledButton(
-            onPressed: _busy ? null : () => _googleLogin(auth),
-            style: FilledButton.styleFrom(
-              foregroundColor: Colors.black,
-              backgroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(48),
+    child: AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _register ? 'Создать аккаунт' : 'Войти в аккаунт',
+            style: const TextStyle(
+              fontSize: 29,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1,
+              height: 1.15,
             ),
-            child: const Text('Войти через Google'),
           ),
-          if (!_emailMode)
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() {
-                      _showEmail = !_showEmail;
-                      _register = false;
-                      _error = null;
-                    }),
-              child: Text(_showEmail ? 'Скрыть форму' : 'Войти по почте'),
-            ),
-        ],
-        if (!_showEmail && _error != null)
-          Text(_error!, style: const TextStyle(color: Colors.redAccent)),
-        if (_showEmail) ...[
+          const SizedBox(height: 9),
+          const Text(
+            'Синхронизируйте историю прослушивания между устройствами.',
+            style: TextStyle(color: Colors.white60, fontSize: 14, height: 1.45),
+          ),
+          const SizedBox(height: 20),
           if (_register) ...[
-            _field(
+            TextFormField(
               controller: _name,
-              label: 'Имя',
-              icon: Icons.person_outline_rounded,
-              validator: (_) => null,
+              autofillHints: const [AutofillHints.name],
+              textInputAction: TextInputAction.next,
+              decoration: _decoration('Имя', Icons.person_outline_rounded),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 11),
           ],
-          _field(
+          TextFormField(
             controller: _email,
-            label: 'Электронная почта',
-            icon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
-            validator: (value) {
-              final email = value?.trim() ?? '';
-              if (!email.contains('@') || email.startsWith('@')) {
-                return 'Введите корректную почту';
-              }
-              return null;
-            },
+            autofillHints: const [AutofillHints.email],
+            textInputAction: TextInputAction.next,
+            validator: (v) =>
+                RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v?.trim() ?? '')
+                ? null
+                : 'Введите корректную почту',
+            decoration: _decoration(
+              'Электронная почта',
+              Icons.mail_outline_rounded,
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 11),
           TextFormField(
             controller: _password,
             obscureText: _obscurePassword,
-            validator: (value) {
-              final minimumLength = _register ? 8 : 6;
-              if ((value ?? '').length < minimumLength) {
-                return 'Минимум $minimumLength символов';
-              }
-              return null;
+            autofillHints: [
+              _register ? AutofillHints.newPassword : AutofillHints.password,
+            ],
+            onFieldSubmitted: (_) {
+              if (!_busy) _submit(auth);
             },
-            decoration: InputDecoration(
-              labelText: 'Пароль',
-              prefixIcon: const Icon(Icons.lock_outline_rounded),
-              suffixIcon: IconButton(
-                onPressed: () =>
-                    setState(() => _obscurePassword = !_obscurePassword),
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+            validator: (v) {
+              final min = _register ? 8 : 6;
+              return (v ?? '').length < min ? 'Минимум $min символов' : null;
+            },
+            decoration: _decoration('Пароль', Icons.lock_outline_rounded)
+                .copyWith(
+                  suffixIcon: IconButton(
+                    tooltip: _obscurePassword
+                        ? 'Показать пароль'
+                        : 'Скрыть пароль',
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      color: Colors.white60,
+                    ),
+                  ),
                 ),
-              ),
-            ),
           ),
           if (!_register)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  padding: EdgeInsets.zero,
+                ),
                 onPressed: _busy ? null : () => _resetPassword(auth),
                 child: const Text('Забыли пароль?'),
               ),
             ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: const TextStyle(color: Color(0xFFFF7777), fontSize: 13),
-            ),
-          ],
-          if (_notice != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _notice!,
-              style: const TextStyle(color: Color(0xFFB8BBC2), fontSize: 13),
-            ),
-          ],
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: _busy ? null : () => _submit(auth),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
+          if (_error != null)
+            Text(_error!, style: const TextStyle(color: Color(0xffff8787))),
+          if (_notice != null)
+            Text(_notice!, style: const TextStyle(color: Colors.white70)),
+          SizedBox(height: _register ? 22 : 4),
+          FilledButton(
+            onPressed: _busy ? null : () => _submit(auth),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
+              minimumSize: const Size.fromHeight(53),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: _busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.black,
-                      ),
-                    )
-                  : Text(_register ? 'Зарегистрироваться' : 'Войти'),
+              textStyle: const TextStyle(
+                fontFamily: 'Roboto',
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
             ),
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 19,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.black,
+                    ),
+                  )
+                : Text(_register ? 'Зарегистрироваться' : 'Войти'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 5),
           TextButton(
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    _register = !_register;
-                    _error = null;
-                    _notice = null;
-                  }),
-            child: Text(
-              _register
-                  ? 'Уже есть аккаунт? Войти'
-                  : 'Нет аккаунта? Зарегистрироваться',
+            onPressed: _busy ? null : () => _selectEmail(!_register),
+            child: Text.rich(
+              TextSpan(
+                text: _register ? 'Уже есть аккаунт? ' : 'Нет аккаунта? ',
+                style: const TextStyle(
+                  color: Colors.white60,
+                  fontWeight: FontWeight.w400,
+                ),
+                children: [
+                  TextSpan(
+                    text: _register ? 'Войти' : 'Создать аккаунт',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
-      ],
+      ),
     ),
   );
 
-  Widget _field({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    required String? Function(String?) validator,
-    TextInputType? keyboardType,
-  }) => TextFormField(
-    controller: controller,
-    keyboardType: keyboardType,
-    validator: validator,
-    decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
-  );
+  InputDecoration _decoration(String label, IconData icon) {
+    final outline = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Colors.white24),
+    );
+    return InputDecoration(
+      hintText: label,
+      hintStyle: const TextStyle(color: Colors.white60, fontSize: 15),
+      prefixIcon: Icon(icon, color: Colors.white60, size: 21),
+      filled: true,
+      fillColor: const Color(0xff101010),
+      border: outline,
+      enabledBorder: outline,
+      focusedBorder: outline.copyWith(
+        borderSide: const BorderSide(color: Colors.white70),
+      ),
+    );
+  }
 }

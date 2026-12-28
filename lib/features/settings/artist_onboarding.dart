@@ -21,7 +21,10 @@ Future<bool> needsArtistOnboarding() async {
 }
 
 Future<void> showArtistOnboarding(BuildContext context) async {
-  final selected = await ArtistPicker.open(context, const <String>[]);
+  final selected = await ArtistPicker.open(
+    context,
+    PlayerController.instance.favoriteArtists,
+  );
   if (selected == null) return;
   try {
     await (await SharedPreferences.getInstance()).setBool(_key, true);
@@ -30,7 +33,7 @@ Future<void> showArtistOnboarding(BuildContext context) async {
   }
   if (selected.isEmpty) return;
   final player = PlayerController.instance;
-  await player.setFavoriteArtists(selected);
+  await player.setFavoriteArtists([...player.favoriteArtists, ...selected]);
   final api = FlowLyApiService.instance;
   if (!api.isConfigured) return;
   try {

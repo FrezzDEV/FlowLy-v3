@@ -1,3 +1,5 @@
+import '../../core/data/deezer/deezer_service.dart';
+import '../player/player_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -44,6 +46,112 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ..addStatusListener((status) {
           if (status == AnimationStatus.completed) _step(1);
         });
+  ImageProvider? _portrait;
+  ImageProvider? _cover;
+
+  Future<void> _prepare() async {
+    await ListeningStats.instance.load();
+    if (!mounted) return;
+    final stats = yearSummary(
+      ListeningStats.instance.months,
+      DateTime.now().year,
+    ).stats;
+    final artists = topOf(stats.artists, 1);
+    final tracks = topOf(stats.tracks, 1);
+    final player = PlayerController.instance;
+    final known = [
+      player.currentTrack,
+      ...player.recentlyPlayed,
+      for (final p in player.playlists) ...p.tracks,
+    ];
+    setState(() {});
+    if (artists.isNotEmpty) {
+      final name = artists.first.key;
+      final artist = known
+          .where((t) => t.artist == name && (t.artistImageUrl ?? '').isNotEmpty)
+          .firstOrNull;
+      _preload(
+        true,
+        () async =>
+            artist?.artistImageUrl ??
+            (await TrackMetadataService.instance.resolveArtist(
+              ArtistCredit(name),
+            )).picture,
+      );
+    }
+    if (tracks.isNotEmpty) {
+      final label = tracks.first.key;
+      _preload(false, () async {
+        final item = known
+            .where(
+              (t) =>
+                  '${t.artist} - ${t.title}' == label &&
+                  (t.imageUrl ?? '').isNotEmpty,
+            )
+            .firstOrNull;
+        if (item != null) return item.imageUrl;
+        final rows = await DeezerService.instance.searchTracks(label, limit: 5);
+        return rows
+            .where(
+              (t) =>
+                  '${t.artist} - ${t.title}'.toLowerCase() ==
+                  label.toLowerCase(),
+            )
+            .firstOrNull
+            ?.albumCoverUrl;
+      });
+    }
+  }
+
+  Future<void> _preload(
+    bool portrait,
+    Future<String?> Function() resolve,
+  ) async {
+    try {
+      final url = await resolve();
+      if (!mounted || url == null || url.isEmpty) return;
+      final image = NetworkImage(url);
+      await precacheImage(image, context, onError: (_, __) {});
+      if (mounted)
+        setState(() {
+          if (portrait) {
+            _portrait = image;
+          } else {
+            _cover = image;
+          }
+        });
+    } catch (_) {
+      /* Offline stories still show the listening totals. */
+    }
+  }
+
+  Widget _art(bool portrait) {
+    final image = portrait ? _portrait : _cover;
+    final fallback = ColoredBox(
+      color: Colors.white12,
+      child: Center(
+        child: Icon(
+          portrait ? Icons.person_rounded : Icons.music_note_rounded,
+          size: 80,
+          color: Colors.white70,
+        ),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(portrait ? 90 : 22),
+      child: SizedBox.square(
+        dimension: 180,
+        child: image == null
+            ? fallback
+            : Image(
+                image: image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              ),
+      ),
+    );
+  }
+
   int _page = 0;
   int _count = 1;
 
@@ -60,9 +168,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   @override
   void initState() {
     super.initState();
-    ListeningStats.instance.load().then((_) {
-      if (mounted) setState(() {});
-    });
+    _prepare();
   }
 
   @override
@@ -87,58 +193,6 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     if (next == _page && by > 0) return;
     setState(() => _page = next);
     if (!MediaQuery.disableAnimationsOf(context)) _timer.forward(from: 0);
-  }
-
-  void _openDetails(int year, MonthStats stats, String? bestMonth) {
-    _timer.stop();
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, __, ___) => Scaffold(
-          appBar: AppBar(
-            title: Text('Статистика за $year'),
-            actions: [
-              IconButton(
-                tooltip: 'Закрыть итоги',
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(context).popUntil(
-                  (route) => route.isFirst,
-                ),
-              ),
-            ],
-          ),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                _summary(stats, bestMonth),
-                if (stats.seconds == 0)
-                  _small('Здесь появится статистика прослушиваний за $year.'),
-                for (final section in {
-                  'Исполнители': stats.artists,
-                  'Треки': stats.tracks,
-                  'Жанры': stats.genres,
-                  'Время суток': stats.dayParts,
-                }.entries)
-                  if (section.value.isNotEmpty) ...[
-                    const SizedBox(height: 24),
-                    Text(
-                      section.key,
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ..._ranking(topOf(section.value)),
-                  ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _summary(MonthStats stats, String? bestMonth) => Container(
@@ -174,7 +228,10 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                     Text(
                       metric.key,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
                     ),
                   ],
                 ),
@@ -273,18 +330,12 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 
   List<Widget> _pages(int year, MonthStats stats, String? bestMonth) {
-    final details = TextButton(
-      onPressed: () => _openDetails(year, stats, bestMonth),
-      style: TextButton.styleFrom(foregroundColor: Colors.white),
-      child: const Text('Вся статистика'),
-    );
     if (stats.seconds == 0) {
       return [
         _story([
           _small('Твои итоги $year'),
           _big('Пока пусто'),
           _small('Включите музыку — и здесь появится ваша история.'),
-          details,
         ]),
       ];
     }
@@ -310,9 +361,19 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       if (artists.isNotEmpty)
         _story([
           _small('Исполнитель года'),
-          _ArtistAvatar(artists.first.key),
+          _art(true),
           _big(artists.first.key),
           _small(listenedText(artists.first.value)),
+        ]),
+      if (tracks.isNotEmpty)
+        _story([
+          _small('Трек года'),
+          _art(false),
+          _big(tracks.first.key),
+          _small(listenedText(tracks.first.value)),
+          _small(
+            '${(100 * tracks.first.value / stats.seconds).toStringAsFixed(1).replaceAll('.', ',')}% времени прослушивания за год',
+          ),
         ]),
       if (artists.isNotEmpty)
         _story([_big('Топ исполнителей'), ..._ranking(artists)]),
@@ -329,7 +390,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       _story([
         _big('Итоги $year'),
         _summary(stats, bestMonth),
-        if (artists.isNotEmpty) _small('Исполнитель года • ${artists.first.key}'),
+        if (artists.isNotEmpty)
+          _small('Исполнитель года • ${artists.first.key}'),
         if (tracks.isNotEmpty) _small('Трек года • ${tracks.first.key}'),
         const SizedBox(height: 16),
         FilledButton.icon(
@@ -354,7 +416,6 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           icon: const Icon(Icons.share_rounded),
           label: const Text('Поделиться'),
         ),
-        details,
       ]),
     ];
   }
@@ -419,37 +480,4 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ],
       ),
   ];
-}
-
-class _ArtistAvatar extends StatefulWidget {
-  const _ArtistAvatar(this.name);
-
-  final String name;
-
-  @override
-  State<_ArtistAvatar> createState() => _ArtistAvatarState();
-}
-
-class _ArtistAvatarState extends State<_ArtistAvatar> {
-  late final Future<String?> _picture = TrackMetadataService.instance
-      .resolveArtist(ArtistCredit(widget.name))
-      .then((artist) => artist.picture);
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<String?>(
-    future: _picture,
-    builder: (context, snapshot) {
-      final url = snapshot.data ?? '';
-      return CircleAvatar(
-        radius: 90,
-        backgroundColor: Colors.white12,
-        foregroundImage: url.isEmpty ? null : NetworkImage(url),
-        child: const Icon(
-          Icons.person_rounded,
-          size: 80,
-          color: Colors.white70,
-        ),
-      );
-    },
-  );
 }

@@ -14,6 +14,7 @@ Future<void> main() async {
   await FlowLyAccent.initialize();
   await FlowLyFirebase.initialize();
   await PlayerController.instance.initialize();
+  await AccountLibrary.instance.start();
   await initFlowLyAudioService();
 
   runApp(

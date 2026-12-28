@@ -1,3 +1,5 @@
+import '../../core/firebase/flowly_firebase.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flowly/core/version.dart';
 import 'queue_controller.dart';
 import 'dart:async';
@@ -33,6 +35,7 @@ import 'ranking.dart';
 import 'sleep_timer_controller.dart';
 export 'models.dart';
 export 'ranking.dart';
+part 'account_library.dart';
 
 String? _largeCover(String? url) => url == null ? null : highResCover(url);
 
@@ -493,6 +496,7 @@ class PlayerController extends ChangeNotifier {
       ..clear()
       ..addAll(updated);
     _artistPool.select(_favoriteArtists);
+    AccountLibrary.instance.save();
     _refreshRecommendations();
     notifyListeners();
     try {
@@ -762,6 +766,7 @@ class PlayerController extends ChangeNotifier {
           item.artist == track.artist,
     );
     _recentlyPlayed.insert(0, track);
+    AccountLibrary.instance.save();
     final playKey = _trackKey(track);
     _playCounts[playKey] = (_playCounts[playKey] ?? 0) + 1;
     if (_recentlyPlayed.length > 20) _recentlyPlayed.removeLast();
@@ -1347,6 +1352,8 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  void _libraryRestored() => notifyListeners();
+
   void _refreshRecommendations() {
     final candidates = <String, PlayerTrack>{};
     for (final track in [...catalog, ..._recommendationCandidates]) {
@@ -1517,6 +1524,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _persistPlaylists({LibraryStore? preferences}) async {
+    AccountLibrary.instance.save();
     try {
       final store = preferences ?? await LibraryStore.getInstance();
       final data = _playlists

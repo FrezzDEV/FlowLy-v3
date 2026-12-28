@@ -29,7 +29,7 @@ class PlaybackSettings extends ChangeNotifier {
   bool _dataSaver = false;
   int _fadeSeconds = 0;
   bool _autoOffline = false;
-  bool _barFill = false;
+  bool _barFill = true;
   Future<void>? _loading;
 
   AudioQuality get quality => _quality;
@@ -51,7 +51,7 @@ class PlaybackSettings extends ChangeNotifier {
       _dataSaver = store.getBool(_saverKey) ?? false;
       _fadeSeconds = store.getInt(_fadeKey) ?? 0;
       _autoOffline = store.getBool(_autoOfflineKey) ?? false;
-      _barFill = store.getBool(_barFillKey) ?? false;
+      _barFill = store.getBool(_barFillKey) ?? true;
       notifyListeners();
     } catch (_) {
       // Defaults apply until storage is available.

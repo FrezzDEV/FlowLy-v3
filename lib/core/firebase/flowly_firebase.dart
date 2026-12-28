@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -13,8 +14,10 @@ class FlowLyFirebase {
 
   static bool get isInitialized => Firebase.apps.isNotEmpty;
 
+  @visibleForTesting
+  static FirebaseAuth? testAuth;
   static FirebaseAuth? get auth =>
-      isInitialized ? FirebaseAuth.instance : null;
+      testAuth ?? (isInitialized ? FirebaseAuth.instance : null);
 
   static Future<void> initialize() async {
     final options = DefaultFirebaseOptions.currentPlatform;

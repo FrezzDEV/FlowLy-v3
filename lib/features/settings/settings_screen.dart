@@ -332,7 +332,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.person_outline_rounded,
             title: 'Аккаунт',
             subtitle: 'Регистрация, вход и восстановление пароля',
-            onTap: () => _push(const AuthScreen()),
+            onTap: () => Navigator.of(context, rootNavigator: true).push(
+              PageRouteBuilder<void>(
+                transitionDuration: Duration.zero,
+                reverseTransitionDuration: Duration.zero,
+                pageBuilder: (_, __, ___) => const AuthScreen(),
+              ),
+            ),
           ),
           _SettingsRow(
             icon: Icons.star_outline_rounded,
