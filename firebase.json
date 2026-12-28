@@ -13,6 +13,12 @@
         {"key": "Referrer-Policy", "value": "no-referrer"}
       ]}
     ],
+    "rewrites": [
+      {"source": "/track/**", "destination": "/index.html"},
+      {"source": "/artist/**", "destination": "/index.html"},
+      {"source": "/room/**", "destination": "/index.html"},
+      {"source": "/playlist/**", "destination": "/index.html"}
+    ],
     "redirects": [
       {"source": "/download", "destination": "https://github.com/FrezzDEV/FlowLy-v3/actions/workflows/android-apk.yml?query=branch%3Amain+is%3Asuccess", "type": 302}
     ]

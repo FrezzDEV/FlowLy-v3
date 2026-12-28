@@ -1,3 +1,4 @@
+import 'package:app_links/app_links.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
@@ -15,5 +16,10 @@ Future<void> main() async {
   await PlayerController.instance.initialize();
   await initFlowLyAudioService();
 
-  runApp(FlowLyApp(askForArtists: await needsArtistOnboarding()));
+  runApp(
+    FlowLyApp(
+      links: AppLinks().uriLinkStream,
+      askForArtists: await needsArtistOnboarding(),
+    ),
+  );
 }

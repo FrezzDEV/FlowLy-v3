@@ -1,3 +1,4 @@
+import '../links/flow_link.dart';
 import '../../core/ui/download_ring.dart';
 import '../../core/ui/library_gradients.dart';
 import 'dart:io';
@@ -28,12 +29,24 @@ class PlaylistDetailScreen extends StatelessWidget {
     BuildContext context,
     MusicPlaylist playlist,
   ) async {
-    final tracks = playlist.tracks
-        .map((track) => '${track.title} — ${track.artist}')
-        .join('\n');
-    final text = tracks.isEmpty
-        ? 'Плейлист «${playlist.name}» в FlowLy'
-        : 'Плейлист «${playlist.name}» в FlowLy\n\n$tracks';
+    final link = FlowLink.snapshot(
+      LinkKind.playlist,
+      playlist.name,
+      playlist.tracks,
+    );
+    if (link == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Список слишком большой для ссылки. Отправляем названия треков.',
+          ),
+        ),
+      );
+    }
+    final text =
+        'Плейлист «${playlist.name}» в FlowLy\n' +
+        (link?.toString() ??
+            playlist.tracks.map((t) => '${t.title} — ${t.artist}').join('\n'));
     await SharePlus.instance.share(
       ShareParams(title: playlist.name, text: text),
     );

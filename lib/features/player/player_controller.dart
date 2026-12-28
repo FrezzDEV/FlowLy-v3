@@ -1,3 +1,4 @@
+import 'package:flowly/core/version.dart';
 import 'queue_controller.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -2747,7 +2748,7 @@ class PlayerController extends ChangeNotifier {
       );
       final request = http.Request('GET', Uri.parse(stream.url))
         ..headers['Accept'] = '*/*'
-        ..headers['User-Agent'] = 'FlowLy/3.0.0 (Android)';
+        ..headers['User-Agent'] = 'FlowLy/$flowLyVersion (Android)';
       final response = await client.send(request);
       if (response.statusCode != 200) {
         throw HttpException('Prefetch HTTP ${response.statusCode}.');
@@ -2937,7 +2938,7 @@ class PlayerController extends ChangeNotifier {
       );
       final request = http.Request('GET', Uri.parse(stream.url));
       request.headers['Accept'] = '*/*';
-      request.headers['User-Agent'] = 'FlowLy/3.0.0 (Android)';
+      request.headers['User-Agent'] = 'FlowLy/$flowLyVersion (Android)';
       final response = await client.send(request);
       if (response.statusCode != 200) {
         throw HttpException(

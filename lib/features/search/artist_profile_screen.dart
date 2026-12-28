@@ -1,3 +1,4 @@
+import '../links/flow_link.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:share_plus/share_plus.dart';
@@ -165,8 +166,9 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
   }
 
   Future<void> _shareArtist() async {
-    final link = (_artist['link'] ?? 'https://www.deezer.com/artist/$_artistId')
-        .toString();
+    final link = _artistId > 0
+        ? FlowLink(LinkKind.artist, '$_artistId').uri.toString()
+        : _name;
     await SharePlus.instance.share(ShareParams(text: '$_name — $link'));
   }
 

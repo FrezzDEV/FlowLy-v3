@@ -1,3 +1,4 @@
+import 'package:flowly/core/version.dart';
 import '../profile/listening_stats.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:async';
@@ -423,7 +424,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: 'Версия и информация о приложении',
             onTap: () => _openPage(
               'О приложении',
-              () => const [Text('FlowLy · 3.0.0 · ${ui.target}')],
+              () => const [Text('FlowLy · $flowLyVersion · ${ui.target}')],
             ),
           ),
         ]),

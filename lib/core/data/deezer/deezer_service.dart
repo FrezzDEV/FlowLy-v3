@@ -199,6 +199,15 @@ class DeezerService {
         'q': query.trim(), 'limit': '$limit',
       });
 
+  Future<DeezerTrackData> fetchSharedTrack(int id) async {
+    final item = jsonDecode(await _fetchDirectBody('/track/$id'));
+    final tracks = _parseTrackList(jsonEncode({'data': [item]}));
+    if (tracks.length != 1 || tracks.single.id != id) {
+      throw const DeezerApiException('Трек не найден');
+    }
+    return tracks.single;
+  }
+
   Future<Map<String, dynamic>> fetchArtistDetails(int artistId) async {
     final body = await _fetchDirectBody('/artist/$artistId');
     final decoded = jsonDecode(body);

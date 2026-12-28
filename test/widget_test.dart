@@ -724,6 +724,26 @@ void main() {
     expect(find.text('Подборки'), findsOneWidget);
   });
 
+  testWidgets('invitation waits for onboarding and does not auto-join', (
+    tester,
+  ) async {
+    final links = StreamController<Uri>();
+    addTearDown(links.close);
+    await tester.pumpWidget(
+      FlowLyApp(askForArtists: true, links: links.stream),
+    );
+    links.add(Uri.parse('https://flowly-751a7.web.app/room/abc123'));
+    await pumpUi(tester);
+    expect(find.text('Войти по коду'), findsNothing);
+    await tester.tap(find.text('Готово'));
+    await pumpUi(tester);
+    expect(find.text('ABC123'), findsOneWidget);
+    expect(find.text('Войти по коду'), findsOneWidget);
+    links.add(Uri.parse('https://flowly-751a7.web.app/room/456def'));
+    await pumpUi(tester);
+    expect(find.text('456DEF'), findsOneWidget);
+  });
+
   testWidgets('first launch picker covers both bottom controls', (
     tester,
   ) async {

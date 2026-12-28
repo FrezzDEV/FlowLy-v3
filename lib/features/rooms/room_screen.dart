@@ -1,3 +1,4 @@
+import '../links/flow_link.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -8,7 +9,8 @@ import 'room_service.dart';
 
 /// Listening together: create or join a room, invite, see the shared queue.
 class RoomScreen extends StatefulWidget {
-  const RoomScreen({super.key});
+  const RoomScreen({super.key, this.inviteCode});
+  final String? inviteCode;
 
   @override
   State<RoomScreen> createState() => _RoomScreenState();
@@ -16,7 +18,7 @@ class RoomScreen extends StatefulWidget {
 
 class _RoomScreenState extends State<RoomScreen> {
   final _name = TextEditingController();
-  final _code = TextEditingController();
+  late final _code = TextEditingController(text: widget.inviteCode);
   bool _busy = false;
 
   @override
@@ -126,6 +128,10 @@ class _RoomScreenState extends State<RoomScreen> {
         ? player.currentTrack
         : player.trackFromShared(state.track);
     return [
+      if (widget.inviteCode != null && widget.inviteCode != state.code)
+        Text(
+          'Вас пригласили в ${widget.inviteCode}. Чтобы войти, сначала выйдите из текущей комнаты.',
+        ),
       const Text('Код комнаты', style: TextStyle(color: Colors.white60)),
       Text(
         state.code,
@@ -141,7 +147,8 @@ class _RoomScreenState extends State<RoomScreen> {
         onPressed: () => SharePlus.instance.share(
           ShareParams(
             title: 'FlowLy',
-            text: 'Слушаем вместе в FlowLy. Код комнаты: ${state.code}',
+            text:
+                'Слушаем вместе в FlowLy. Код комнаты: ${state.code}\n${FlowLink(LinkKind.room, state.code).uri}',
           ),
         ),
         icon: const Icon(Icons.person_add_rounded),

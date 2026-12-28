@@ -1,3 +1,4 @@
+import 'package:flowly/core/version.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -94,7 +95,7 @@ class LrclibService {
           uri,
           headers: {
             'User-Agent':
-                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+                'FlowLy/$flowLyVersion (https://github.com/FrezzDEV/FlowLy-v3)',
           },
         )
         .timeout(const Duration(seconds: 12));
@@ -301,7 +302,7 @@ class LrclibService {
             }),
             headers: {
               'User-Agent':
-                  'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+                  'FlowLy/$flowLyVersion (https://github.com/FrezzDEV/FlowLy-v3)',
             },
           )
           .timeout(const Duration(seconds: 7));
@@ -353,7 +354,7 @@ class LrclibService {
           uri,
           headers: {
             'User-Agent':
-                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+                'FlowLy/$flowLyVersion (https://github.com/FrezzDEV/FlowLy-v3)',
           },
         )
         .timeout(const Duration(seconds: 12));
@@ -391,7 +392,7 @@ class LrclibService {
           uri,
           headers: {
             'User-Agent':
-                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+                'FlowLy/$flowLyVersion (https://github.com/FrezzDEV/FlowLy-v3)',
           },
         )
         .timeout(const Duration(seconds: 12));

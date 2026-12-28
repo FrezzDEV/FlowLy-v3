@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'features/links/flow_link.dart';
+import 'features/links/link_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:ui' show lerpDouble;
@@ -21,10 +24,11 @@ import 'features/player/track_backdrop.dart';
 import 'core/settings/playback_settings.dart';
 
 class FlowLyApp extends StatelessWidget {
-  const FlowLyApp({super.key, this.askForArtists = false});
+  const FlowLyApp({super.key, this.links, this.askForArtists = false});
 
   /// Set on the first launch.
   final bool askForArtists;
+  final Stream<Uri>? links;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Color>(
@@ -154,16 +158,19 @@ class FlowLyApp extends StatelessWidget {
             ),
           ),
         ),
-        home: ProviderScope(child: AppShell(askForArtists: askForArtists)),
+        home: ProviderScope(
+          child: AppShell(links: links, askForArtists: askForArtists),
+        ),
       );
     },
   );
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.askForArtists = false});
+  const AppShell({super.key, this.links, this.askForArtists = false});
 
   final bool askForArtists;
+  final Stream<Uri>? links;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -193,17 +200,52 @@ class _AppShellState extends State<AppShell> {
     final auth = FlowLyFirebase.auth;
     _welcome = widget.askForArtists && auth != null && auth.currentUser == null;
     _openingPicker = widget.askForArtists && !_welcome;
-    if (_openingPicker) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        showArtistOnboarding(context);
-        setState(() => _openingPicker = false);
-      });
-    }
+    _subscription = widget.links?.listen((uri) {
+      final link = FlowLink.parse(uri);
+      if (link == null) return;
+      _pending = link;
+      _scheduleLink();
+    });
+    if (_openingPicker)
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pickArtists());
+  }
+
+  StreamSubscription<Uri>? _subscription;
+  FlowLink? _pending;
+
+  Future<void> _pickArtists() async {
+    if (!mounted) return;
+    await showArtistOnboarding(context);
+    if (!mounted) return;
+    setState(() => _openingPicker = false);
+    _scheduleLink();
+  }
+
+  void _scheduleLink() {
+    if (_welcome || _openingPicker || _pending == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _pending == null) return;
+      final player = draggablePlayerKey.currentState;
+      if (player != null && player.isOpen) {
+        await player.closeLyrics();
+        await player.close();
+      }
+      if (!mounted) return;
+      final link = _pending;
+      final nav = _contentNavigatorKey.currentState;
+      if (link == null || nav == null) return;
+      _pending = null;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      nav.push(
+        MaterialPageRoute<void>(builder: (_) => sharedDestination(link)),
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
   void dispose() {
+    _subscription?.cancel();
     _selectedTab.dispose();
     super.dispose();
   }
@@ -276,8 +318,11 @@ class _AppShellState extends State<AppShell> {
       return AuthScreen(
         onAuthenticated: () {
           if (!mounted || !_welcome) return;
-          setState(() => _welcome = false);
-          showArtistOnboarding(context);
+          setState(() {
+            _welcome = false;
+            _openingPicker = true;
+          });
+          _pickArtists();
         },
       );
     }

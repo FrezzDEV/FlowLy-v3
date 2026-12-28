@@ -89,21 +89,34 @@ class FlowLyApiService {
   }
 
   Future<void> _initializeAnonymous() async {
+    _accessToken = await _guestToken(
+      _uri('/auth/anonymous'),
+      _deviceIdKey,
+      _deviceSecretKey,
+    );
+    await _secureStorage.write(key: _accessTokenKey, value: _accessToken!);
+  }
+
+  Future<String> _guestToken(
+    Uri endpoint,
+    String idKey,
+    String secretKey,
+  ) async {
     final preferences = await SharedPreferences.getInstance();
-    var deviceId = preferences.getString(_deviceIdKey);
+    var deviceId = preferences.getString(idKey);
     if (deviceId == null) {
       deviceId = _newUuid();
-      await preferences.setString(_deviceIdKey, deviceId);
+      await preferences.setString(idKey, deviceId);
     }
-    var deviceSecret = await _secureStorage.read(key: _deviceSecretKey);
+    var deviceSecret = await _secureStorage.read(key: secretKey);
     if (deviceSecret == null) {
       deviceSecret = _randomHex(32);
-      await _secureStorage.write(key: _deviceSecretKey, value: deviceSecret);
+      await _secureStorage.write(key: secretKey, value: deviceSecret);
     }
 
     final response = await http
         .post(
-          _uri('/auth/anonymous'),
+          endpoint,
           headers: const {
             'Accept': 'application/json',
             'Content-Type': 'application/json',
@@ -126,8 +139,7 @@ class FlowLyApiService {
         'Invalid anonymous authentication response',
       );
     }
-    _accessToken = decoded['access_token'] as String;
-    await _secureStorage.write(key: _accessTokenKey, value: _accessToken!);
+    return decoded['access_token'] as String;
   }
 
   Future<void> _renewAnonymousToken() async {
@@ -629,11 +641,13 @@ class FlowLyApiService {
     if (!isConfigured || name.trim().isEmpty) return;
     try {
       await initializeAnonymous();
-      await http.post(
-        _uri('/artists/search-selection'),
-        headers: {..._headers, 'Content-Type': 'application/json'},
-        body: jsonEncode({'name': name}),
-      ).timeout(const Duration(seconds: 5));
+      await http
+          .post(
+            _uri('/artists/search-selection'),
+            headers: {..._headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'name': name}),
+          )
+          .timeout(const Duration(seconds: 5));
     } catch (_) {
       // Ranking is optional and must never delay opening an artist.
     }
@@ -666,10 +680,51 @@ class FlowLyApiService {
     String path, [
     Map<String, Object?>? body,
   ]) async {
-    if (!isConfigured) throw const FlowLyApiException('Room HTTP 404');
-    await initializeAnonymous();
-    final request = http.Request(method, _uri('/rooms$path'));
-    request.headers.addAll(_headers);
+    if (isConfigured) {
+      await initializeAnonymous();
+      return _sendRoom(method, path, body, null);
+    }
+    for (var attempt = 0; ; attempt++) {
+      final session = _roomSession ??= _guestToken(
+        Uri.parse('$_roomsBase/auth/anonymous'),
+        'flowly.rooms.device_id.v1',
+        'flowly.rooms.device_secret.v1',
+      );
+      String token;
+      try {
+        token = await session;
+      } catch (_) {
+        if (identical(_roomSession, session)) _roomSession = null;
+        rethrow;
+      }
+      try {
+        return await _sendRoom(method, path, body, token);
+      } on FlowLyApiException catch (e) {
+        if (e.message != 'Room HTTP 401') rethrow;
+        if (identical(_roomSession, session)) _roomSession = null;
+        if (attempt != 0) rethrow;
+      }
+    }
+  }
+
+  static const _roomsBase = 'https://flowly-api-ibmc.onrender.com/api/v1';
+  Future<String>? _roomSession;
+
+  Future<Map<String, dynamic>> _sendRoom(
+    String method,
+    String path,
+    Map<String, Object?>? body,
+    String? guest,
+  ) async {
+    final uri = guest == null
+        ? _uri('/rooms$path')
+        : Uri.parse('$_roomsBase/rooms$path');
+    final request = http.Request(method, uri)..followRedirects = false;
+    request.headers.addAll(
+      guest == null
+          ? _headers
+          : {'Accept': 'application/json', 'Authorization': 'Bearer $guest'},
+    );
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);

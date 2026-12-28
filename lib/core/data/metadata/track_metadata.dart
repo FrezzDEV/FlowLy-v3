@@ -1,3 +1,4 @@
+import 'package:flowly/core/version.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -85,7 +86,7 @@ class TrackMetadataService extends ChangeNotifier {
           uri,
           headers: {
             'User-Agent':
-                'FlowLy/3.0.0 (https://github.com/FrezzDEV/FlowLy-v3)',
+                'FlowLy/$flowLyVersion (https://github.com/FrezzDEV/FlowLy-v3)',
           },
         )
         .timeout(const Duration(seconds: 8));

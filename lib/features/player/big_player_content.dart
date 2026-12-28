@@ -1,3 +1,4 @@
+import '../links/flow_link.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/data/metadata/ai_labels.dart';
 import '../../core/ui/download_ring.dart';
@@ -473,10 +474,12 @@ class BigPlayerContentState extends State<BigPlayerContent>
   }
 
   Future<void> _shareCurrentTrack() async {
+    final link = FlowLink.track(_track.playerTrack);
     await SharePlus.instance.share(
       ShareParams(
         title: 'FlowLy',
-        text: '${_track.title} — ${_track.artist}\nСлушаю в FlowLy',
+        text:
+            '${_track.title} — ${_track.artist}\n${link ?? 'Слушаю в FlowLy'}',
       ),
     );
   }
