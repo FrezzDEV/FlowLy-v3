@@ -11,6 +11,7 @@ import '../../core/data/api/flowly_api_service.dart';
 import '../../core/data/deezer/deezer_service.dart';
 import '../../core/settings/playback_settings.dart';
 import '../../core/data/metadata/track_metadata.dart';
+import '../../core/firebase/flowly_firebase.dart';
 import '../auth/auth_screen.dart';
 import '../player/player_controller.dart';
 import 'artist_grid.dart';
@@ -331,14 +332,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _SettingsRow(
             icon: Icons.person_outline_rounded,
             title: 'Аккаунт',
-            subtitle: 'Регистрация, вход и восстановление пароля',
-            onTap: () => Navigator.of(context, rootNavigator: true).push(
-              PageRouteBuilder<void>(
-                transitionDuration: Duration.zero,
-                reverseTransitionDuration: Duration.zero,
-                pageBuilder: (_, __, ___) => const AuthScreen(),
-              ),
-            ),
+            subtitle: FlowLyFirebase.auth?.currentUser == null
+                ? 'Регистрация, вход и восстановление пароля'
+                : 'Личные данные, безопасность и синхронизация',
+            onTap: () async {
+              final guest = FlowLyFirebase.auth?.currentUser == null;
+              await Navigator.of(context, rootNavigator: guest).push(
+                PageRouteBuilder<void>(
+                  transitionDuration: Duration.zero,
+                  reverseTransitionDuration: Duration.zero,
+                  pageBuilder: (_, __, ___) => const AuthScreen(),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
           ),
           _SettingsRow(
             icon: Icons.star_outline_rounded,

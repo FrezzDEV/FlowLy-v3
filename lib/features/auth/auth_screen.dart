@@ -1,4 +1,5 @@
 import 'black_hole.dart';
+import 'account_screen.dart';
 import '../player/player_controller.dart' show AccountLibrary;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -142,6 +143,19 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<AuthCredential> _googleCredential() async {
+    if (_webId.isEmpty)
+      throw const FormatException('Google недоступен в этой сборке.');
+    final google = GoogleSignIn.instance;
+    await (_googleReady ??= google.initialize(serverClientId: _webId));
+    final account = await google.authenticate();
+    final token = account.authentication.idToken;
+    if (token == null || token.isEmpty) {
+      throw const FormatException('Google не подтвердил вход.');
+    }
+    return GoogleAuthProvider.credential(idToken: token);
+  }
+
   Future<void> _googleLogin(FirebaseAuth auth) async {
     setState(() {
       _busy = true;
@@ -149,17 +163,8 @@ class _AuthScreenState extends State<AuthScreen> {
       _notice = null;
     });
     try {
-      final google = GoogleSignIn.instance;
-      await (_googleReady ??= google.initialize(serverClientId: _webId));
-      final account = await google.authenticate();
-      final idToken = account.authentication.idToken;
-      if (idToken == null || idToken.isEmpty) {
-        _error = 'Google не подтвердил вход. Попробуйте ещё раз.';
-        return;
-      }
-      await auth.signInWithCredential(
-        GoogleAuthProvider.credential(idToken: idToken),
-      );
+      final credential = await _googleCredential();
+      await auth.signInWithCredential(credential);
       await _syncAccount();
       if (mounted) widget.onAuthenticated?.call();
     } on GoogleSignInException catch (error) {
@@ -183,14 +188,23 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _signOut(FirebaseAuth auth) async {
-    setState(() => _busy = true);
+    if (mounted) setState(() => _busy = true);
     try {
       await FlowLyApiService.instance.resetToAnonymous();
     } catch (_) {
       // Firebase sign-out must remain possible if the recommendation API is down.
     }
     try {
-      await auth.signOut();
+      if (auth.currentUser != null) await auth.signOut();
+      if (mounted) {
+        _email.clear();
+        _password.clear();
+        _name.clear();
+        if (ModalRoute.of(context)?.isCurrent == true &&
+            Navigator.canPop(context)) {
+          Navigator.pop(context);
+        }
+      }
       await AccountLibrary.instance.selectUser();
       _emailMode = false;
       if (_webId.isNotEmpty) {
@@ -243,22 +257,16 @@ class _AuthScreenState extends State<AuthScreen> {
       return Scaffold(appBar: AppBar(), body: _buildFirebaseSetupNotice());
     if (widget.onAuthenticated != null) return _entry(auth);
     return StreamBuilder<User?>(
-      stream: auth.authStateChanges(),
+      stream: auth.userChanges(),
       initialData: auth.currentUser,
       builder: (context, snapshot) {
         final user = snapshot.data;
         if (user == null) return _entry(auth);
-        return Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(title: const Text('Аккаунт FlowLy')),
-          body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: _buildSignedIn(user, auth),
-              ),
-            ),
-          ),
+        return AccountScreen(
+          key: ValueKey(user.uid),
+          user: user,
+          googleCredential: _googleCredential,
+          signOut: () => _signOut(auth),
         );
       },
     );
@@ -388,70 +396,6 @@ class _AuthScreenState extends State<AuthScreen> {
       'В этой сборке Firebase недоступен. Можно слушать музыку без входа.',
       textAlign: TextAlign.center,
     ),
-  );
-
-  Widget _buildSignedIn(User user, FirebaseAuth auth) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      const CircleAvatar(
-        radius: 34,
-        backgroundColor: Color(0xFF24262B),
-        child: Icon(Icons.person_rounded, size: 34, color: Colors.white),
-      ),
-      const SizedBox(height: 16),
-      const Text(
-        'Вы вошли в FlowLy',
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        user.displayName?.isNotEmpty == true
-            ? user.displayName!
-            : user.email ?? 'Пользователь',
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: Color(0xFFB8BBC2)),
-      ),
-      if (_notice != null) ...[
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            _notice!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFB8BBC2), fontSize: 12),
-          ),
-        ),
-      ],
-      if (user.email != null) ...[
-        const SizedBox(height: 5),
-        Text(
-          user.emailVerified ? 'Почта подтверждена' : 'Почта не подтверждена',
-          style: TextStyle(
-            color: user.emailVerified ? Colors.white : const Color(0xFFB8BBC2),
-            fontSize: 12,
-          ),
-        ),
-      ],
-      ValueListenableBuilder<String>(
-        valueListenable: AccountLibrary.instance.status,
-        builder: (_, status, __) => TextButton.icon(
-          onPressed: () => AccountLibrary.instance.refresh(),
-          icon: const Icon(Icons.sync_rounded),
-          label: Text(
-            status.isEmpty ? 'Синхронизировать' : status,
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
-      const SizedBox(height: 26),
-      SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(
-          onPressed: _busy ? null : () => _signOut(auth),
-          child: const Text('Выйти из аккаунта'),
-        ),
-      ),
-    ],
   );
 
   Widget _buildForm(FirebaseAuth auth) => Form(

@@ -750,6 +750,12 @@ class PlayerController extends ChangeNotifier {
     await _persistHistory();
   }
 
+  Future<void> clearSearchHistory() async {
+    _recentSearchTracks.clear();
+    _recentSearchedArtists.clear();
+    await clearSearchQueries();
+  }
+
   Future<void> clearSearchQueries() async {
     _recentSearchQueries.clear();
     searchHistoryRevision.value++;

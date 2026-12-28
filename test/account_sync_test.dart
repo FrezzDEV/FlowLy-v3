@@ -129,6 +129,14 @@ void main() {
                 .length,
             2,
           );
+          await expectLater(
+            sync.clearAccountData('bob', deleteAccount: true),
+            throwsFormatException,
+          );
+          expect(player.recentlyPlayed, isNotEmpty);
+          await sync.clearAccountData('alice', deleteAccount: false);
+          expect(player.recentlyPlayed, isEmpty);
+          expect(player.favoriteArtists, ['Alice', 'Bob']);
           auth.currentUser = null;
           await sync.selectUser();
           expect(player.favoriteArtists, isEmpty);
@@ -138,7 +146,11 @@ void main() {
           );
         },
         () => MockClient((request) async {
+          expect(request.method, 'POST');
           sent = jsonDecode(request.body);
+          if (sent!['clear_recent'] == true) {
+            return http.Response('{"recent":{}}', 200);
+          }
           return http.Response(
             jsonEncode({
               'artists': ['Alice', 'Bob'],
@@ -146,7 +158,7 @@ void main() {
                 'd123': sent!['favorites']['d123'],
                 'd456': {'title': 'Second', 'artist': 'Bob', 'deezerId': 456},
               },
-              'recent': {},
+              'recent': {'d123': sent!['favorites']['d123']},
             }),
             200,
           );

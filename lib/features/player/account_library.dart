@@ -195,6 +195,73 @@ class AccountLibrary with WidgetsBindingObserver {
     );
   }
 
+  /// Only proceed after a deliberate user action. Keep automatic refreshes
+  /// out of the interval between the server change and the local update.
+  Future<void> clearAccountData(
+    String uid, {
+    required bool deleteAccount,
+  }) async {
+    final user = FlowLyFirebase.auth?.currentUser;
+    if (user == null || uid != user.uid || _uid != uid) {
+      throw const FormatException('Войдите в аккаунт заново.');
+    }
+    if (_running)
+      throw const FormatException('Дождитесь завершения синхронизации.');
+    _pending?.cancel();
+    _running = true;
+    try {
+      final token = await user.getIdToken(true);
+      if (token == null || uid != _uid)
+        throw const FormatException('Войдите заново.');
+      final headers = {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      };
+      final response =
+          await (deleteAccount
+                  ? http.delete(
+                      _endpoint.resolve('account-data'),
+                      headers: headers,
+                    )
+                  : http.post(
+                      _endpoint,
+                      headers: headers,
+                      body: jsonEncode({'clear_recent': true}),
+                    ))
+              .timeout(const Duration(seconds: 60));
+      if (response.statusCode != (deleteAccount ? 204 : 200) || _uid != uid) {
+        throw const FormatException(
+          'Сервер не подтвердил удаление. Попробуйте ещё раз.',
+        );
+      }
+      if (deleteAccount) {
+        try {
+          await user.delete();
+        } catch (_) {
+          throw const FormatException(
+            'Публикации и библиотека на сервере удалены. Firebase не подтвердил удаление аккаунта. Повторите попытку.',
+          );
+        }
+        await selectUser();
+        await _store.setString('library.cache.$uid', '{}');
+        await _store.setString('library.synced.$uid', '{}');
+        status.value = '';
+      } else {
+        _player._recentlyPlayed.clear();
+        _player._libraryRestored();
+        await _player._persistHistory();
+        final key = 'library.synced.$uid';
+        await _store.setString(key, jsonEncode(_read(key)..['recent'] = {}));
+      }
+    } finally {
+      _running = false;
+      if (_changed) {
+        _changed = false;
+        unawaited(refresh());
+      }
+    }
+  }
+
   Future<void> refresh({bool force = true}) async {
     final uid = _uid;
     final user = FlowLyFirebase.auth?.currentUser;
