@@ -383,7 +383,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
             ),
           ),
         );
-    return DetailPage('Музыкальный профиль', [
+    return DetailPage('Статистика', [
       Stack(
         alignment: Alignment.bottomLeft,
         children: [

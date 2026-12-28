@@ -56,8 +56,6 @@ class BigPlayerContent extends StatefulWidget {
 
 class BigPlayerContentState extends State<BigPlayerContent>
     with TickerProviderStateMixin {
-  static const _downloadDuration = Duration(milliseconds: 1300);
-
   late final Ticker _ticker;
   Duration? _lastElapsed;
   double _t = 0;
@@ -66,17 +64,18 @@ class BigPlayerContentState extends State<BigPlayerContent>
 
   late final AnimationController _pop;
   late final Animation<double> _popAnim;
-  late final AnimationController _ring;
   late final AnimationController _arrowController;
   late final AnimationController _doneController;
   late final AnimationController _del;
 
   late Track _track;
   final Map<String, bool> _likes = <String, bool>{};
-  final Set<String> _downloaded = <String>{};
-  final Set<String> _busy = <String>{};
-  final Map<String, DateTime> _busyStartedAt = <String, DateTime>{};
   DlState _dl = DlState.idle;
+  (MusicPlaylist?, MusicPlaylist?)? _observedDownloads;
+  (MusicPlaylist?, MusicPlaylist?) get _downloadLists => (
+    _player.playlistById(PlayerController.downloadsPlaylistId),
+    _player.playlistById(PlayerController.offlinePlaylistId),
+  );
   bool _reduceMotion = false;
 
   PlayerController get _player => widget.player;
@@ -153,7 +152,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
       ),
     ]).animate(_pop);
 
-    _ring = AnimationController(vsync: this, duration: _downloadDuration);
     _arrowController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 200),
@@ -169,11 +167,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
 
     _player.addListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(widget.active);
-    _downloaded.addAll(
-      _player.savedTracks.map(
-        (item) => item.deezerId?.toString() ?? '${item.title}|${item.artist}',
-      ),
-    );
+    _player.downloadRevision.addListener(_downloadChanged);
     for (final item
         in _player.playlistById(PlayerController.favoritesPlaylistId)?.tracks ??
             const <PlayerTrack>[]) {
@@ -196,7 +190,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
     _reduceMotion = reduce;
     final short = reduce ? Duration.zero : const Duration(milliseconds: 200);
     _pop.duration = reduce ? Duration.zero : const Duration(milliseconds: 380);
-    _ring.duration = reduce ? Duration.zero : _downloadDuration;
     _arrowController.duration = short;
     _doneController.duration = short;
     _del.duration = reduce ? Duration.zero : const Duration(milliseconds: 1250);
@@ -260,7 +253,8 @@ class BigPlayerContentState extends State<BigPlayerContent>
     if (_likes[_track.id] != favorite && mounted) {
       setState(() => _likes[_track.id] = favorite);
     }
-    if (_syncDownloadsFromLibrary()) _refreshDownload();
+    // Position updates should not rescan the entire offline library.
+    if (_downloadLists != _observedDownloads) _downloadChanged();
   }
 
   bool _isFavorite(Track track) => _player.isTrackFavorite(track.playerTrack);
@@ -292,153 +286,75 @@ class BigPlayerContentState extends State<BigPlayerContent>
     }
   }
 
-  bool _syncDownloadsFromLibrary() {
-    final fromLibrary = _player.savedTracks
-        .map(
-          (item) => item.deezerId?.toString() ?? '${item.title}|${item.artist}',
-        )
-        .toSet();
-    final before = Set<String>.from(_downloaded);
-    _downloaded.addAll(fromLibrary);
-    _downloaded.removeWhere(
-      (key) => !fromLibrary.contains(key) && !_busy.contains(key),
-    );
-    return before.length != _downloaded.length ||
-        !before.containsAll(_downloaded);
+  void _downloadChanged() {
+    if (_dl != DlState.deleting) _refreshDownload();
   }
 
   void _refreshDownload({bool animate = true}) {
     if (!mounted) return;
-    final key = _track.id;
-    final nextState = _downloaded.contains(key)
-        ? DlState.done
-        : _busy.contains(key)
+    final item = _track.playerTrack;
+    _observedDownloads = _downloadLists;
+    final next = _player.isDownloadInProgress(item)
         ? DlState.busy
+        : _player.hasDownload(item)
+        ? DlState.done
         : DlState.idle;
-
-    if (_dl == DlState.deleting && nextState != DlState.deleting) {
-      _del.stop();
-      _del.value = 0;
-    }
-    if (_dl != nextState) setState(() => _dl = nextState);
-
-    switch (nextState) {
-      case DlState.idle:
-        _ring.stop();
-        _ring.value = 0;
-        if (animate) {
-          _arrowController.reverse();
-          _doneController.reverse();
-        } else {
-          _arrowController.value = 0;
-          _doneController.value = 0;
-        }
-        break;
-      case DlState.busy:
-        _doneController.value = 0;
-        if (animate) {
-          _arrowController.forward();
-        } else {
-          _arrowController.value = 1;
-        }
-        final started = _busyStartedAt[key];
-        final elapsed = started == null
-            ? 0
-            : DateTime.now().difference(started).inMilliseconds;
-        final progress = (elapsed / _downloadDuration.inMilliseconds)
-            .clamp(0.0, 1.0)
-            .toDouble();
-        _ring.stop();
-        _ring.value = progress;
-        if (progress < 1) {
-          _ring.animateTo(
-            1,
-            duration: Duration(
-              milliseconds: math
-                  .max(0, _downloadDuration.inMilliseconds - elapsed)
-                  .toInt(),
-            ),
-            curve: Curves.linear,
-          );
-        }
-        break;
-      case DlState.done:
-        _ring.stop();
-        _ring.value = 1;
-        if (animate) {
-          _arrowController.forward();
-          _doneController.forward();
-        } else {
-          _arrowController.value = 1;
-          _doneController.value = 1;
-        }
-        break;
-      case DlState.deleting:
-        break;
-    }
-  }
-
-  void _startDownload() {
-    final key = _track.id;
-    if (_busy.contains(key)) return;
-    final target = _track;
-    _busy.add(key);
-    _busyStartedAt[key] = DateTime.now();
-    setState(() => _dl = DlState.busy);
-    _arrowController.forward();
-    _doneController.reverse();
-    // DownloadRing owns the visible rotation.
-    unawaited(() async {
-      try {
-        await _player.downloadTrack(target.playerTrack);
-        _busy.remove(key);
-        _busyStartedAt.remove(key);
-        _downloaded.add(key);
-        if (!mounted || _track.id != key) return;
-        setState(() => _dl = DlState.done);
-        _ring.stop();
-        _ring.value = 1;
-        _arrowController.forward();
-        _doneController.forward();
-      } catch (error) {
-        final wasActive = _busy.remove(key);
-        _busyStartedAt.remove(key);
-        _ring.stop();
-        _ring.value = 0;
-        if (!mounted || !wasActive) return;
-        if (_track.id == key) setState(() => _dl = DlState.idle);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Не удалось скачать трек. Проверь подключение и повтори попытку.',
-            ),
-          ),
-        );
+    if (_dl == next) return;
+    setState(() => _dl = next);
+    if (animate) {
+      if (next == DlState.idle) {
         _arrowController.reverse();
+      } else {
+        _arrowController.forward();
+      }
+      if (next == DlState.done) {
+        _doneController.forward();
+      } else {
         _doneController.reverse();
       }
-    }());
+    } else {
+      _arrowController.value = next == DlState.idle ? 0 : 1;
+      _doneController.value = next == DlState.done ? 1 : 0;
+    }
   }
 
-  void _cancelDownload() {
-    final key = _track.id;
-    _busy.remove(key);
-    unawaited(_player.cancelDownload(_track.playerTrack));
-    _busyStartedAt.remove(key);
-    _ring.stop();
-    _ring.value = 0;
-    setState(() => _dl = DlState.idle);
-    _arrowController.reverse();
-    _doneController.reverse();
+  Future<void> _startDownload() async {
+    final item = _track.playerTrack;
+    if (_player.isDownloadInProgress(item)) return;
+    try {
+      await _player.downloadTrack(item);
+    } on DownloadCancelled {
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Не удалось скачать трек. Проверь подключение и повтори попытку.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _onDownloadTap() async {
     switch (_dl) {
       case DlState.idle:
-        _startDownload();
+        await _startDownload();
         break;
       case DlState.busy:
-        _cancelDownload();
+        final item = _track.playerTrack;
+        final cancel = _player.pendingCancellation(item);
+        if (cancel != null &&
+            await showDeleteDialog(
+                  context,
+                  item,
+                  disableAnimations: _reduceMotion,
+                  cancelTransfer: true,
+                ) ==
+                true) {
+          cancel();
+        }
         break;
       case DlState.done:
         final target = _track;
@@ -448,7 +364,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
           disableAnimations: _reduceMotion,
         );
         if (ok != true || !mounted) return;
-        _downloaded.remove(target.id);
         await _player.removeDownload(target.playerTrack);
         if (!mounted) return;
         if (_track.id == target.id) {
@@ -462,7 +377,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
             setState(() => _dl = DlState.idle);
             _arrowController.reverse();
             _doneController.reverse();
-            _ring.value = 0;
           }
         } else {
           _refreshDownload();
@@ -530,13 +444,12 @@ class BigPlayerContentState extends State<BigPlayerContent>
 
   @override
   void dispose() {
+    _player.downloadRevision.removeListener(_downloadChanged);
     _player.removeListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(false);
     _ticker.dispose();
-    _busy.clear();
     _shownPosition.dispose();
     _pop.dispose();
-    _ring.dispose();
     _arrowController.dispose();
     _doneController.dispose();
     _del.dispose();
@@ -952,10 +865,8 @@ class BigPlayerContentState extends State<BigPlayerContent>
               _DownloadAction(
                 state: _dl,
                 revision: _player.downloadRevision,
-                progress: () =>
-                    _player.downloadProgressOf(_track.playerTrack) ?? 0,
+                progress: () => _player.downloadProgressOf(_track.playerTrack),
                 ink: ink,
-                ring: _ring,
                 arrowController: _arrowController,
                 doneController: _doneController,
                 deleting: _del,
@@ -1101,7 +1012,7 @@ class _DownloadAction extends StatelessWidget {
     required this.revision,
     required this.progress,
     required this.ink,
-    required this.ring,
+
     required this.arrowController,
     required this.doneController,
     required this.deleting,
@@ -1111,9 +1022,8 @@ class _DownloadAction extends StatelessWidget {
 
   final DlState state;
   final ValueListenable<int> revision;
-  final double Function() progress;
+  final double? Function() progress;
   final Color ink;
-  final AnimationController ring;
   final AnimationController arrowController;
   final AnimationController doneController;
   final AnimationController deleting;
@@ -1145,7 +1055,6 @@ class _DownloadAction extends StatelessWidget {
                 )
               : AnimatedBuilder(
                   animation: Listenable.merge([
-                    ring,
                     arrowController,
                     doneController,
                     deleting,
@@ -1160,7 +1069,7 @@ class _DownloadAction extends StatelessWidget {
                       painter: DownloadPainter(
                         state: state,
                         ink: ink,
-                        ring: ring.value,
+                        ring: state == DlState.done ? 1 : 0,
                         arrowScale: 1 - .45 * arrowController.value,
                         arrowAlpha: 1 - doneController.value,
                         checkAlpha: doneController.value,
@@ -1368,6 +1277,7 @@ Future<bool?> showDeleteDialog(
   BuildContext context,
   PlayerTrack track, {
   required bool disableAnimations,
+  bool cancelTransfer = false,
 }) {
   return showGeneralDialog<bool>(
     context: context,
@@ -1378,7 +1288,8 @@ Future<bool?> showDeleteDialog(
     transitionDuration: disableAnimations
         ? Duration.zero
         : const Duration(milliseconds: 240),
-    pageBuilder: (ctx, _, __) => _DeleteDialog(track: track),
+    pageBuilder: (ctx, _, __) =>
+        _DeleteDialog(track: track, cancelTransfer: cancelTransfer),
     transitionBuilder: (ctx, animation, _, child) {
       if (disableAnimations) return child;
       final curve = CurvedAnimation(
@@ -1404,39 +1315,42 @@ Future<bool?> showDeleteDialog(
 }
 
 class _DeleteDialog extends StatelessWidget {
-  const _DeleteDialog({required this.track});
+  const _DeleteDialog({required this.track, required this.cancelTransfer});
+  final bool cancelTransfer;
   final PlayerTrack track;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
-    final body =
-        'Трек «${track.title}» от автора ${track.artist} будет удалён из загрузок.';
+    final title = cancelTransfer ? 'Отменить загрузку?' : 'Удалить трек?';
+    final body = cancelTransfer
+        ? 'Загрузка трека «${track.title}» — ${track.artist} остановится. Незавершённый файл будет удалён.'
+        : 'Трек «${track.title}» от автора ${track.artist} будет удалён из загрузок.';
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 320),
         child: Semantics(
           scopesRoute: true,
+          explicitChildNodes: true,
           namesRoute: true,
-          label: 'Удалить трек? $body',
+          label: '$title $body',
           child: Material(
             color: scheme.surface,
-            borderRadius: BorderRadius.circular(22),
             elevation: 16,
             shadowColor: Colors.black.withValues(alpha: .24),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(22),
               side: BorderSide(color: ink.withValues(alpha: .1)),
             ),
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Удалить трек?',
+                    title,
                     style: TextStyle(
                       color: ink,
                       fontSize: 18,

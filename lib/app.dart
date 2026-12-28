@@ -1,4 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'navigation/main_bar.dart';
 import 'dart:async';
 import 'features/links/flow_link.dart';
 import 'features/links/link_screen.dart';
@@ -352,17 +352,20 @@ class _AppShellState extends State<AppShell> {
         children: [
           Scaffold(
             // The bottom panel owns the reserved space on every route.
-            body: Navigator(
-              key: _contentNavigatorKey,
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => ValueListenableBuilder<int>(
-                  valueListenable: _selectedTab,
-                  builder: (context, selected, child) => IndexedStack(
-                    index: selected,
-                    children: [
-                      for (final (index, page) in _pages.indexed)
-                        TickerMode(enabled: index == selected, child: page),
-                    ],
+            body: MainTabs(
+              select: _selectTab,
+              child: Navigator(
+                key: _contentNavigatorKey,
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => ValueListenableBuilder<int>(
+                    valueListenable: _selectedTab,
+                    builder: (context, selected, child) => IndexedStack(
+                      index: selected,
+                      children: [
+                        for (final (index, page) in _pages.indexed)
+                          TickerMode(enabled: index == selected, child: page),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -380,77 +383,11 @@ class _AppShellState extends State<AppShell> {
                     track.title.isNotEmpty;
                 final bar = SafeArea(
                   top: false,
-                  child: NavigationBar(
-                    height: ui.navHeight,
-                    labelBehavior: ui.defaultStyle
-                        ? NavigationDestinationLabelBehavior.alwaysHide
-                        : NavigationDestinationLabelBehavior.alwaysShow,
-                    selectedIndex: _selected,
-                    onDestinationSelected: _selectTab,
-                    backgroundColor: filled ? Colors.transparent : ui.canvas,
-                    elevation: 0,
-                    indicatorColor: ui.defaultStyle
-                        ? Colors.transparent
-                        : ui.brand.withValues(alpha: .16),
-                    animationDuration: ui.defaultStyle
-                        ? null
-                        : ui.motion(context, false ? 220 : 300),
-                    destinations: [
-                      NavigationDestination(
-                        icon: Icon(
-                          CupertinoIcons.house,
-                          size: 24,
-                          color: _selected == 0
-                              ? Colors.white
-                              : const Color(0xFF8E8E8E),
-                        ),
-                        selectedIcon: Icon(
-                          CupertinoIcons.house,
-                          size: 26,
-                          color: ui.defaultStyle ? Colors.white : ui.brand,
-                        ),
-                        label: false ? 'Поток' : 'Главная',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          CupertinoIcons.search,
-                          size: 24,
-                          color: _selected == 1
-                              ? Colors.white
-                              : const Color(0xFF8E8E8E),
-                        ),
-                        selectedIcon: Icon(
-                          CupertinoIcons.search,
-                          size: 26,
-                          color: ui.defaultStyle ? Colors.white : ui.brand,
-                        ),
-                        label: 'Поиск',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          CupertinoIcons.music_albums,
-                          color: Color(0xFF8E8E8E),
-                        ),
-                        selectedIcon: Icon(
-                          CupertinoIcons.music_albums,
-                          color: ui.defaultStyle ? Colors.white : ui.brand,
-                        ),
-                        label: false ? 'Моё' : 'Библиотека',
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          CupertinoIcons.gear_alt,
-                          size: 24,
-                          color: Color(0xFF8E8E8E),
-                        ),
-                        selectedIcon: Icon(
-                          CupertinoIcons.gear_alt,
-                          size: 26,
-                          color: Colors.white,
-                        ),
-                        label: 'Настройки',
-                      ),
-                    ],
+                  child: mainBar(
+                    context,
+                    _selected,
+                    _selectTab,
+                    filled: filled,
                   ),
                 );
                 final barHeight =

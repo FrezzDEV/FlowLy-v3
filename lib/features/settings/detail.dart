@@ -1,15 +1,39 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
+import '../../navigation/main_bar.dart';
+import 'glass_art.dart';
+export 'glass_art.dart';
+
 /// The shell (including the draggable player) lives below the root navigator.
-Future<T?> openDetail<T>(BuildContext context, Widget page) =>
-    Navigator.of(context, rootNavigator: true).push<T>(
-      PageRouteBuilder<T>(
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, _, _) => page,
-      ),
-    );
+Future<T?> openDetail<T>(BuildContext context, Widget page) {
+  final tabs = MainTabs.maybeOf(context);
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    PageRouteBuilder<T>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (ctx, _, _) => tabs == null
+          ? page
+          : MainTabs(
+              select: tabs.select,
+              child: Scaffold(
+                backgroundColor: Colors.black,
+                resizeToAvoidBottomInset: false,
+                body: page,
+                bottomNavigationBar: MediaQuery.viewInsetsOf(ctx).bottom > 0
+                    ? null
+                    : SafeArea(
+                        top: false,
+                        child: mainBar(ctx, 3, (index) {
+                          Navigator.of(ctx).popUntil((route) => route.isFirst);
+                          tabs.select(index);
+                        }),
+                      ),
+              ),
+            ),
+    ),
+  );
+}
 
 const subtle = TextStyle(color: Color(0xffababab), fontSize: 14, height: 1.4);
 const heading = TextStyle(
@@ -25,66 +49,6 @@ const rowStyle = TextStyle(
 );
 const gap = SizedBox(height: 16);
 const smallGap = SizedBox(height: 6);
-
-enum Glass {
-  mail,
-  lock,
-  download,
-  bell,
-  globe,
-  box,
-  shield,
-  link,
-  devices,
-  cloud,
-  file,
-  history,
-  heart,
-  delete,
-  sound,
-  exclude,
-}
-
-class GlassArt extends StatelessWidget {
-  const GlassArt(this.art, {super.key});
-  final Glass art;
-  @override
-  Widget build(BuildContext context) {
-    final wide = art == Glass.exclude || art == Glass.sound;
-    final size = MediaQuery.sizeOf(context);
-    final side = (size.width * .92).clamp(
-      160.0,
-      wide ? 390.0 : (size.height * .43).clamp(160.0, 320.0),
-    );
-    final height = side * (wide ? .61 : .79);
-    // One atlas for all illustrations. Each viewport shows only its own cell.
-    return Center(
-      child: ClipRect(
-        child: SizedBox(
-          width: side,
-          height: height,
-          child: OverflowBox(
-            minWidth: side * 4,
-            maxWidth: side * 4,
-            minHeight: side * 4,
-            maxHeight: side * 4,
-            child: Transform.translate(
-              offset: Offset(
-                (1.5 - art.index % 4) * side,
-                (1.5 - art.index ~/ 4) * side,
-              ),
-              child: Image.asset(
-                'assets/settings/glass.png',
-                excludeFromSemantics: true,
-                fit: BoxFit.fill,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 PreferredSizeWidget detailHeader(BuildContext context, String title) => AppBar(
   backgroundColor: Colors.black,

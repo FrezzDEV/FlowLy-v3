@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
@@ -289,10 +290,10 @@ class _Preview extends StatelessWidget {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        Icon(CupertinoIcons.house, size: 21, color: Colors.white54),
-        Icon(CupertinoIcons.search, size: 21, color: Colors.white54),
-        Icon(CupertinoIcons.music_albums, size: 21, color: Colors.white54),
-        Icon(CupertinoIcons.gear_alt, size: 22),
+        Icon(Icons.home_rounded, size: 21, color: Colors.white54),
+        Icon(Icons.search_rounded, size: 21, color: Colors.white54),
+        LibraryNavIcon(color: Colors.white54),
+        Icon(Icons.settings_rounded, size: 22),
       ],
     ),
   );

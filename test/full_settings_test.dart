@@ -60,102 +60,140 @@ class _Auth extends Fake implements FirebaseAuth {
 }
 
 void main() {
-  testWidgets(
-    'all account and preference routes cover navigation and playback controls',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(320, 640));
-      addTearDown(() {
-        FlowLyFirebase.testAuth = null;
-        return tester.binding.setSurfaceSize(null);
-      });
-      SharedPreferences.setMockInitialValues({});
-      FlowLyFirebase.testAuth = _Auth();
-      PlayerController.catalog = [
-        const PlayerTrack(
-          title: 'Midnight Flow',
-          artist: 'Unknown Artist',
-          color: Color(0xff954173),
-          icon: Icons.music_note,
-          duration: Duration(minutes: 3),
-        ),
-      ];
-      final key = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(key: key, child: const FlowLyApp()),
-      );
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.byIcon(CupertinoIcons.gear_alt),
-        ),
-      );
-      Future<void> frame() async {
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 350));
-        await tester.pump();
-      }
+  testWidgets('settings keep main navigation and hide playback controls', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() {
+      FlowLyFirebase.testAuth = null;
+      return tester.binding.setSurfaceSize(null);
+    });
+    SharedPreferences.setMockInitialValues({});
+    FlowLyFirebase.testAuth = _Auth();
+    PlayerController.catalog = [
+      const PlayerTrack(
+        title: 'Midnight Flow',
+        artist: 'Unknown Artist',
+        color: Color(0xff954173),
+        icon: Icons.music_note,
+        duration: Duration(minutes: 3),
+      ),
+    ];
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(key: key, child: const FlowLyApp()),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.settings_rounded),
+      ),
+    );
+    Future<void> frame() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+    }
 
+    await frame();
+    expect(find.byType(AccountScreen), findsOneWidget);
+    final scroll = find
+        .descendant(
+          of: find.byKey(const ValueKey('settings-list')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    for (final label in [
+      'Изменить фото',
+      'Фото и никнейм',
+      'Рекомендации',
+      'Не рекомендовать',
+      'Статистика',
+      'Воспроизведение',
+      'Офлайн',
+      'Уведомления',
+      'Внешний вид',
+      'Язык',
+      'Резервная копия',
+      'О приложении',
+      'Вход и безопасность',
+      'Подключённые аккаунты',
+      'Устройства и сеансы',
+      'Данные и история',
+      'Синхронизировать сейчас',
+      'Скачать свои данные',
+      'Управление историей',
+      'Поддержать FlowLy',
+      'Выйти из аккаунта',
+      'Удалить аккаунт',
+    ]) {
+      final target = label == 'Изменить фото'
+          ? find.byIcon(CupertinoIcons.camera)
+          : find.text(label);
+      await tester.scrollUntilVisible(target, 150, scrollable: scroll);
       await frame();
-      expect(find.byType(AccountScreen), findsOneWidget);
-      final scroll = find
-          .descendant(
-            of: find.byKey(const ValueKey('settings-list')),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      for (final label in [
+      await tester.tap(target);
+      await frame();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(NavigationBar), findsOneWidget, reason: label);
+      expect(find.byType(DraggableView), findsNothing, reason: label);
+      expect(find.byTooltip('Назад'), findsOneWidget, reason: label);
+      if ([
         'Изменить фото',
-        'Никнейм',
-        'Электронная почта',
-        'Изменить пароль',
-        'Рекомендации',
-        'Не рекомендовать',
-        'Музыкальный профиль',
-        'Воспроизведение',
-        'Офлайн',
-        'Уведомления',
-        'Внешний вид',
-        'Язык',
-        'Резервная копия',
-        'О приложении',
-        'Двухфакторная аутентификация',
-        'Подключённые аккаунты',
-        'Устройства и сеансы',
-        'Данные и история',
-        'Синхронизировать сейчас',
-        'Скачать свои данные',
-        'Управление историей',
-        'Поддержать FlowLy',
+        'Фото и никнейм',
         'Выйти из аккаунта',
-        'Удалить аккаунт',
-      ]) {
-        final target = label == 'Изменить фото'
-            ? find.byIcon(CupertinoIcons.camera)
-            : find.text(label);
-        await tester.scrollUntilVisible(target, 150, scrollable: scroll);
-        await frame();
-        await tester.tap(target);
-        await frame();
-        expect(find.byType(AlertDialog), findsNothing);
-        expect(find.byType(NavigationBar), findsNothing, reason: label);
-        expect(find.byType(DraggableView), findsNothing, reason: label);
-        expect(find.byTooltip('Назад'), findsOneWidget, reason: label);
-        if (['Изменить фото', 'Никнейм', 'Выйти из аккаунта'].contains(label))
-          expect(find.byType(BlackHole), findsNothing);
-        if (label == 'Внешний вид') {
-          await tester.ensureVisible(find.text('Отдельная карточка'));
-          await tester.tap(find.text('Отдельная карточка'));
+      ].contains(label))
+        expect(find.byType(BlackHole), findsNothing);
+      if (label == 'Вход и безопасность') {
+        for (final (tab, title) in [
+          ('Пароль', 'Пароль аккаунта'),
+          ('2FA', 'Двухфакторная аутентификация'),
+          ('Почта', 'Текущий адрес'),
+        ]) {
+          await tester.ensureVisible(find.text(tab));
+          await tester.tap(find.text(tab));
           await frame();
-          expect(PlaybackSettings.instance.floating, isTrue);
-          await tester.tap(find.text('Вместе с панелью'));
-          await frame();
-          expect(PlaybackSettings.instance.floating, isFalse);
+          if (tab != 'Пароль')
+            expect(find.text(title), findsOneWidget);
+          else
+            expect(
+              find.text('Пароль аккаунта').evaluate().isNotEmpty ||
+                  find.text('Сброс пароля').evaluate().isNotEmpty,
+              isTrue,
+            );
         }
-        await tester.binding.handlePopRoute();
-        await frame();
-        expect(find.byType(NavigationBar), findsOneWidget);
-        expect(tester.takeException(), isNull, reason: label);
       }
-    },
-  );
+      if (label == 'Внешний вид') {
+        await tester.ensureVisible(find.text('Отдельная карточка'));
+        await tester.tap(find.text('Отдельная карточка'));
+        await frame();
+        expect(PlaybackSettings.instance.floating, isTrue);
+        await tester.tap(find.text('Вместе с панелью'));
+        await frame();
+        expect(PlaybackSettings.instance.floating, isFalse);
+      }
+      await tester.binding.handlePopRoute();
+      await frame();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: label);
+    }
+
+    await tester.ensureVisible(find.text('Удалить аккаунт'));
+    await tester.tap(find.text('Удалить аккаунт'));
+    await frame();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(NavigationBar),
+            matching: find.byIcon(Icons.home_rounded),
+          )
+          .first,
+    );
+    await frame();
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    expect(find.byType(DraggableView), findsOneWidget);
+  });
 }

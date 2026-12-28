@@ -53,12 +53,14 @@ void main() {
       await tester.pump();
       expect(find.byType(BlackHole), findsOneWidget);
       expect(find.text('FrezzDEV'), findsNWidgets(2));
-      expect(find.text('Не подтверждена'), findsOneWidget);
-      expect(find.text('Выключена'), findsOneWidget);
-      await tester.tap(find.text('Никнейм'));
+      expect(find.text('Вход и безопасность'), findsOneWidget);
+      expect(find.byTooltip('Изменить никнейм'), findsNothing);
+      await tester.tap(find.text('Фото и никнейм'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(find.byType(TextFormField), 'Alex');
+      await tester.ensureVisible(find.text('Сохранить'));
+      await tester.pump();
       await tester.tap(find.text('Сохранить'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

@@ -186,7 +186,7 @@ class _AccountScreenState extends State<AccountScreen>
                     button: true,
                     label: 'Изменить фото',
                     child: InkResponse(
-                      onTap: () => _run(_changeAvatar),
+                      onTap: () => _run(_editProfile),
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
@@ -255,11 +255,6 @@ class _AccountScreenState extends State<AccountScreen>
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Изменить никнейм',
-                    onPressed: () => _run(_rename),
-                    icon: const Icon(CupertinoIcons.pencil, size: 22),
                   ),
                 ],
               ),
@@ -336,33 +331,18 @@ class _AccountScreenState extends State<AccountScreen>
                   accountGroup('Личные данные', [
                     _row(
                       CupertinoIcons.person,
-                      'Никнейм',
-                      _rename,
+                      'Фото и никнейм',
+                      _editProfile,
                       value: name,
                     ),
-                    _row(
-                      CupertinoIcons.envelope,
-                      'Электронная почта',
-                      _email,
-                      detail: user.email == null
-                          ? 'Не указана'
-                          : user.emailVerified
-                          ? 'Подтверждена'
-                          : 'Не подтверждена',
-                    ),
-                    _row(CupertinoIcons.lock, 'Изменить пароль', _password),
                   ], gap: 10),
                   ...widget.sections,
                   accountGroup('Безопасность', [
                     _row(
                       CupertinoIcons.checkmark_shield,
-                      'Двухфакторная аутентификация',
-                      _protection,
-                      value: _mfa == null
-                          ? 'Подробнее'
-                          : _mfa!
-                          ? 'Включена'
-                          : 'Выключена',
+                      'Вход и безопасность',
+                      _security,
+                      detail: 'Почта, пароль и двухфакторная аутентификация',
                     ),
                     _row(
                       CupertinoIcons.link,
@@ -370,7 +350,7 @@ class _AccountScreenState extends State<AccountScreen>
                       _providers,
                     ),
                     _row(
-                      CupertinoIcons.device_desktop,
+                      Icons.devices_rounded,
                       'Устройства и сеансы',
                       _devices,
                     ),

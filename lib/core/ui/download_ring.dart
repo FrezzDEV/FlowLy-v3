@@ -1,75 +1,59 @@
 import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
-/// A spinning ring with the downloaded share, 1–100 %, in the middle.
-class DownloadRing extends StatefulWidget {
+/// No percentage until the server supplies the file length.
+class DownloadRing extends StatelessWidget {
   const DownloadRing({
     super.key,
     required this.progress,
     this.color = Colors.white,
     this.size = 36,
   });
-
-  /// 0..1.
-  final double progress;
+  final double? progress;
   final Color color;
   final double size;
 
   @override
-  State<DownloadRing> createState() => _DownloadRingState();
-}
-
-class _DownloadRingState extends State<DownloadRing>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1000),
-  );
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _spin.stop();
-    } else if (!_spin.isAnimating) {
-      _spin.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final percent = (widget.progress * 100).floor().clamp(1, 100);
+    final fraction = progress?.clamp(0.0, 1.0);
+    final label = fraction == null ? null : '${(fraction * 100).floor()}%';
+    final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
-      label: 'Загрузка $percent%',
+      label: label == null ? 'Идёт загрузка' : 'Загрузка $label',
       excludeSemantics: true,
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size,
+      child: SizedBox.square(
+        dimension: size,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            RotationTransition(
-              turns: _spin,
-              child: CustomPaint(
-                size: Size.square(widget.size),
-                painter: _ArcPainter(widget.color),
-              ),
+            Positioned.fill(
+              child: fraction == null && !still
+                  ? CircularProgressIndicator(
+                      color: color,
+                      strokeWidth: 2,
+                      backgroundColor: color.withValues(alpha: .16),
+                    )
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween(end: fraction ?? 0),
+                      duration: still
+                          ? Duration.zero
+                          : const Duration(milliseconds: 100),
+                      builder: (_, value, _) =>
+                          CustomPaint(painter: _ArcPainter(color, value)),
+                    ),
             ),
-            Text(
-              '$percent%',
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                color: widget.color,
-                fontSize: widget.size * .26,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            if (label != null)
+              Text(
+                label,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: color,
+                  fontSize: size * .26,
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+            else
+              Icon(Icons.stop_rounded, color: color, size: size * .48),
           ],
         ),
       ),
@@ -78,25 +62,28 @@ class _DownloadRingState extends State<DownloadRing>
 }
 
 class _ArcPainter extends CustomPainter {
-  const _ArcPainter(this.color);
-
+  const _ArcPainter(this.color, this.value);
   final Color color;
-
+  final double value;
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawArc(
-      (Offset.zero & size).deflate(1.5),
-      -math.pi / 2,
-      math.pi * 1.55,
-      false,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
+    final bounds = (Offset.zero & size).deflate(1.5);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawOval(bounds, paint..color = color.withValues(alpha: .18));
+    if (value > 0)
+      canvas.drawArc(
+        bounds,
+        -math.pi / 2,
+        math.pi * 2 * value,
+        false,
+        paint..color = color,
+      );
   }
 
   @override
-  bool shouldRepaint(_ArcPainter old) => old.color != color;
+  bool shouldRepaint(_ArcPainter old) =>
+      old.color != color || old.value != value;
 }

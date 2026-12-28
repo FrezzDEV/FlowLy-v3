@@ -32,7 +32,7 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFF08090B),
       appBar: AppBar(
-        title: const Text('Музыкальный профиль'),
+        title: const Text('Статистика'),
         backgroundColor: const Color(0xFF08090B),
         surfaceTintColor: Colors.transparent,
       ),

@@ -276,8 +276,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         accountItem(
           context,
-          CupertinoIcons.chart_bar,
-          'Музыкальный профиль',
+          Icons.insights_rounded,
+          'Статистика',
           () =>
               openDetail<void>(context, const YearRecapScreen(overview: true)),
           detail: 'Итоги года',
@@ -429,11 +429,10 @@ class ArtistPicker extends StatefulWidget {
   static Future<List<String>?> open(
     BuildContext context,
     List<String> initial,
-  ) => Navigator.of(context, rootNavigator: true).push<List<String>>(
-    PageRouteBuilder<List<String>>(
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-      pageBuilder: (ctx, _, _) => Scaffold(
+  ) => openDetail<List<String>>(
+    context,
+    Builder(
+      builder: (ctx) => Scaffold(
         backgroundColor: Colors.black,
         appBar: detailHeader(ctx, 'Рекомендации'),
         body: ArtistPicker(initial: initial),

@@ -69,23 +69,18 @@ extension _AccountActions on _AccountScreenState {
     );
   }
 
-  Future<void> _changeAvatar() async {
+  Future<void> _editProfile() async {
+    final key = GlobalKey<FormState>();
+    final initial = user.displayName ?? '';
+    var nickname = initial;
     File? preview = _avatar;
     XFile? chosen;
     final save = await _page<bool>(
-      'Фото профиля',
+      'Фото и никнейм',
       (ctx, update) => [
         gap,
         _portrait(preview, 188),
         gap,
-        intro(
-          name,
-          preview != null
-              ? 'Фото с устройства'
-              : googlePhoto(user) != null
-              ? 'Фото из Google'
-              : 'По умолчанию',
-        ),
         panel([
           choice(
             googlePhoto(user) != null ? 'Фото из Google' : 'По умолчанию',
@@ -124,10 +119,37 @@ extension _AccountActions on _AccountScreenState {
           style: subtle,
         ),
         gap,
-        primary('Сохранить', () => Navigator.pop(ctx, true)),
+        section('Никнейм'),
+        Form(
+          key: key,
+          child: TextFormField(
+            initialValue: initial,
+            autocorrect: false,
+            maxLength: 64,
+            decoration: fieldStyle('Имя', CupertinoIcons.person),
+            onChanged: (v) => nickname = v.trim(),
+            validator: (_) => nickname == initial
+                ? null
+                : nickname.isEmpty
+                ? 'Укажите имя'
+                : nickname.contains('@')
+                ? 'Введите никнейм без адреса почты'
+                : null,
+          ),
+        ),
+        const Text(
+          'Это имя увидят слушатели в опубликованных плейлистах.',
+          style: subtle,
+        ),
+        gap,
+        primary('Сохранить', () {
+          if (key.currentState!.validate()) Navigator.pop(ctx, true);
+        }),
       ],
     );
-    if (save != true || !mounted || preview == _avatar) return;
+    if (save != true || !mounted) return;
+    if (nickname != initial) await user.updateDisplayName(nickname);
+    if (!mounted || preview == _avatar) return;
     final file = await _avatarFile();
     if (chosen != null) {
       await chosen!.saveTo(file.path);
@@ -138,148 +160,181 @@ extension _AccountActions on _AccountScreenState {
     if (mounted) _avatar = chosen == null ? null : file;
   }
 
-  Future<String?> _input(
-    String title,
-    String hint, {
-    String initial = '',
-    bool secret = false,
-    String? explanation,
-  }) async {
-    var value = initial;
+  Future<String?> _confirmPassword() {
+    var value = '';
     final key = GlobalKey<FormState>();
     return _page<String>(
-      title,
-      (ctx, update) => [
+      'Подтвердите вход',
+      (ctx, _) => [
         gap,
         _portrait(_avatar, 108),
         gap,
-        section(secret ? 'Подтвердите вход' : 'Новый никнейм'),
         Form(
           key: key,
           child: TextFormField(
-            initialValue: initial,
-            obscureText: secret,
-            enableSuggestions: !secret,
+            obscureText: true,
+            enableSuggestions: false,
             autocorrect: false,
-            maxLength: secret ? null : 64,
-            decoration: fieldStyle(
-              hint,
-              secret ? CupertinoIcons.lock : CupertinoIcons.person,
-            ),
+            decoration: fieldStyle('Текущий пароль', CupertinoIcons.lock),
             onChanged: (v) => value = v,
-            validator: (v) => v == null || v.trim().isEmpty
-                ? 'Заполните поле'
-                : !secret && v.contains('@')
-                ? 'Введите никнейм без адреса почты'
-                : null,
+            validator: (v) => v == null || v.isEmpty ? 'Заполните поле' : null,
           ),
         ),
-        if (explanation != null) Text(explanation, style: subtle),
         gap,
-        primary(secret ? 'Подтвердить' : 'Сохранить', () {
-          if (key.currentState!.validate())
-            Navigator.pop(ctx, secret ? value : value.trim());
+        primary('Подтвердить', () {
+          if (key.currentState!.validate()) Navigator.pop(ctx, value);
         }),
       ],
     );
   }
 
-  Future<void> _rename() async {
-    final result = await _input(
-      'Никнейм',
-      'Имя',
-      initial: user.displayName ?? '',
-      explanation: 'Это имя увидят слушатели в опубликованных плейлистах.',
-    );
-    if (result == null || result == user.displayName || !mounted) return;
-    await user.updateDisplayName(result);
-    _notice('Никнейм сохранён');
-  }
-
-  Future<void> _email() async {
+  Future<void> _security() async {
+    final canReset = password && user.email != null;
+    var tab = 0;
+    const labels = ['Почта', 'Пароль', '2FA'];
+    const icons = [Glass.mail, Glass.lock, Glass.shield];
     final key = GlobalKey<FormState>();
     var address = '';
-    final choice = await _page<String>(
-      'Электронная почта',
+    final result = await _page<String>(
+      'Вход и безопасность',
       (ctx, update) => [
-        section('Текущий адрес'),
-        panel([
-          line(
-            user.email ?? 'Не указан',
-            icon: CupertinoIcons.envelope,
-            note: user.emailVerified ? 'Подтверждена' : 'Не подтверждена',
+        GlassArt(icons[tab]),
+        gap,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xff161616),
+            borderRadius: BorderRadius.circular(24),
           ),
-        ]),
-        if (password) ...[
-          section('Новый адрес'),
-          Form(
-            key: key,
-            child: TextFormField(
-              keyboardType: TextInputType.emailAddress,
-              autocorrect: false,
-              decoration: fieldStyle('Введите почту', CupertinoIcons.at),
-              onChanged: (v) => address = v.trim(),
-              validator: (_) => !address.contains('@') || address == user.email
-                  ? 'Укажите новый адрес'
-                  : null,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                for (var i = 0; i < labels.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: tab == i,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: tab == i
+                              ? Colors.white
+                              : Colors.transparent,
+                          foregroundColor: tab == i
+                              ? Colors.black
+                              : Colors.white70,
+                        ),
+                        onPressed: () {
+                          FocusScope.of(ctx).unfocus();
+                          update(() => tab = i);
+                        },
+                        child: FittedBox(child: Text(labels[i])),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          gap,
-          const Text(
-            'На новый адрес придёт письмо со ссылкой для подтверждения.',
+        ),
+        if (tab == 0) ...[
+          section('Текущий адрес'),
+          panel([
+            line(
+              user.email ?? 'Не указан',
+              icon: CupertinoIcons.envelope,
+              note: user.emailVerified ? 'Подтверждена' : 'Не подтверждена',
+            ),
+          ]),
+          if (password) ...[
+            section('Новый адрес'),
+            Form(
+              key: key,
+              child: TextFormField(
+                initialValue: address,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: fieldStyle('Введите почту', CupertinoIcons.at),
+                onChanged: (v) => address = v.trim(),
+                validator: (_) =>
+                    !address.contains('@') || address == user.email
+                    ? 'Укажите новый адрес'
+                    : null,
+              ),
+            ),
+            gap,
+            const Text(
+              'На новый адрес придёт письмо со ссылкой для подтверждения.',
+              style: subtle,
+            ),
+            gap,
+            primary('Отправить ссылку', () {
+              if (key.currentState!.validate()) Navigator.pop(ctx, "change");
+            }),
+          ] else ...[
+            gap,
+            const Text('Адресом управляет провайдер входа.', style: subtle),
+          ],
+          if (!user.emailVerified && user.email != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'verify'),
+              child: const Text('Подтвердить текущую почту'),
+            ),
+        ] else if (tab == 1) ...[
+          section(canReset ? 'Сброс пароля' : 'Пароль аккаунта'),
+          Text(
+            canReset
+                ? 'Мы отправим ссылку для смены пароля на вашу почту.'
+                : 'Пароль можно изменить в настройках сервиса, через который вы вошли.',
             style: subtle,
           ),
           gap,
-          primary('Отправить ссылку', () {
-            if (key.currentState!.validate()) Navigator.pop(ctx, address);
-          }),
-        ] else ...[
+          panel([line(user.email ?? name, icon: CupertinoIcons.envelope)]),
           gap,
-          const Text('Адресом управляет провайдер входа.', style: subtle),
-        ],
-        if (!user.emailVerified && user.email != null)
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ''),
-            child: const Text('Подтвердить текущую почту'),
+          if (canReset) ...[
+            primary('Отправить письмо', () => Navigator.pop(ctx, 'reset')),
+            gap,
+            const Text(
+              'Если письма нет, проверьте папку «Спам».',
+              style: subtle,
+            ),
+          ],
+        ] else ...[
+          section('Двухфакторная аутентификация'),
+          intro(
+            _mfa == true
+                ? 'Аутентификация включена'
+                : _mfa == false
+                ? 'Аутентификация выключена'
+                : 'Статус недоступен',
+            'Второй фактор помогает защитить аккаунт при входе.',
           ),
+          panel([
+            line(
+              'Второй фактор FlowLy',
+              icon: CupertinoIcons.lock_shield,
+              note: 'Настройка в приложении пока недоступна.',
+            ),
+            if (google)
+              line(
+                'Аккаунт Google',
+                icon: CupertinoIcons.link,
+                note:
+                    'Включите двухэтапную аутентификацию в разделе «Безопасность» аккаунта Google.',
+              ),
+          ]),
+        ],
       ],
-      art: Glass.mail,
     );
-    if (choice == null || !mounted) return;
-    if (choice.isEmpty) {
+    if (result == null || !mounted) return;
+    if (result == 'reset' && canReset) {
+      await FlowLyFirebase.auth!.sendPasswordResetEmail(email: user.email!);
+      _notice('Ссылка отправлена на почту');
+      return;
+    }
+    if (result == 'verify') {
       await user.sendEmailVerification();
     } else {
-      await user.verifyBeforeUpdateEmail(choice);
+      await user.verifyBeforeUpdateEmail(address);
     }
     _notice('Перейдите по ссылке в письме для подтверждения.');
-  }
-
-  Future<void> _password() async {
-    final canReset = password && user.email != null;
-    final ok = await _page<bool>(
-      'Изменить пароль',
-      (ctx, _) => [
-        section(canReset ? 'Сброс пароля' : 'Пароль аккаунта'),
-        Text(
-          canReset
-              ? 'Мы отправим ссылку для смены пароля на вашу почту.'
-              : 'Пароль можно изменить в настройках сервиса, через который вы вошли.',
-          style: subtle,
-        ),
-        gap,
-        panel([line(user.email ?? name, icon: CupertinoIcons.envelope)]),
-        gap,
-        if (canReset) ...[
-          primary('Отправить письмо', () => Navigator.pop(ctx, true)),
-          gap,
-          const Text('Если письма нет, проверьте папку «Спам».', style: subtle),
-        ],
-      ],
-      art: Glass.lock,
-    );
-    if (ok != true || !mounted) return;
-    await FlowLyFirebase.auth!.sendPasswordResetEmail(email: user.email!);
-    _notice('Ссылка отправлена на почту');
   }
 
   Future<void> _providers() async {
@@ -322,37 +377,6 @@ extension _AccountActions on _AccountScreenState {
     if (!mounted) return;
     await user.linkWithCredential(credential);
     _notice('Google подключён');
-  }
-
-  Future<void> _protection() async {
-    await _page<void>(
-      'Двухфакторная аутентификация',
-      (ctx, _) => [
-        intro(
-          _mfa == true
-              ? 'Аутентификация включена'
-              : _mfa == false
-              ? 'Аутентификация выключена'
-              : 'Статус недоступен',
-          'Второй фактор помогает защитить аккаунт при входе.',
-        ),
-        panel([
-          line(
-            'Второй фактор FlowLy',
-            icon: CupertinoIcons.lock_shield,
-            note: 'Настройка в приложении пока недоступна.',
-          ),
-          if (google)
-            line(
-              'Аккаунт Google',
-              icon: CupertinoIcons.link,
-              note:
-                  'Включите двухэтапную аутентификацию в разделе «Безопасность» аккаунта Google.',
-            ),
-        ]),
-      ],
-      art: Glass.shield,
-    );
   }
 
   Future<void> _devices() async {
@@ -751,11 +775,7 @@ extension _AccountActions on _AccountScreenState {
     if (google) {
       credential = await widget.googleCredential();
     } else if (password && target.email != null) {
-      final value = await _input(
-        'Подтвердите вход',
-        'Текущий пароль',
-        secret: true,
-      );
+      final value = await _confirmPassword();
       if (value == null) return;
       credential = EmailAuthProvider.credential(
         email: target.email!,

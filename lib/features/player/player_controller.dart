@@ -2867,21 +2867,45 @@ class PlayerController extends ChangeNotifier {
   bool isDownloadInProgress(PlayerTrack track) =>
       _activeDownloads.containsKey(_downloadKey(track));
 
-  Future<void> cancelDownload(PlayerTrack track) async {
-    final client = _activeDownloads.remove(_downloadKey(track));
-    client?.close();
+  bool hasDownload(PlayerTrack track) => savedTracks.any(
+    (item) => item.localAudioPath != null && _sameTrack(item, track),
+  );
+
+  /// A confirmation belongs to the transfer visible when the button was tapped.
+  /// It must never cancel a new attempt for the same item.
+  VoidCallback? pendingCancellation(PlayerTrack track) {
+    final key = _downloadKey(track);
+    final client = _activeDownloads[key];
+    if (client == null) return null;
+    return () {
+      if (identical(_activeDownloads[key], client)) _cancel(key);
+    };
   }
 
-  Future<PlayerTrack> _cacheTrackArtwork(PlayerTrack track) async {
+  void _cancel(String key) {
+    final client = _activeDownloads.remove(key);
+    if (client == null) return;
+    client.close();
+    _trackProgress.remove(key);
+    downloadRevision.value++;
+  }
+
+  Future<void> cancelDownload(PlayerTrack track) async =>
+      _cancel(_downloadKey(track));
+
+  Future<PlayerTrack> _cacheTrackArtwork(
+    PlayerTrack track, {
+    http.Client? client,
+  }) async {
     if (track.localArtworkPath != null &&
         await File(track.localArtworkPath!).exists())
       return track;
     final url = track.imageUrl;
     if (url == null || url.isEmpty) return track;
     try {
-      final response = await http
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 20));
+      final response =
+          await (client?.get(Uri.parse(url)) ?? http.get(Uri.parse(url)))
+              .timeout(Duration(seconds: client == null ? 20 : 4));
       if (response.statusCode != 200 || response.bodyBytes.isEmpty)
         return track;
       final root = await getApplicationSupportDirectory();
@@ -2901,15 +2925,12 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  /// Downloads a full audio stream to app-private storage for offline playback.
-  /// This requires an API-matched YouTube video ID; Deezer previews are never
-  /// presented as full offline downloads.
   /// Bumped whenever a shown download percentage changes.
   final ValueNotifier<int> downloadRevision = ValueNotifier<int>(0);
   final Map<String, double> _trackProgress = {};
   final Map<String, ({int done, int total, String? current})> _batches = {};
 
-  /// 0..1 while the track is downloading, otherwise null.
+  /// Null while resolving the source, or when its length is unknown.
   double? downloadProgressOf(PlayerTrack track) =>
       _trackProgress[_downloadKey(track)];
 
@@ -2933,6 +2954,7 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  /// Saves a full audio stream to app-private storage for offline playback.
   Future<String> downloadTrack(
     PlayerTrack track, {
     void Function(int received, int? total)? onProgress,
@@ -2949,7 +2971,9 @@ class PlayerController extends ChangeNotifier {
     }
     final client = http.Client();
     _activeDownloads[key] = client;
-    _setTrackProgress(key, 0);
+    var committed = false;
+    bool cancelled() => !identical(_activeDownloads[key], client);
+    downloadRevision.value++;
     File? partialFile;
     try {
       ResolvedAudioStream? resolved;
@@ -2958,10 +2982,10 @@ class PlayerController extends ChangeNotifier {
         resolved = await NewPipeStreamService.instance.resolveAudioStream(
           candidate,
         );
-      }, isCancelled: () => !_activeDownloads.containsKey(key));
+      }, isCancelled: cancelled);
       final stream = resolved;
       if (stream == null) throw StateError('Загрузка отменена.');
-      if (!_activeDownloads.containsKey(key)) {
+      if (cancelled()) {
         throw StateError('Загрузка отменена.');
       }
       final root = await getApplicationSupportDirectory();
@@ -2982,25 +3006,27 @@ class PlayerController extends ChangeNotifier {
         );
       }
       final total = response.contentLength;
+      if (cancelled()) throw const DownloadCancelled();
+      if (total != null && total > 0) _setTrackProgress(key, 0);
       var received = 0;
       final sink = partialFile.openWrite();
       try {
         await for (final chunk in response.stream) {
-          if (!_activeDownloads.containsKey(key)) {
+          if (cancelled()) {
             throw StateError('Загрузка отменена.');
           }
           sink.add(chunk);
           received += chunk.length;
           onProgress?.call(received, total);
           if (total != null && total > 0) {
-            _setTrackProgress(key, received / total);
+            _setTrackProgress(key, transferFraction(received, total));
           }
         }
         await sink.flush();
       } finally {
         await sink.close();
       }
-      if (!_activeDownloads.containsKey(key)) {
+      if (cancelled()) {
         throw StateError('Загрузка отменена.');
       }
       if (received == 0 || (total != null && received != total)) {
@@ -3008,8 +3034,15 @@ class PlayerController extends ChangeNotifier {
           'Загрузка аудио завершилась не полностью ($received из ${total ?? 0} байт).',
         );
       }
-      if (await destination.exists()) await destination.delete();
-      await partialFile.rename(destination.path);
+      final withArtwork = await _cacheTrackArtwork(track, client: client);
+      if (cancelled()) throw const DownloadCancelled();
+      // Publish the fully flushed file in one rename. Nothing can cancel
+      // between the final ownership check and the commit on this isolate.
+      partialFile.renameSync(destination.path);
+      committed = true;
+      partialFile = null;
+      _activeDownloads.remove(key);
+      _trackProgress.remove(key);
       final downloadsIndex = _playlists.indexWhere(
         (playlist) => playlist.id == playlistId,
       );
@@ -3019,7 +3052,6 @@ class PlayerController extends ChangeNotifier {
         final existingIndex = tracks.indexWhere(
           (item) => _sameTrack(item, track),
         );
-        final withArtwork = await _cacheTrackArtwork(track);
         final downloaded = withArtwork.copyWith(
           localAudioPath: destination.path,
         );
@@ -3042,12 +3074,14 @@ class PlayerController extends ChangeNotifier {
           if (await partialFile.exists()) await partialFile.delete();
         } catch (_) {}
       }
+      if (cancelled() && !committed) throw const DownloadCancelled();
       rethrow;
     } finally {
-      if (identical(_activeDownloads[key], client)) {
+      if (!cancelled()) {
         _activeDownloads.remove(key);
+        _trackProgress.remove(key);
       }
-      if (!_activeDownloads.containsKey(key)) _setTrackProgress(key, null);
+      downloadRevision.value++;
       client.close();
     }
   }
@@ -3088,6 +3122,8 @@ class PlayerController extends ChangeNotifier {
       }
       try {
         await downloadTrack(track);
+      } on DownloadCancelled {
+        // The user explicitly skipped this item.
       } catch (error) {
         failures.add('${track.title}: $error');
       }
@@ -3712,3 +3748,11 @@ class PlayerController extends ChangeNotifier {
     super.dispose();
   }
 }
+
+class DownloadCancelled implements Exception {
+  const DownloadCancelled();
+}
+
+/// The last percent is reserved for the on-disk commit.
+double? transferFraction(int received, int? total) =>
+    total == null || total <= 0 ? null : (received / total).clamp(0.0, .99);

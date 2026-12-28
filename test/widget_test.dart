@@ -1,4 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flowly/navigation/main_bar.dart';
 import 'package:flowly/core/settings/playback_settings.dart';
 import 'package:flowly/features/player/track_backdrop.dart';
 import 'package:flowly/core/storage/library_store.dart';
@@ -260,7 +260,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byIcon(CupertinoIcons.search),
+        matching: find.byIcon(Icons.search_rounded),
       ),
     );
     await pumpUi(tester);
@@ -272,7 +272,7 @@ void main() {
 
     final settingsDestination = find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.byIcon(CupertinoIcons.gear_alt),
+      matching: find.byIcon(Icons.settings_rounded),
     );
     expect(settingsDestination, findsOneWidget);
     expect(
@@ -327,7 +327,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byIcon(CupertinoIcons.gear_alt),
+        matching: find.byIcon(Icons.settings_rounded),
       ),
     );
     await pumpUi(tester);
@@ -537,7 +537,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byIcon(CupertinoIcons.music_albums),
+        matching: find.byType(LibraryNavIcon),
       ),
     );
     await pumpUi(tester);

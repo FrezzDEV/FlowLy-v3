@@ -1,3 +1,5 @@
+import 'package:flowly/features/player/big_player_content.dart'
+    show showDeleteDialog;
 import 'package:flowly/core/ui/download_ring.dart';
 import 'package:flowly/features/home/new_releases.dart';
 import 'package:flowly/features/player/player_controller.dart';
@@ -76,9 +78,60 @@ void main() {
     expect(similar.map((artist) => artist.name), ['B', 'A']);
   });
 
-  testWidgets('the download ring shows 1 to 100 percent', (tester) async {
+  test(
+    'progress follows bytes and reserves completion for a committed file',
+    () {
+      expect(transferFraction(24, null), isNull);
+      expect(transferFraction(24, 0), isNull);
+      expect(transferFraction(24, 96), .25);
+      expect(transferFraction(96, 96), .99);
+    },
+  );
+  testWidgets('unknown length and both responses to cancel confirmation', (
+    tester,
+  ) async {
+    const track = PlayerTrack(
+      title: 'Track',
+      artist: 'Artist',
+      album: '',
+      color: Colors.black,
+      icon: Icons.music_note,
+      duration: Duration.zero,
+    );
+    bool? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => GestureDetector(
+              onTap: () async {
+                result = await showDeleteDialog(
+                  ctx,
+                  track,
+                  disableAnimations: true,
+                  cancelTransfer: true,
+                );
+              },
+              child: const DownloadRing(progress: null),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('%'), findsNothing);
+    for (final answer in ['Нет', 'Да']) {
+      await tester.tap(find.byType(DownloadRing));
+      await tester.pump();
+      expect(find.text('Отменить загрузку?'), findsOneWidget);
+      await tester.tap(find.text(answer));
+      await tester.pump();
+      await tester.pump();
+      expect(result, answer == 'Да');
+    }
+  });
+  testWidgets('the download ring shows 0 to 100 percent', (tester) async {
     for (final (progress, label) in [
-      (0.0, '1%'),
+      (0.0, '0%'),
       (.42, '42%'),
       (1.0, '100%'),
     ]) {
