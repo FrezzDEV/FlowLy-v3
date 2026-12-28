@@ -17,8 +17,9 @@ class PlaybackSettings extends ChangeNotifier {
   PlaybackSettings._();
   static final PlaybackSettings instance = PlaybackSettings._();
 
-  static const MethodChannel _channel =
-      MethodChannel('com.frezzdev.flowly/newpipe');
+  static const MethodChannel _channel = MethodChannel(
+    'com.frezzdev.flowly/newpipe',
+  );
   static const _qualityKey = 'flowly.audio.quality.v1';
   static const _saverKey = 'flowly.audio.data_saver.v1';
   static const _fadeKey = 'flowly.audio.fade_seconds.v1';
@@ -30,6 +31,20 @@ class PlaybackSettings extends ChangeNotifier {
   int _fadeSeconds = 0;
   bool _autoOffline = false;
   bool _barFill = true;
+  final Map<String, bool> _options = {};
+  bool get floating => _options['floating'] ?? false;
+  bool get wifiOnly => _options['wifiOnly'] ?? true;
+  bool get particles => _options['particles'] ?? true;
+  bool get reduceMotion => _options['reduceMotion'] ?? false;
+  bool get joined => barFill && !floating;
+  bool notification(int index) => _options['notification$index'] ?? false;
+  Future<void> setOption(String key, bool enabled) {
+    _options[key] = enabled;
+    return _save((store) => store.setBool('flowly.options.$key', enabled));
+  }
+
+  Future<void> openNotificationSettings() =>
+      _channel.invokeMethod<void>('notificationSettings');
   Future<void>? _loading;
 
   AudioQuality get quality => _quality;
@@ -49,16 +64,28 @@ class PlaybackSettings extends ChangeNotifier {
         orElse: () => AudioQuality.high,
       );
       _dataSaver = store.getBool(_saverKey) ?? false;
-      _fadeSeconds = store.getInt(_fadeKey) ?? 0;
+      _fadeSeconds = (store.getInt(_fadeKey) ?? 0).clamp(0, 12);
       _autoOffline = store.getBool(_autoOfflineKey) ?? false;
       _barFill = store.getBool(_barFillKey) ?? true;
+      for (final key in [
+        'floating',
+        'wifiOnly',
+        'particles',
+        'reduceMotion',
+        for (var i = 0; i < 4; i++) 'notification$i',
+      ]) {
+        final value = store.getBool('flowly.options.$key');
+        if (value != null) _options[key] = value;
+      }
       notifyListeners();
     } catch (_) {
       // Defaults apply until storage is available.
     }
   }
 
-  Future<void> _save(Future<void> Function(SharedPreferences store) write) async {
+  Future<void> _save(
+    Future<void> Function(SharedPreferences store) write,
+  ) async {
     notifyListeners();
     try {
       await write(await SharedPreferences.getInstance());
@@ -78,8 +105,8 @@ class PlaybackSettings extends ChangeNotifier {
   }
 
   Future<void> setFadeSeconds(int value) {
-    _fadeSeconds = value;
-    return _save((store) => store.setInt(_fadeKey, value));
+    _fadeSeconds = value.clamp(0, 12);
+    return _save((store) => store.setInt(_fadeKey, _fadeSeconds));
   }
 
   Future<void> setAutoOffline(bool value) {
@@ -90,6 +117,16 @@ class PlaybackSettings extends ChangeNotifier {
   Future<void> setBarFill(bool value) {
     _barFill = value;
     return _save((store) => store.setBool(_barFillKey, value));
+  }
+
+  Future<bool> canAutoDownload() async {
+    if (!autoOffline) return false;
+    if (!wifiOnly) return true;
+    try {
+      return await _channel.invokeMethod<bool>('isWifi') == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Whether the current network is mobile (or otherwise metered); null when

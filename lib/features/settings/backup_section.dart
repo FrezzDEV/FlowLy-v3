@@ -1,3 +1,5 @@
+import 'detail.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -51,44 +53,29 @@ class BackupSection extends StatelessWidget {
     }
   }
 
-  Widget _row(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: Container(
-      width: 42,
-      height: 42,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1C21),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Icon(icon, size: 21, color: Colors.white70),
-    ),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-    subtitle: Text(subtitle, style: const TextStyle(color: Color(0xFF9B9DA4))),
-    trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E8E8E)),
-    onTap: onTap,
-  );
-
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _row(
-        Icons.backup_outlined,
-        'Сохранить копию',
-        'Плейлисты, избранное и настройки в файл',
-        () => _save(context),
+      intro(
+        'Копия на устройстве',
+        'Сохраните плейлисты, избранное и настройки в один файл.',
       ),
-      _row(
-        Icons.restore_rounded,
-        'Восстановить из файла',
-        'Добавит к тому, что уже есть',
-        () => _restore(context),
-      ),
+      panel([
+        line(
+          'Сохранить в файл',
+          icon: CupertinoIcons.arrow_down_to_line,
+          tap: () => _save(context),
+        ),
+        line(
+          'Восстановить из файла',
+          icon: CupertinoIcons.arrow_up_to_line,
+          note: 'Добавит треки к текущей библиотеке',
+          tap: () => _restore(context),
+        ),
+      ]),
+      gap,
+      const Text('Загруженная музыка в копию не входит.', style: subtle),
     ],
   );
 }

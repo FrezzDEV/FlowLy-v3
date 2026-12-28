@@ -3106,10 +3106,13 @@ class PlayerController extends ChangeNotifier {
   Future<void> topUpOffline() async {
     final settings = PlaybackSettings.instance;
     await settings.load();
-    if (!settings.autoOffline || await settings.isMetered() != false) return;
+    if (!await settings.canAutoDownload()) return;
     final have = playlistById(offlinePlaylistId)?.tracks.length ?? 0;
     if (have < offlineBatch) {
-      await downloadRecommendations(count: offlineBatch - have);
+      await downloadRecommendations(
+        count: offlineBatch - have,
+        automatic: true,
+      );
     }
   }
 
@@ -3148,7 +3151,10 @@ class PlayerController extends ChangeNotifier {
   void cancelOfflineDownload() => _savingOffline = false;
 
   /// Downloads recommendations ahead of time into "Downloads".
-  Future<void> downloadRecommendations({int count = offlineBatch}) async {
+  Future<void> downloadRecommendations({
+    int count = offlineBatch,
+    bool automatic = false,
+  }) async {
     if (_savingOffline) return;
     _savingOffline = true;
     _offlineStatus = 'Подбираем треки…';
@@ -3166,6 +3172,8 @@ class PlayerController extends ChangeNotifier {
     var networkFailures = 0;
     for (final track in candidates) {
       if (!_savingOffline || saved >= count || networkFailures >= 3) break;
+      if (automatic && !await PlaybackSettings.instance.canAutoDownload())
+        break;
       _offlineStatus = 'Скачано $saved из $count · нажмите, чтобы остановить';
       notifyListeners();
       try {

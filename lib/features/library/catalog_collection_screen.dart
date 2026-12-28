@@ -1,3 +1,4 @@
+import '../artist/artist_photo.dart';
 import 'dart:math' show min;
 
 import 'package:material_ui/material_ui.dart';
@@ -156,30 +157,13 @@ class CatalogCollectionScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (tracks.first.artistImageUrl != null &&
-                      tracks.first.artistImageUrl!.isNotEmpty)
-                    ClipOval(
-                      child: Image.network(
-                        tracks.first.artistImageUrl!,
-                        width: 38,
-                        height: 38,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const CircleAvatar(
-                          radius: 19,
-                          child: Icon(Icons.person_rounded),
-                        ),
-                      ),
-                    )
-                  else
-                    const CircleAvatar(
-                      radius: 19,
-                      backgroundColor: Color(0xFF292929),
-                      child: Icon(
-                        Icons.person_rounded,
-                        size: 20,
-                        color: Colors.white70,
-                      ),
+                  ClipOval(
+                    child: ArtistPhoto(
+                      artist,
+                      tracks.first.artistImageUrl,
+                      size: 38,
                     ),
+                  ),
                   const SizedBox(width: 12),
                   Flexible(
                     child: Text(

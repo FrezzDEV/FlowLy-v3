@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'dart:async';
 import 'features/links/flow_link.dart';
 import 'features/links/link_screen.dart';
@@ -158,6 +159,21 @@ class FlowLyApp extends StatelessWidget {
             ),
           ),
         ),
+        builder: (context, child) => ListenableBuilder(
+          listenable: PlaybackSettings.instance,
+          child: child,
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(
+                disableAnimations:
+                    media.disableAnimations ||
+                    PlaybackSettings.instance.reduceMotion,
+              ),
+              child: child!,
+            );
+          },
+        ),
         home: ProviderScope(
           child: AppShell(links: links, askForArtists: askForArtists),
         ),
@@ -190,7 +206,7 @@ class _AppShellState extends State<AppShell> {
     const HomeScreen(),
     SearchScreen(key: _searchScreenKey),
     const LibraryScreen(),
-    const SettingsScreen(),
+    SettingsScreen(onBack: () => _selectTab(0)),
   ];
 
   @override
@@ -341,8 +357,13 @@ class _AppShellState extends State<AppShell> {
               onGenerateRoute: (_) => MaterialPageRoute<void>(
                 builder: (_) => ValueListenableBuilder<int>(
                   valueListenable: _selectedTab,
-                  builder: (context, selected, child) =>
-                      IndexedStack(index: selected, children: _pages),
+                  builder: (context, selected, child) => IndexedStack(
+                    index: selected,
+                    children: [
+                      for (final (index, page) in _pages.indexed)
+                        TickerMode(enabled: index == selected, child: page),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -354,7 +375,9 @@ class _AppShellState extends State<AppShell> {
               builder: (context, _) {
                 final track = PlayerController.instance.currentTrack;
                 final filled =
-                    PlaybackSettings.instance.barFill && track.title.isNotEmpty;
+                    !keyboardOpen &&
+                    PlaybackSettings.instance.joined &&
+                    track.title.isNotEmpty;
                 final bar = SafeArea(
                   top: false,
                   child: NavigationBar(
@@ -375,14 +398,14 @@ class _AppShellState extends State<AppShell> {
                     destinations: [
                       NavigationDestination(
                         icon: Icon(
-                          false ? Icons.waves : Icons.home_rounded,
+                          CupertinoIcons.house,
                           size: 24,
                           color: _selected == 0
                               ? Colors.white
                               : const Color(0xFF8E8E8E),
                         ),
                         selectedIcon: Icon(
-                          false ? Icons.waves : Icons.home_rounded,
+                          CupertinoIcons.house,
                           size: 26,
                           color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
@@ -390,34 +413,38 @@ class _AppShellState extends State<AppShell> {
                       ),
                       NavigationDestination(
                         icon: Icon(
-                          Icons.search_rounded,
+                          CupertinoIcons.search,
                           size: 24,
                           color: _selected == 1
                               ? Colors.white
                               : const Color(0xFF8E8E8E),
                         ),
                         selectedIcon: Icon(
-                          Icons.search_rounded,
+                          CupertinoIcons.search,
                           size: 26,
                           color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
                         label: 'Поиск',
                       ),
                       NavigationDestination(
-                        icon: _LibraryNavIcon(color: Color(0xFF8E8E8E)),
-                        selectedIcon: _LibraryNavIcon(
+                        icon: Icon(
+                          CupertinoIcons.music_albums,
+                          color: Color(0xFF8E8E8E),
+                        ),
+                        selectedIcon: Icon(
+                          CupertinoIcons.music_albums,
                           color: ui.defaultStyle ? Colors.white : ui.brand,
                         ),
                         label: false ? 'Моё' : 'Библиотека',
                       ),
                       NavigationDestination(
                         icon: Icon(
-                          Icons.settings_rounded,
+                          CupertinoIcons.gear_alt,
                           size: 24,
                           color: Color(0xFF8E8E8E),
                         ),
                         selectedIcon: Icon(
-                          Icons.settings_rounded,
+                          CupertinoIcons.gear_alt,
                           size: 26,
                           color: Colors.white,
                         ),
@@ -431,6 +458,8 @@ class _AppShellState extends State<AppShell> {
                 // Let artwork and lists continue behind the rounded top corners.
                 final reserved = keyboardOpen || track.title.isEmpty
                     ? 0.0
+                    : PlaybackSettings.instance.floating
+                    ? miniPlayerHeight + 6
                     : miniPlayerHeight - miniPlayerRadius;
                 return ValueListenableBuilder<double>(
                   valueListenable: playerExpansion,
@@ -521,45 +550,4 @@ class _NoPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => child;
-}
-
-/// Custom "Your Library" waveform-like glyph from the original FlowLy app.
-class _LibraryNavIcon extends StatelessWidget {
-  const _LibraryNavIcon({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 24,
-    height: 24,
-    child: CustomPaint(painter: _LibraryNavPainter(color)),
-  );
-}
-
-class _LibraryNavPainter extends CustomPainter {
-  const _LibraryNavPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 24, size.height / 24);
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2.6
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    final centerY = 12.0;
-    canvas.drawLine(Offset(3, centerY - 7), Offset(3, centerY + 7), paint);
-    canvas.drawLine(Offset(9, centerY - 9), Offset(9, centerY + 8), paint);
-    canvas.drawLine(Offset(15, centerY - 6), Offset(15, centerY + 8), paint);
-    canvas.drawLine(Offset(20, centerY - 8), Offset(22, centerY + 7), paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _LibraryNavPainter oldDelegate) =>
-      oldDelegate.color != color;
 }

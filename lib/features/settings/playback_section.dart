@@ -1,109 +1,77 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/playback_settings.dart';
-import '../../core/ui/flowly_sheet.dart';
 import '../player/player_controller.dart';
+import 'detail.dart';
 
-const _subtitle = TextStyle(color: Color(0xFF9B9DA4));
-
-Widget _icon(IconData icon) => Container(
-  width: 42,
-  height: 42,
-  alignment: Alignment.center,
-  decoration: BoxDecoration(
-    color: const Color(0xFF1A1C21),
-    borderRadius: BorderRadius.circular(13),
-  ),
-  child: Icon(icon, size: 21, color: Colors.white70),
-);
-
-Widget _row(
-  IconData icon,
-  String title,
-  String subtitle, {
-  VoidCallback? onTap,
-}) => ListTile(
-  contentPadding: EdgeInsets.zero,
-  leading: _icon(icon),
-  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-  subtitle: Text(subtitle, style: _subtitle),
-  trailing: onTap == null
-      ? null
-      : const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E8E8E)),
-  onTap: onTap,
-);
-
-Widget _switch(
-  IconData icon,
-  String title,
-  String subtitle,
-  bool value,
-  ValueChanged<bool> onChanged,
-) => SwitchListTile(
-  contentPadding: EdgeInsets.zero,
-  secondary: _icon(icon),
-  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-  subtitle: Text(subtitle, style: _subtitle),
-  value: value,
-  onChanged: onChanged,
-);
-
-/// Sound quality, traffic saving and the fade between tracks.
 class PlaybackSection extends StatelessWidget {
   const PlaybackSection({super.key});
-
-  static String _fadeLabel(int seconds) =>
-      seconds == 0 ? 'Выключен' : '$seconds с';
-
   @override
   Widget build(BuildContext context) {
     final settings = PlaybackSettings.instance;
     return ListenableBuilder(
       listenable: settings,
-      builder: (context, _) => Column(
+      builder: (_, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _row(
-            Icons.high_quality_outlined,
-            'Качество звука',
-            settings.quality.label,
-            onTap: () => showOptionsSheet(
-              context,
-              title: 'Качество звука',
-              options: [
-                for (final quality in AudioQuality.values)
-                  SheetOption(
-                    quality.label,
-                    description: quality.description,
-                    selected: quality == settings.quality,
-                    onTap: () => settings.setQuality(quality),
-                  ),
-              ],
+          section('Качество звука'),
+          panel([
+            for (final item in AudioQuality.values)
+              line(
+                item.label,
+                note: item.description,
+                tap: () => settings.setQuality(item),
+                end: item == settings.quality
+                    ? const Icon(CupertinoIcons.check_mark, size: 20)
+                    : const SizedBox.shrink(),
+              ),
+          ]),
+          section('Мобильный интернет'),
+          panel([
+            toggle(
+              'Экономия трафика',
+              settings.dataSaver,
+              settings.setDataSaver,
+              note: 'Снижать качество в мобильной сети',
             ),
-          ),
-          _switch(
-            Icons.data_saver_on_rounded,
-            'Экономить мобильный трафик',
-            'В мобильной сети играть в низком качестве',
-            settings.dataSaver,
-            settings.setDataSaver,
-          ),
-          _row(
-            Icons.swap_horiz_rounded,
-            'Плавный переход',
-            _fadeLabel(settings.fadeSeconds),
-            onTap: () => showOptionsSheet(
-              context,
-              title: 'Плавный переход',
-              subtitle: 'Трек затихает в конце, следующий плавно нарастает',
-              options: [
-                for (final seconds in const [0, 3, 6, 9])
-                  SheetOption(
-                    _fadeLabel(seconds),
-                    selected: seconds == settings.fadeSeconds,
-                    onTap: () => settings.setFadeSeconds(seconds),
+          ]),
+          section('Переход между треками'),
+          panel([
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Text(
+                    settings.fadeSeconds == 0
+                        ? 'Выключен'
+                        : '${settings.fadeSeconds} сек',
+                    style: rowStyle,
                   ),
-              ],
+                  Slider(
+                    value: settings.fadeSeconds.toDouble(),
+                    min: 0,
+                    max: 12,
+                    divisions: 12,
+                    thumbColor: Colors.white,
+                    activeColor: Colors.white,
+                    onChanged: (v) => settings.setFadeSeconds(v.round()),
+                  ),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('0 сек', style: subtle),
+                      Text('12 сек', style: subtle),
+                    ],
+                  ),
+                ],
+              ),
             ),
+          ]),
+          gap,
+          const Text(
+            'Текущий трек плавно затихает, следующий набирает громкость.',
+            style: subtle,
           ),
         ],
       ),
@@ -111,83 +79,132 @@ class PlaybackSection extends StatelessWidget {
   }
 }
 
-/// Space taken by downloads, cleanup and the Wi-Fi auto-download.
-class OfflineSection extends StatelessWidget {
+class OfflineSection extends StatefulWidget {
   const OfflineSection({super.key});
+  @override
+  State<OfflineSection> createState() => _OfflineState();
+}
 
-  static String _size(int bytes) => bytes < 1024 * 1024 * 1024
-      ? '${(bytes / (1024 * 1024)).toStringAsFixed(0)} МБ'
-      : '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} ГБ';
+class _OfflineState extends State<OfflineSection> {
+  final player = PlayerController.instance;
+  final settings = PlaybackSettings.instance;
+  late Future<int> bytes = player.downloadedBytes();
+  late Set<String> files = _files();
+  Set<String> _files() => player.savedTracks
+      .map((t) => t.localAudioPath)
+      .whereType<String>()
+      .toSet();
+  @override
+  void initState() {
+    super.initState();
+    player.addListener(_changed);
+  }
 
-  Future<void> _confirm(
-    BuildContext context,
-    String title,
-    bool offlineOnly,
-  ) async {
-    final confirmed = await showFlowLySheet<bool>(
+  @override
+  void dispose() {
+    player.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final next = _files();
+    if (next.length == files.length && files.containsAll(next)) return;
+    setState(() {
+      files = next;
+      bytes = player.downloadedBytes();
+    });
+  }
+
+  Future<void> _confirm(bool offlineOnly) async {
+    final ok = await openDetail<bool>(
       context,
-      (sheetContext) => FlowLySheet(
-        title: title,
-        subtitle: 'Файлы будут удалены с телефона.',
-        actionLabel: 'Удалить',
-        onAction: () => Navigator.pop(sheetContext, true),
-        children: const [],
+      Builder(
+        builder: (ctx) => DetailPage('Удаление загрузок', [
+          intro(
+            offlineOnly
+                ? 'Удалить офлайн-рекомендации?'
+                : 'Удалить все загрузки?',
+            offlineOnly
+                ? 'Скачанные вручную треки останутся.'
+                : 'Аудиофайлы будут удалены с устройства.',
+          ),
+          primary('Отмена', () => Navigator.pop(ctx)),
+          gap,
+          primary('Удалить', () => Navigator.pop(ctx, true), outline: true),
+        ], art: Glass.download),
       ),
     );
-    if (confirmed == true) {
-      await PlayerController.instance.removeAllDownloads(
-        offlineOnly: offlineOnly,
-      );
+    if (ok == true && mounted) {
+      try {
+        await player.removeAllDownloads(offlineOnly: offlineOnly);
+      } catch (_) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Не удалось очистить загрузки')),
+          );
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final player = PlayerController.instance;
-    final settings = PlaybackSettings.instance;
-    return ListenableBuilder(
-      listenable: Listenable.merge([player, settings]),
-      builder: (context, _) {
-        final count = player.savedTracks
-            .map((track) => track.localAudioPath)
-            .whereType<String>()
-            .toSet()
-            .length;
-        return Column(
-          children: [
-            FutureBuilder<int>(
-              future: player.downloadedBytes(),
-              builder: (context, snapshot) => _row(
-                Icons.sd_storage_outlined,
-                'Занято',
-                '${_size(snapshot.data ?? 0)} · треков: $count',
-              ),
-            ),
-            _switch(
-              Icons.wifi_rounded,
-              'Автодокачка по Wi-Fi',
-              'Держать ${PlayerController.offlineBatch} рекомендаций офлайн',
-              settings.autoOffline,
-              (value) {
-                settings.setAutoOffline(value);
-                if (value) player.topUpOffline();
-              },
-            ),
-            _row(
-              Icons.cleaning_services_outlined,
-              'Очистить офлайн-рекомендации',
-              'Скачанные вручную останутся',
-              onTap: () => _confirm(context, 'Очистить рекомендации?', true),
-            ),
-            _row(
-              Icons.delete_outline_rounded,
-              'Удалить все загрузки',
-              'Освободить всё место',
-              onTap: () => _confirm(context, 'Удалить все загрузки?', false),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: settings,
+    builder: (_, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Память устройства',
+          textAlign: TextAlign.center,
+          style: heading,
+        ),
+        FutureBuilder<int>(
+          future: bytes,
+          builder: (_, s) {
+            final mb = (s.data ?? 0) / 1048576;
+            return intro(
+              !s.hasData
+                  ? '—'
+                  : mb >= 1024
+                  ? '${(mb / 1024).toStringAsFixed(1)} ГБ'
+                  : '${mb.round()} МБ',
+              'Скачано треков · ${files.length}',
+            );
+          },
+        ),
+        section('Загрузки'),
+        panel([
+          toggle(
+            'Только по Wi-Fi',
+            settings.wifiOnly,
+            (v) => settings.setOption('wifiOnly', v),
+            icon: CupertinoIcons.wifi,
+            note: 'Для автозагрузки рекомендаций',
+          ),
+          toggle(
+            'Автозагрузка',
+            settings.autoOffline,
+            (v) {
+              settings.setAutoOffline(v);
+              if (v) player.topUpOffline();
+            },
+            icon: CupertinoIcons.arrow_down_circle,
+            note: 'До ${PlayerController.offlineBatch} треков офлайн',
+          ),
+        ]),
+        gap,
+        panel([
+          line(
+            'Очистить офлайн-рекомендации',
+            icon: CupertinoIcons.sparkles,
+            tap: () => _confirm(true),
+          ),
+          line(
+            'Удалить все загрузки',
+            icon: CupertinoIcons.trash,
+            tap: () => _confirm(false),
+          ),
+        ]),
+      ],
+    ),
+  );
 }

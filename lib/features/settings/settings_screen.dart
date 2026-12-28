@@ -1,5 +1,6 @@
 import 'package:flowly/core/version.dart';
-import '../profile/listening_stats.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import '../auth/account_screen.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:async';
 
@@ -9,25 +10,26 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/api/flowly_api_service.dart';
 import '../../core/data/deezer/deezer_service.dart';
-import '../../core/settings/playback_settings.dart';
 import '../../core/data/metadata/track_metadata.dart';
-import '../../core/firebase/flowly_firebase.dart';
+
 import '../auth/auth_screen.dart';
 import '../player/player_controller.dart';
 import 'artist_grid.dart';
 import 'backup_section.dart';
-import 'excluded_tag_chips.dart';
+import 'detail.dart';
+import 'app_sections.dart';
+import '../auth/black_hole.dart';
 import 'playback_section.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.onBack});
+  final VoidCallback? onBack;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const _background = ui.canvas;
   static const _tagLabels = <String, String>{
     'ai': 'ИИ-треки',
     'hardstyle': 'Hardstyle',
@@ -50,10 +52,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _api = FlowLyApiService.instance;
   final _player = PlayerController.instance;
   final Set<String> _excludedTags = {};
-  final _revision = ValueNotifier<int>(0);
+
   final List<String> _preferredArtists = [];
   bool _loading = true;
   bool _saving = false;
+  bool _saveAgain = false;
+  bool _edited = false;
   String? _loadError;
 
   @override
@@ -66,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _player.removeListener(_syncArtists);
-    _revision.dispose();
+
     super.dispose();
   }
 
@@ -82,12 +86,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  @override
-  void setState(VoidCallback fn) {
-    super.setState(fn);
-    _revision.value++;
-  }
-
   Future<void> _loadPreferences() async {
     _preferredArtists
       ..clear()
@@ -99,14 +97,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (mounted)
         setState(() {
           _loading = false;
-          _loadError =
-              'Список любимых исполнителей сохранён на устройстве; синхронизация сервера недоступна';
+          _loadError = 'Настройки рекомендаций хранятся на устройстве.';
         });
       return;
     }
     try {
       final data = await _api.fetchDiscoveryPreferences();
       if (!mounted) return;
+      if (_edited) {
+        setState(() => _loading = false);
+        return;
+      }
       final remoteArtists = (data['preferred_artists'] as List? ?? const [])
           .whereType<String>()
           .toList(growable: false);
@@ -136,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ..clear()
             ..addAll(_player.favoriteArtists);
           _loadError =
-              'Не удалось синхронизировать настройки рекомендаций; локальный список сохранён';
+              'Не удалось синхронизировать рекомендации. Локальный список сохранён.';
         });
     }
   }
@@ -155,31 +156,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _savePreferences() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    await _player.setFavoriteArtists(_preferredArtists);
-    await _player.setExcludedTags(_excludedTags);
-    if (!_api.isConfigured) {
-      if (mounted) setState(() => _saving = false);
+    _edited = true;
+    if (_saving) {
+      _saveAgain = true;
       return;
     }
+    setState(() => _saving = true);
     try {
-      await _api.saveDiscoveryPreferences(
-        preferredArtists: List<String>.from(_preferredArtists),
-        excludedTags: _excludedTags.toList(),
-      );
+      do {
+        _saveAgain = false;
+        final artists = List.of(_preferredArtists);
+        final tags = _excludedTags.toList();
+        await _player.setFavoriteArtists(artists);
+        await _player.setExcludedTags(tags);
+        if (_api.isConfigured) {
+          try {
+            await _api.saveDiscoveryPreferences(
+              preferredArtists: artists,
+              excludedTags: tags,
+            );
+            if (mounted) setState(() => _loadError = null);
+          } catch (_) {
+            if (mounted)
+              setState(
+                () => _loadError =
+                    'Настройки рекомендаций сохранены на устройстве. Синхронизация пока недоступна.',
+              );
+          }
+        }
+      } while (_saveAgain && mounted);
+    } finally {
       if (mounted) setState(() => _saving = false);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Любимые исполнители сохранены на устройстве, но не удалось синхронизировать сервер',
-            ),
-          ),
-        );
-      }
     }
   }
 
@@ -194,314 +201,228 @@ class _SettingsScreenState extends State<SettingsScreen> {
     unawaited(_savePreferences());
   }
 
-  void _toggleTag(String tag, bool excluded) {
+  Future<void> _exclusions() async {
+    final draft = {..._excludedTags};
+    final result = await openDetail<bool>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, update) => DetailPage('Не рекомендовать', [
+          section('Исключения'),
+          const Text(
+            'Отмеченные категории не попадут в рекомендации.',
+            style: subtle,
+          ),
+          gap,
+          panel([
+            for (final e in _tagLabels.entries)
+              choice(
+                e.value,
+                draft.contains(e.key),
+                () => update(() {
+                  if (!draft.remove(e.key)) draft.add(e.key);
+                }),
+                icon: switch (e.key) {
+                  'ai' => CupertinoIcons.sparkles,
+                  'slowed' => CupertinoIcons.tortoise,
+                  'speed_up' => CupertinoIcons.hare,
+                  'nightcore' => CupertinoIcons.moon,
+                  'remix' || 'mashup' => CupertinoIcons.shuffle,
+                  'cover' || 'live' => CupertinoIcons.mic,
+                  'parody' => CupertinoIcons.smiley,
+                  'instrumental' || 'acoustic' => CupertinoIcons.music_note,
+                  'reverb' => CupertinoIcons.speaker_3,
+                  _ => CupertinoIcons.waveform,
+                },
+              ),
+          ]),
+          gap,
+          primary('Сохранить', () => Navigator.pop(ctx, true)),
+          TextButton(
+            onPressed: () => update(draft.clear),
+            child: const Text('Сбросить выбор'),
+          ),
+        ], art: Glass.exclude),
+      ),
+    );
+    if (result != true || !mounted) return;
     setState(() {
-      if (excluded) {
-        _excludedTags.add(tag);
-      } else {
-        _excludedTags.remove(tag);
-      }
+      _excludedTags
+        ..clear()
+        ..addAll(draft);
     });
-    unawaited(_savePreferences());
+    await _savePreferences();
   }
 
-  void _push(Widget page) => Navigator.of(context).push(
-    PageRouteBuilder<void>(
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-      pageBuilder: (_, __, ___) => page,
-    ),
-  );
+  void _page(String title, List<Widget> children, {Glass? art}) =>
+      openDetail<void>(context, DetailPage(title, children, art: art));
 
-  /// A sub-page that follows this screen's state: its content is built again
-  /// after every setState here.
-  void _openPage(String title, List<Widget> Function() children) => _push(
-    ValueListenableBuilder<int>(
-      valueListenable: _revision,
-      builder: (_, __, ___) => Scaffold(
-        backgroundColor: _background,
-        appBar: AppBar(backgroundColor: _background, title: Text(title)),
+  @override
+  Widget build(BuildContext context) {
+    final sections = [
+      accountGroup('Музыка', [
+        accountItem(
+          context,
+          CupertinoIcons.person_2,
+          'Рекомендации',
+          _chooseArtists,
+          detail: 'Любимые исполнители',
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.minus_circle,
+          'Не рекомендовать',
+          _exclusions,
+          detail: 'Исключения из рекомендаций',
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.chart_bar,
+          'Музыкальный профиль',
+          () =>
+              openDetail<void>(context, const YearRecapScreen(overview: true)),
+          detail: 'Итоги года',
+        ),
+      ]),
+      if (_saving || _loading) const LinearProgressIndicator(minHeight: 1),
+      if (_loadError != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          child: Text(_loadError!, style: ui.rowSubtitle),
+        ),
+      accountGroup('Плеер', [
+        accountItem(
+          context,
+          CupertinoIcons.waveform,
+          'Воспроизведение',
+          () => _page('Воспроизведение', const [
+            PlaybackSection(),
+          ], art: Glass.sound),
+          detail: 'Качество звука, трафик, плавный переход',
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.arrow_down_circle,
+          'Офлайн',
+          () => _page('Офлайн', const [OfflineSection()], art: Glass.download),
+          detail: 'Загрузки и память устройства',
+        ),
+      ]),
+      accountGroup('Приложение', [
+        accountItem(
+          context,
+          CupertinoIcons.bell,
+          'Уведомления',
+          () => _page('Уведомления', const [
+            NotificationsSection(),
+          ], art: Glass.bell),
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.paintbrush,
+          'Внешний вид',
+          () => _page('Внешний вид', const [AppearanceSection()]),
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.globe,
+          'Язык',
+          () => _page('Язык', [
+            section('Язык приложения'),
+            panel([
+              line('Русский', end: const Icon(CupertinoIcons.check_mark)),
+              for (final locale in ['English', 'Қазақша'])
+                line(locale, end: const Text('Скоро', style: subtle)),
+            ]),
+            gap,
+            const Text(
+              'Сейчас FlowLy доступен на русском языке.',
+              style: subtle,
+            ),
+          ], art: Glass.globe),
+          value: 'Русский',
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.archivebox,
+          'Резервная копия',
+          () => _page('Резервная копия', [
+            BackupSection(onRestored: _applyRestored),
+          ], art: Glass.box),
+          detail: 'Сохранение и восстановление библиотеки',
+        ),
+        accountItem(
+          context,
+          CupertinoIcons.info,
+          'О приложении',
+          () => _page('О приложении', [
+            const SizedBox(height: 242, child: BlackHole()),
+            intro('FlowLy', 'Версия $flowLyVersion'),
+            panel([
+              line(
+                'Что нового',
+                icon: CupertinoIcons.sparkles,
+                note:
+                    'Обновлённые настройки аккаунта, музыкальный профиль и выбор вида мини-плеера.',
+              ),
+              line(
+                'Конфиденциальность',
+                icon: CupertinoIcons.lock,
+                note:
+                    'Управление историей и скачивание данных доступны в настройках аккаунта.',
+              ),
+              line(
+                'Лицензии',
+                icon: CupertinoIcons.doc_text,
+                tap: () => openDetail<void>(
+                  context,
+                  const LicensePage(
+                    applicationName: 'FlowLy',
+                    applicationVersion: flowLyVersion,
+                  ),
+                ),
+              ),
+            ]),
+            gap,
+            const Text(
+              'Сделано с любовью к музыке',
+              style: subtle,
+              textAlign: TextAlign.center,
+            ),
+          ]),
+        ),
+      ]),
+    ];
+    return AuthScreen(
+      onBack: widget.onBack,
+      sections: sections,
+      guest: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          automaticallyImplyLeading: false,
+          title: const Text('Настройки', style: ui.pageHeading),
+        ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: children(),
+          key: const ValueKey('settings-list'),
+          padding: const EdgeInsets.only(bottom: 32),
+          children: [
+            accountGroup('Аккаунт', [
+              accountItem(context, CupertinoIcons.person, 'Аккаунт', () {
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute<void>(
+                    builder: (ctx) => AuthScreen(
+                      onAuthenticated: () => Navigator.of(ctx).pop(),
+                    ),
+                  ),
+                );
+              }, detail: 'Регистрация, вход и восстановление пароля'),
+            ], gap: 6),
+            ...sections,
+          ],
         ),
       ),
-    ),
-  );
-
-  List<Widget> _recommendationSettings() => [
-    ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const _SettingsIcon(Icons.person_search_rounded),
-      title: const Text('Любимые исполнители'),
-      subtitle: Text(
-        _preferredArtists.isEmpty
-            ? 'Выберите исполнителей для рекомендаций'
-            : _preferredArtists.join(', '),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: _chooseArtists,
-    ),
-    ..._syncState(),
-  ];
-
-  List<Widget> _exclusionSettings() => [
-    const Text(
-      'Отмеченное не попадёт в рекомендации.',
-      style: TextStyle(color: Color(0xFF9B9DA4)),
-    ),
-    const SizedBox(height: 12),
-    ExcludedTagChips(
-      labels: _tagLabels,
-      excluded: _excludedTags,
-      onChanged: _toggleTag,
-    ),
-    ..._syncState(),
-  ];
-
-  List<Widget> _syncState() => [
-    if (_loading) const LinearProgressIndicator(),
-    if (_loadError != null)
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(_loadError!, style: ui.rowSubtitle),
-      ),
-    if (_saving)
-      const Padding(
-        padding: EdgeInsets.only(top: 12),
-        child: LinearProgressIndicator(),
-      ),
-  ];
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _background,
-    appBar: AppBar(
-      backgroundColor: _background,
-      automaticallyImplyLeading: false,
-      title: const Text('Настройки', style: ui.pageHeading),
-    ),
-    body: ListView(
-      key: const ValueKey('settings-list'),
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      children: [
-        if (!ui.defaultStyle)
-          AnimatedBuilder(
-            animation: ListeningStats.instance,
-            builder: (_, child) {
-              final stats = ListeningStats.instance.total;
-              return Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: false ? ui.brand : ui.surfaceHigh,
-                  borderRadius: BorderRadius.circular(false ? 6 : 22),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      false ? 'МОЙ ПРОФИЛЬ' : 'Слушаю в FlowLy',
-                      style: TextStyle(
-                        color: false ? Colors.black : ui.secondary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      '${stats.seconds ~/ 60} мин',
-                      style: TextStyle(
-                        color: false ? Colors.black : Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      'Треков — ${stats.tracks.length}   •   Артистов — ${stats.artists.length}',
-                      style: TextStyle(
-                        color: false ? Colors.black : Colors.white70,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        const _SettingsSectionTitle('Аккаунт'),
-        _SettingsGroup([
-          _SettingsRow(
-            icon: Icons.person_outline_rounded,
-            title: 'Аккаунт',
-            subtitle: FlowLyFirebase.auth?.currentUser == null
-                ? 'Регистрация, вход и восстановление пароля'
-                : 'Личные данные, безопасность и синхронизация',
-            onTap: () async {
-              final guest = FlowLyFirebase.auth?.currentUser == null;
-              await Navigator.of(context, rootNavigator: guest).push(
-                PageRouteBuilder<void>(
-                  transitionDuration: Duration.zero,
-                  reverseTransitionDuration: Duration.zero,
-                  pageBuilder: (_, __, ___) => const AuthScreen(),
-                ),
-              );
-              if (mounted) setState(() {});
-            },
-          ),
-          _SettingsRow(
-            icon: Icons.star_outline_rounded,
-            title: 'Рекомендации',
-            subtitle: 'Любимые исполнители',
-            onTap: () => _openPage('Рекомендации', _recommendationSettings),
-          ),
-          _SettingsRow(
-            icon: Icons.block_rounded,
-            title: 'Не рекомендовать',
-            subtitle: 'Отмеченное не попадёт в рекомендации',
-            onTap: () => _openPage('Не рекомендовать', _exclusionSettings),
-          ),
-          _SettingsRow(
-            icon: Icons.insights_rounded,
-            title: 'Музыкальный профиль',
-            subtitle: 'Твои итоги года — в любое время',
-            onTap: () => Navigator.of(context, rootNavigator: true).push(
-              PageRouteBuilder<void>(
-                transitionDuration: Duration.zero,
-                reverseTransitionDuration: Duration.zero,
-                pageBuilder: (_, __, ___) => const YearRecapScreen(),
-              ),
-            ),
-          ),
-        ]),
-        const _SettingsSectionTitle('Плеер'),
-        _SettingsGroup([
-          _SettingsRow(
-            icon: Icons.music_note_rounded,
-            title: 'Воспроизведение',
-            subtitle: 'Качество звука, мобильный трафик, плавный переход',
-            onTap: () =>
-                _openPage('Воспроизведение', () => const [PlaybackSection()]),
-          ),
-          _SettingsRow(
-            icon: Icons.download_rounded,
-            title: 'Офлайн',
-            subtitle: 'Загрузка музыки и управление',
-            onTap: () => _openPage('Офлайн', () => const [OfflineSection()]),
-          ),
-        ]),
-        const _SettingsSectionTitle('Приложение'),
-        _SettingsGroup([
-          _SettingsRow(
-            icon: Icons.notifications_none_rounded,
-            title: 'Уведомления',
-            subtitle: 'Настройка уведомлений FlowLy',
-            onTap: () => _openPage(
-              'Уведомления',
-              () => const [
-                Text('Настройка появится после подключения сервера'),
-              ],
-            ),
-          ),
-          _SettingsRow(
-            icon: Icons.palette_outlined,
-            title: 'Внешний вид',
-            subtitle: 'Тема оформления приложения',
-            onTap: () =>
-                _openPage('Внешний вид', () => const [_AppearanceSection()]),
-          ),
-          const _SettingsRow(
-            icon: Icons.language_rounded,
-            title: 'Язык',
-            subtitle: 'Русский',
-          ),
-          _SettingsRow(
-            icon: Icons.backup_outlined,
-            title: 'Резервная копия',
-            subtitle: 'Сохранение и восстановление библиотеки',
-            onTap: () => _openPage(
-              'Резервная копия',
-              () => [BackupSection(onRestored: _applyRestored)],
-            ),
-          ),
-        ]),
-        const _SettingsSectionTitle('Информация'),
-        _SettingsGroup([
-          _SettingsRow(
-            icon: Icons.info_outline_rounded,
-            title: 'О приложении',
-            subtitle: 'Версия и информация о приложении',
-            onTap: () => _openPage(
-              'О приложении',
-              () => const [Text('FlowLy · $flowLyVersion · ${ui.target}')],
-            ),
-          ),
-        ]),
-      ],
-    ),
-  );
-}
-
-class _AppearanceSection extends StatelessWidget {
-  const _AppearanceSection();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: PlaybackSettings.instance,
-    builder: (context, _) => SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      secondary: const _SettingsIcon(Icons.gradient_rounded),
-      title: const Text('Заливка нижней панели'),
-      subtitle: const Text(
-        'Продолжить фон мини-плеера под значками навигации',
-        style: TextStyle(color: Color(0xFF9B9DA4)),
-      ),
-      value: PlaybackSettings.instance.barFill,
-      onChanged: PlaybackSettings.instance.setBarFill,
-    ),
-  );
-}
-
-class _SettingsIcon extends StatelessWidget {
-  const _SettingsIcon(this.icon);
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 42,
-    height: 42,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(
-      color: Color(0xFF23252B),
-      shape: BoxShape.circle,
-    ),
-    child: Icon(icon, size: 21, color: Colors.white70),
-  );
-}
-
-/// Rows of one section on a shared rounded card, divided by thin lines.
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup(this.rows);
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: ui.defaultStyle ? const Color(0xFF141519) : ui.surface,
-    borderRadius: BorderRadius.circular(20),
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0)
-            const Divider(
-              height: 1,
-              thickness: 1,
-              indent: 70,
-              color: Color(0xFF24262C),
-            ),
-          rows[i],
-        ],
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class ArtistPicker extends StatefulWidget {
@@ -512,8 +433,11 @@ class ArtistPicker extends StatefulWidget {
     PageRouteBuilder<List<String>>(
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
-      pageBuilder: (_, __, ___) =>
-          Scaffold(body: ArtistPicker(initial: initial)),
+      pageBuilder: (ctx, _, _) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: detailHeader(ctx, 'Рекомендации'),
+        body: ArtistPicker(initial: initial),
+      ),
     ),
   );
 
@@ -670,106 +594,57 @@ class _ArtistPickerState extends State<ArtistPicker> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Выбрано ${_selected.length} из 50',
-                        style: const TextStyle(color: Colors.white60),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                  ),
-                  onPressed: () => Navigator.pop(context, _selected),
-                  child: const Text('Готово'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+            if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+              Text(widget.title, style: heading),
+              smallGap,
+              Text('Выбрано ${_selected.length} из 50', style: subtle),
+              gap,
+            ],
             TextField(
               controller: _controller,
               onChanged: _search,
-              decoration: const InputDecoration(
-                hintText: 'Найти исполнителя',
-                prefixIcon: Icon(Icons.search_rounded),
-                filled: true,
-                fillColor: Color(0xFF1C1D24),
-                border: OutlineInputBorder(
-                  borderSide: BorderSide.none,
-                  borderRadius: BorderRadius.all(Radius.circular(32)),
-                ),
+              decoration: fieldStyle(
+                'Поиск исполнителей',
+                CupertinoIcons.search,
               ),
             ),
-            const SizedBox(height: 12),
+            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+              section(
+                _controller.text.isEmpty
+                    ? 'Популярные сейчас'
+                    : 'Результаты поиска',
+              ),
             if (_loading) const LinearProgressIndicator(),
             Expanded(
-              child: ArtistGrid(
-                artists: _controller.text.trim().isEmpty
-                    ? _suggestions
-                    : _results,
-                selected: _selected,
-                onTap: _toggle,
-              ),
+              child:
+                  !_loading &&
+                      (_controller.text.isEmpty ? _suggestions : _results)
+                          .isEmpty
+                  ? Center(
+                      child: Text(
+                        _controller.text.isEmpty
+                            ? 'Ищите исполнителей по имени'
+                            : 'Ничего не найдено',
+                        style: subtle,
+                      ),
+                    )
+                  : ArtistGrid(
+                      artists: _controller.text.trim().isEmpty
+                          ? _suggestions
+                          : _results,
+                      selected: _selected,
+                      onTap: _toggle,
+                    ),
             ),
+            smallGap,
+            primary(
+              _selected.isEmpty ? 'Готово' : 'Готово · ${_selected.length}',
+              () => Navigator.pop(context, _selected),
+            ),
+            smallGap,
           ],
         ),
       ),
     ),
-  );
-}
-
-class _SettingsSectionTitle extends StatelessWidget {
-  const _SettingsSectionTitle(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-    child: Text(title, style: ui.sectionHeading),
-  );
-}
-
-class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    onTap: onTap,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-    leading: _SettingsIcon(icon),
-    title: Text(title, style: ui.rowTitle),
-    subtitle: Text(subtitle, style: ui.rowSubtitle),
-    trailing: onTap == null
-        ? null
-        : const Icon(Icons.chevron_right_rounded, color: Color(0xFF8E8E8E)),
   );
 }

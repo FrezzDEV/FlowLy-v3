@@ -11,6 +11,8 @@ class _Factors extends Fake implements MultiFactor {
 
 class _Profile extends Fake implements User {
   @override
+  List<UserInfo> get providerData => [];
+  @override
   String get uid => 'demo';
   @override
   String? displayName = 'FrezzDEV';
@@ -57,7 +59,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(find.byType(TextFormField), 'Alex');
-      await tester.tap(find.text('Продолжить'));
+      await tester.tap(find.text('Сохранить'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(user.displayName, 'Alex');
@@ -67,6 +69,8 @@ void main() {
       await tester.tap(find.text('Удалить аккаунт'));
       await tester.pump();
       expect(find.text('Подтвердить вход'), findsOneWidget);
+      await tester.ensureVisible(find.text('Отмена'));
+      await tester.pump();
       await tester.tap(find.text('Отмена'));
       await tester.pump();
       expect(tester.takeException(), isNull);

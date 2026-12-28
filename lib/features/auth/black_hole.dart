@@ -1,3 +1,4 @@
+import '../../core/settings/playback_settings.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:math' as math;
@@ -20,10 +21,29 @@ class _BlackHoleState extends State<BlackHole>
 
   late final _streams = _Streams(_orbit);
 
+  bool _still = false;
+  @override
+  void initState() {
+    super.initState();
+    PlaybackSettings.instance.addListener(_motionChanged);
+  }
+
+  void _motionChanged() {
+    if (mounted) setState(_updateMotion);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    _updateMotion();
+  }
+
+  void _updateMotion() {
+    _still =
+        MediaQuery.disableAnimationsOf(context) ||
+        !PlaybackSettings.instance.particles ||
+        PlaybackSettings.instance.reduceMotion;
+    if (_still) {
       _orbit.stop();
     } else if (!_orbit.isAnimating) {
       _orbit.repeat();
@@ -32,6 +52,7 @@ class _BlackHoleState extends State<BlackHole>
 
   @override
   void dispose() {
+    PlaybackSettings.instance.removeListener(_motionChanged);
     _orbit.dispose();
     super.dispose();
   }
@@ -39,7 +60,7 @@ class _BlackHoleState extends State<BlackHole>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final still = MediaQuery.disableAnimationsOf(context);
+      final still = _still;
       // The source is square. Crop the empty sky on short forms without
       // stretching the horizon or clipping the lower photon ring.
       final side = math.min(box.maxWidth, box.maxHeight * 1.5);

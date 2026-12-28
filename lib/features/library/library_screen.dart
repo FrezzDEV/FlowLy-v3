@@ -1,3 +1,4 @@
+import '../artist/artist_photo.dart';
 import 'local_import.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/ui/library_gradients.dart';
@@ -475,7 +476,12 @@ class _LibraryRow extends StatelessWidget {
                   : 14,
             ),
           ),
-          child: networkImageUrl != null && networkImageUrl!.isNotEmpty
+          child: icon == Icons.person_rounded
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ArtistPhoto(title, networkImageUrl, size: 52),
+                )
+              : networkImageUrl != null && networkImageUrl!.isNotEmpty
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: Image.network(

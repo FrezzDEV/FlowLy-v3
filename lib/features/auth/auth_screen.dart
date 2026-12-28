@@ -10,7 +10,16 @@ import '../../core/firebase/flowly_firebase.dart';
 import '../../core/data/api/flowly_api_service.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key, this.onAuthenticated});
+  const AuthScreen({
+    super.key,
+    this.onAuthenticated,
+    this.guest,
+    this.sections = const [],
+    this.onBack,
+  });
+  final Widget? guest;
+  final List<Widget> sections;
+  final VoidCallback? onBack;
 
   final VoidCallback? onAuthenticated;
 
@@ -200,7 +209,8 @@ class _AuthScreenState extends State<AuthScreen> {
         _email.clear();
         _password.clear();
         _name.clear();
-        if (ModalRoute.of(context)?.isCurrent == true &&
+        if (widget.guest == null &&
+            ModalRoute.of(context)?.isCurrent == true &&
             Navigator.canPop(context)) {
           Navigator.pop(context);
         }
@@ -254,16 +264,19 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final auth = FlowLyFirebase.auth;
     if (auth == null)
-      return Scaffold(appBar: AppBar(), body: _buildFirebaseSetupNotice());
+      return widget.guest ??
+          Scaffold(appBar: AppBar(), body: _buildFirebaseSetupNotice());
     if (widget.onAuthenticated != null) return _entry(auth);
     return StreamBuilder<User?>(
       stream: auth.userChanges(),
       initialData: auth.currentUser,
       builder: (context, snapshot) {
         final user = snapshot.data;
-        if (user == null) return _entry(auth);
+        if (user == null) return widget.guest ?? _entry(auth);
         return AccountScreen(
           key: ValueKey(user.uid),
+          sections: widget.sections,
+          onBack: widget.onBack,
           user: user,
           googleCredential: _googleCredential,
           signOut: () => _signOut(auth),

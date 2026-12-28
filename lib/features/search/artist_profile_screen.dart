@@ -1,3 +1,4 @@
+import '../artist/artist_photo.dart';
 import '../links/flow_link.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -278,21 +279,11 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
               child: Column(
                 children: [
                   ClipOval(
-                    child: picture.isEmpty
-                        ? const SizedBox(
-                            width: 92,
-                            height: 92,
-                            child: ColoredBox(
-                              color: Color(0xFF252830),
-                              child: Icon(Icons.person_outline),
-                            ),
-                          )
-                        : CachedNetworkImage(
-                            imageUrl: picture,
-                            width: 92,
-                            height: 92,
-                            fit: BoxFit.cover,
-                          ),
+                    child: ArtistPhoto(
+                      item['name']?.toString() ?? '',
+                      picture,
+                      size: 92,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -329,17 +320,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (_picture.isEmpty)
-            const ColoredBox(
-              color: Color(0xFF24272D),
-              child: Icon(Icons.person, size: 96, color: Colors.white38),
-            )
-          else
-            CachedNetworkImage(
-              imageUrl: _picture,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-            ),
+          ArtistPhoto(_name, _picture, alignment: Alignment.topCenter),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

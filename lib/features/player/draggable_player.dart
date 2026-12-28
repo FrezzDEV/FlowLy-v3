@@ -43,11 +43,6 @@ class DraggableView extends StatefulWidget {
 class DraggableViewState extends State<DraggableView>
     with TickerProviderStateMixin {
   static const double _miniHeight = miniPlayerHeight;
-  static const double _miniMargin = false
-      ? 12
-      : false
-      ? 8
-      : 0;
   static const double _miniRadius = ui.defaultStyle ? miniPlayerRadius : 20;
   static const double _navBarHeight =
       ui.navHeight; // высота NavigationBar в app.dart
@@ -282,12 +277,17 @@ class DraggableViewState extends State<DraggableView>
           final artSize = lerpDouble(expandedArtSize, 48, lyricsT)!;
           final artTop = lerpDouble(expandedArtTop, safeTop + 12, lyricsT)!;
           final artLeft = lerpDouble(expandedArtLeft, 20, lyricsT)!;
-          final cardWidth = size.width - lerpDouble(_miniMargin * 2, 0, t)!;
+          final floating = PlaybackSettings.instance.floating;
+          final cardWidth = size.width - lerpDouble(floating ? 24 : 0, 0, t)!;
           final cardHeight = lerpDouble(_miniHeight, size.height, t)!;
-          final bottomMargin = lerpDouble(_navBarHeight + safeBottom, 0, t)!;
+          final bottomMargin = lerpDouble(
+            _navBarHeight + safeBottom + (floating ? 6 : 0),
+            0,
+            t,
+          )!;
           final radius = lerpDouble(_miniRadius, 0, t)!;
 
-          final joined = PlaybackSettings.instance.barFill;
+          final joined = PlaybackSettings.instance.joined;
           final unified = joined && t == 0;
           final background = unified
               ? Colors.transparent
@@ -328,7 +328,7 @@ class DraggableViewState extends State<DraggableView>
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: background,
-                    borderRadius: ui.defaultStyle
+                    borderRadius: !floating
                         ? BorderRadius.vertical(top: Radius.circular(radius))
                         : BorderRadius.circular(radius),
                   ),

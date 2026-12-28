@@ -1,4 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import '../artist/artist_photo.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/flowly_accent.dart';
@@ -64,10 +65,6 @@ class ArtistGrid extends StatelessWidget {
       final picture =
           '${item['picture_medium'] ?? item['picture_big'] ?? item['picture'] ?? ''}';
       final chosen = selected.contains(name);
-      const placeholder = ColoredBox(
-        color: Color(0xFF292C32),
-        child: Icon(Icons.person, color: Colors.white70, size: 34),
-      );
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => onTap(name),
@@ -87,17 +84,7 @@ class ArtistGrid extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ClipOval(
-                      child: picture.isEmpty
-                          ? placeholder
-                          : CachedNetworkImage(
-                              imageUrl: picture,
-                              fit: BoxFit.cover,
-                              memCacheWidth: 300,
-                              placeholder: (_, __) => placeholder,
-                              errorWidget: (_, __, ___) => placeholder,
-                            ),
-                    ),
+                    ClipOval(child: ArtistPhoto(name, picture)),
                     if (chosen)
                       Align(
                         alignment: Alignment.bottomRight,

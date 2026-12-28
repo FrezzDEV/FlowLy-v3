@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flowly/core/settings/playback_settings.dart';
 import 'package:flowly/features/player/track_backdrop.dart';
 import 'package:flowly/core/storage/library_store.dart';
@@ -259,7 +260,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byIcon(Icons.search_rounded),
+        matching: find.byIcon(CupertinoIcons.search),
       ),
     );
     await pumpUi(tester);
@@ -271,7 +272,7 @@ void main() {
 
     final settingsDestination = find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.byIcon(Icons.settings_rounded),
+      matching: find.byIcon(CupertinoIcons.gear_alt),
     );
     expect(settingsDestination, findsOneWidget);
     expect(
@@ -326,13 +327,16 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byIcon(Icons.settings_rounded),
+        matching: find.byIcon(CupertinoIcons.gear_alt),
       ),
     );
     await pumpUi(tester);
 
     expect(find.text('Аккаунт FlowLy'), findsNothing);
-    expect(find.text('О приложении'), findsNothing); // Only at the bottom.
+    expect(
+      find.text('О приложении').hitTestable(),
+      findsNothing,
+    ); // Only at the bottom.
 
     await tester.tap(find.text('Не рекомендовать'));
     await tester.pump();
@@ -533,7 +537,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.byType(CustomPaint),
+        matching: find.byIcon(CupertinoIcons.music_albums),
       ),
     );
     await pumpUi(tester);

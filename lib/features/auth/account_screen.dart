@@ -1,3 +1,4 @@
+import '../settings/detail.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,13 +18,28 @@ import 'black_hole.dart';
 
 part 'account_actions.dart';
 
+String? googlePhoto(User user) {
+  for (final profile in user.providerData) {
+    final url = profile.photoURL?.trim();
+    if (profile.providerId == 'google.com' &&
+        url != null &&
+        url.startsWith('https://'))
+      return url;
+  }
+  return null;
+}
+
 class AccountScreen extends StatefulWidget {
   const AccountScreen({
     super.key,
     required this.user,
     required this.googleCredential,
     required this.signOut,
+    this.sections = const [],
+    this.onBack,
   });
+  final List<Widget> sections;
+  final VoidCallback? onBack;
   final User user;
   final Future<AuthCredential> Function() googleCredential;
   final Future<void> Function() signOut;
@@ -125,7 +141,7 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Widget _hero() {
-    final url = user.photoURL;
+    final url = googlePhoto(user) ?? user.photoURL;
     final ImageProvider? photo = _avatar != null
         ? FileImage(_avatar!)
         : url != null && url.startsWith('https://')
@@ -258,118 +274,19 @@ class _AccountScreenState extends State<AccountScreen>
     child: Icon(CupertinoIcons.person, size: 33, color: Colors.white),
   );
 
-  Widget _group(String title, List<Widget> rows, {double gap = 19}) => Padding(
-    padding: EdgeInsets.fromLTRB(21, gap, 21, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: Color(0xff999999),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Material(
-          color: const Color(0xff0c0c0c),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: _border),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (final (i, row) in rows.indexed) ...[
-                if (i > 0)
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: _border,
-                    indent: 44,
-                    endIndent: 8,
-                  ),
-                row,
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-
   Widget _row(
     IconData icon,
     String label,
     Future<void> Function() action, {
     String? value,
     String? detail,
-  }) => InkWell(
-    onTap: () => _run(action),
-    child: ConstrainedBox(
-      constraints: BoxConstraints(minHeight: detail == null ? 48 : 55),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: const Color(0xffbbbbbb)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -.18,
-                      height: 1.24,
-                    ),
-                  ),
-                  if (detail != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      detail,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: _muted,
-                        letterSpacing: -.18,
-                        height: 1.2,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (value != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 5),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * .24,
-                  ),
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _muted, fontSize: 12),
-                  ),
-                ),
-              ),
-            const SizedBox(width: 10),
-            const Icon(
-              CupertinoIcons.chevron_right,
-              size: 13,
-              color: Colors.white38,
-            ),
-          ],
-        ),
-      ),
-    ),
+  }) => accountItem(
+    context,
+    icon,
+    label,
+    () => _run(action),
+    value: value,
+    detail: detail,
   );
 
   @override
@@ -393,7 +310,7 @@ class _AccountScreenState extends State<AccountScreen>
               side: const BorderSide(color: Colors.white24),
             ),
             icon: const Icon(CupertinoIcons.arrow_left, size: 20),
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
           ),
         ),
         title: const Text(
@@ -412,10 +329,11 @@ class _AccountScreenState extends State<AccountScreen>
             IgnorePointer(
               ignoring: _working,
               child: ListView(
+                key: const ValueKey('settings-list'),
                 padding: const EdgeInsets.only(bottom: 22),
                 children: [
                   _hero(),
-                  _group('Личные данные', [
+                  accountGroup('Личные данные', [
                     _row(
                       CupertinoIcons.person,
                       'Никнейм',
@@ -434,10 +352,11 @@ class _AccountScreenState extends State<AccountScreen>
                     ),
                     _row(CupertinoIcons.lock, 'Изменить пароль', _password),
                   ], gap: 10),
-                  _group('Безопасность', [
+                  ...widget.sections,
+                  accountGroup('Безопасность', [
                     _row(
                       CupertinoIcons.checkmark_shield,
-                      'Двухфакторная защита',
+                      'Двухфакторная аутентификация',
                       _protection,
                       value: _mfa == null
                           ? 'Подробнее'
@@ -451,17 +370,17 @@ class _AccountScreenState extends State<AccountScreen>
                       _providers,
                     ),
                     _row(
-                      Icons.devices_rounded,
+                      CupertinoIcons.device_desktop,
                       'Устройства и сеансы',
                       _devices,
                     ),
                   ], gap: 8),
-                  _group('Синхронизация', [
+                  accountGroup('Синхронизация', [
                     _row(
                       CupertinoIcons.cloud,
                       'Данные и история',
                       _data,
-                      detail: 'Плейлисты, треки, рекомендации',
+                      detail: 'Треки, исполнители, история',
                     ),
                     _row(
                       CupertinoIcons.arrow_2_circlepath,
@@ -469,19 +388,19 @@ class _AccountScreenState extends State<AccountScreen>
                       _sync,
                     ),
                   ], gap: 8),
-                  _group('Конфиденциальность', [
+                  accountGroup('Конфиденциальность', [
                     _row(
                       CupertinoIcons.arrow_down_to_line,
                       'Скачать свои данные',
                       _export,
                     ),
                     _row(
-                      CupertinoIcons.checkmark_shield,
+                      Icons.history_rounded,
                       'Управление историей',
                       _history,
                     ),
                   ]),
-                  _group('Поддержка проекта', [
+                  accountGroup('Поддержка проекта', [
                     _row(
                       CupertinoIcons.heart,
                       'Поддержать FlowLy',
@@ -489,8 +408,12 @@ class _AccountScreenState extends State<AccountScreen>
                       detail: 'Добровольный вклад в серверы',
                     ),
                   ]),
-                  _group('Управление аккаунтом', [
-                    _row(Icons.logout_rounded, 'Выйти из аккаунта', _logout),
+                  accountGroup('Управление аккаунтом', [
+                    _row(
+                      CupertinoIcons.arrow_right_square,
+                      'Выйти из аккаунта',
+                      _logout,
+                    ),
                     _row(
                       CupertinoIcons.trash,
                       'Удалить аккаунт',
@@ -519,3 +442,120 @@ class _AccountScreenState extends State<AccountScreen>
     );
   }
 }
+
+Widget accountGroup(String title, List<Widget> rows, {double gap = 19}) =>
+    Padding(
+      padding: EdgeInsets.fromLTRB(21, gap, 21, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Color(0xff999999),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Material(
+            color: const Color(0xff0c0c0c),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: _border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: _border,
+                      indent: 44,
+                      endIndent: 8,
+                    ),
+                  row,
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+Widget accountItem(
+  BuildContext context,
+  IconData icon,
+  String label,
+  VoidCallback? action, {
+  String? value,
+  String? detail,
+}) => InkWell(
+  onTap: action,
+  child: ConstrainedBox(
+    constraints: BoxConstraints(minHeight: detail == null ? 48 : 55),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: const Color(0xffbbbbbb)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.18,
+                    height: 1.24,
+                  ),
+                ),
+                if (detail != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: _muted,
+                      letterSpacing: -.18,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (value != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 5),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .24,
+                ),
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _muted, fontSize: 12),
+                ),
+              ),
+            ),
+          const SizedBox(width: 10),
+          if (action != null)
+            const Icon(
+              CupertinoIcons.chevron_right,
+              size: 13,
+              color: Colors.white38,
+            ),
+        ],
+      ),
+    ),
+  ),
+);

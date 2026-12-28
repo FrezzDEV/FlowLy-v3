@@ -1,3 +1,6 @@
+import '../artist/artist_photo.dart';
+import '../auth/black_hole.dart';
+import '../settings/detail.dart';
 import '../../core/data/deezer/deezer_service.dart';
 import '../player/player_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +36,9 @@ import 'profile_screen.dart' show listenedText, monthTitle;
 
 /// The listening of a year told as full-screen stories. Open at any time.
 class YearRecapScreen extends StatefulWidget {
-  const YearRecapScreen({super.key});
+  const YearRecapScreen({super.key, this.overview = false, this.startPage = 0});
+  final bool overview;
+  final int startPage;
 
   @override
   State<YearRecapScreen> createState() => _YearRecapScreenState();
@@ -46,7 +51,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ..addStatusListener((status) {
           if (status == AnimationStatus.completed) _step(1);
         });
-  ImageProvider? _portrait;
+  String? _artistName;
+  String? _portrait;
   ImageProvider? _cover;
 
   Future<void> _prepare() async {
@@ -67,6 +73,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     setState(() {});
     if (artists.isNotEmpty) {
       final name = artists.first.key;
+      _artistName = name;
       final artist = known
           .where((t) => t.artist == name && (t.artistImageUrl ?? '').isNotEmpty)
           .firstOrNull;
@@ -110,38 +117,37 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     try {
       final url = await resolve();
       if (!mounted || url == null || url.isEmpty) return;
+      if (portrait) {
+        setState(() => _portrait = url);
+        return;
+      }
       final image = NetworkImage(url);
       await precacheImage(image, context, onError: (_, __) {});
-      if (mounted)
-        setState(() {
-          if (portrait) {
-            _portrait = image;
-          } else {
-            _cover = image;
-          }
-        });
+      if (mounted) setState(() => _cover = image);
     } catch (_) {
       /* Offline stories still show the listening totals. */
     }
   }
 
-  Widget _art(bool portrait) {
-    final image = portrait ? _portrait : _cover;
+  Widget _art(bool portrait, {double size = 180}) {
+    final image = _cover;
     final fallback = ColoredBox(
       color: Colors.white12,
       child: Center(
         child: Icon(
           portrait ? Icons.person_rounded : Icons.music_note_rounded,
-          size: 80,
+          size: size * .45,
           color: Colors.white70,
         ),
       ),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(portrait ? 90 : 22),
+      borderRadius: BorderRadius.circular(portrait ? size / 2 : size * .14),
       child: SizedBox.square(
-        dimension: 180,
-        child: image == null
+        dimension: size,
+        child: portrait
+            ? ArtistPhoto(_artistName ?? '', _portrait, size: size)
+            : image == null
             ? fallback
             : Image(
                 image: image,
@@ -168,13 +174,14 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   @override
   void initState() {
     super.initState();
+    _page = widget.startPage;
     _prepare();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (widget.overview || MediaQuery.disableAnimationsOf(context)) {
       _timer.stop();
     } else if (!_timer.isAnimating) {
       _timer.forward();
@@ -253,6 +260,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       ListeningStats.instance.months,
       DateTime.now().year,
     );
+    if (widget.overview) return _overview(summary.year, summary.stats);
     final pages = _pages(summary.year, summary.stats, summary.bestMonth);
     _count = pages.length;
     final page = _page.clamp(0, _count - 1);
@@ -327,6 +335,145 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ),
       ),
     );
+  }
+
+  Widget _overview(int year, MonthStats stats) {
+    final artist = topOf(stats.artists, 1).firstOrNull;
+    final track = topOf(stats.tracks, 1).firstOrNull;
+    final monthly = ListeningStats.instance.months;
+    final values = [
+      for (int i = 1; i <= 12; i++)
+        monthly[monthKey(DateTime(year, i))]?.seconds ?? 0,
+    ];
+    final peak = values.fold(1, (max, v) => v > max ? v : max);
+    void stories([int start = 0]) =>
+        openDetail<void>(context, YearRecapScreen(startPage: start));
+    Widget leader(bool isArtist, String label, int? count, int index) =>
+        InkWell(
+          onTap: () => stories(index),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                _art(isArtist, size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isArtist ? 'Исполнитель года' : 'Трек года',
+                        style: subtle.copyWith(fontSize: 12),
+                      ),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: rowStyle,
+                      ),
+                      Text(
+                        'Прослушиваний · ${count ?? "—"}',
+                        style: subtle.copyWith(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+              ],
+            ),
+          ),
+        );
+    return DetailPage('Музыкальный профиль', [
+      Stack(
+        alignment: Alignment.bottomLeft,
+        children: [
+          const SizedBox(
+            height: 182,
+            width: double.infinity,
+            child: BlackHole(),
+          ),
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [Colors.transparent, Colors.black87],
+                ),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Мой год в музыке · $year', style: rowStyle),
+              Text(
+                '${stats.seconds ~/ 60} мин',
+                style: heading.copyWith(fontSize: 34),
+              ),
+            ],
+          ),
+        ],
+      ),
+      section('Лидеры года'),
+      panel([
+        if (artist != null)
+          leader(true, artist.key, stats.artistPlays[artist.key], 2),
+        if (track != null)
+          leader(
+            false,
+            track.key,
+            stats.trackPlays[track.key],
+            artist == null ? 2 : 3,
+          ),
+        if (artist == null && track == null)
+          line(
+            'Пока нет прослушиваний',
+            note: 'Включите музыку, чтобы увидеть своих лидеров.',
+          ),
+      ]),
+      section('По месяцам'),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (i, v) in values.indexed)
+            Expanded(
+              child: Semantics(
+                label:
+                    '${monthTitle(monthKey(DateTime(year, i + 1)))} · ${listenedText(v)}',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    children: [
+                      Container(
+                        height: 4 + 76 * v / peak,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              v == 0 ? Colors.white24 : Colors.white,
+                              Colors.white24,
+                            ],
+                          ),
+                        ),
+                      ),
+                      smallGap,
+                      Text(
+                        'ЯФМАМИИАСОНД'[i],
+                        style: subtle.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      gap,
+      primary('Смотреть итоги года', () => stories()),
+    ]);
   }
 
   List<Widget> _pages(int year, MonthStats stats, String? bestMonth) {

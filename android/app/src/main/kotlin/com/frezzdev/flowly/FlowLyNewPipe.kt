@@ -85,6 +85,16 @@ object FlowLyNewPipe {
         )
     }
 
+    fun artistPhoto(name: String): String? {
+        if (name.isBlank() || name.length > 180) return null
+        initialize()
+        val handler = ServiceList.YouTube.searchQHFactory.fromQuery(name, listOf("music_artists"), "")
+        val artist = SearchInfo.getInfo(ServiceList.YouTube, handler).relatedItems
+            .filterIsInstance<org.schabi.newpipe.extractor.channel.ChannelInfoItem>()
+            .firstOrNull { it.name.trim().equals(name, ignoreCase = true) }
+        return artist?.thumbnails?.maxByOrNull { it.height }?.url
+    }
+
     fun searchMusic(query: String): List<Map<String, Any>> {
         require(query.length in 1..300) { "Invalid query" }
         initialize()

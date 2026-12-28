@@ -1,3 +1,4 @@
+import '../artist/artist_photo.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:async';
 
@@ -679,39 +680,7 @@ class SearchScreenState extends State<SearchScreen> {
                               _openedArtist != null ? 40 : 10,
                             ),
                             child: _openedArtist != null
-                                ? CachedNetworkImage(
-                                    imageUrl:
-                                        (_openedArtist!['picture_big'] ??
-                                                _openedArtist!['picture_medium'] ??
-                                                _openedArtist!['picture'] ??
-                                                '')
-                                            .toString(),
-                                    width: 76,
-                                    height: 76,
-                                    fit: BoxFit.cover,
-                                    placeholder: (_, __) => const SizedBox(
-                                      width: 76,
-                                      height: 76,
-                                      child: ColoredBox(
-                                        color: Color(0xFF252830),
-                                        child: Icon(
-                                          Icons.person_outline,
-                                          size: 30,
-                                        ),
-                                      ),
-                                    ),
-                                    errorWidget: (_, __, ___) => const SizedBox(
-                                      width: 76,
-                                      height: 76,
-                                      child: ColoredBox(
-                                        color: Color(0xFF252830),
-                                        child: Icon(
-                                          Icons.person_outline,
-                                          size: 30,
-                                        ),
-                                      ),
-                                    ),
-                                  )
+                                ? ArtistPhoto.fromMap(_openedArtist!, 76)
                                 : CachedNetworkImage(
                                     imageUrl:
                                         (_openedAlbum!['cover_xl'] ??
@@ -829,49 +798,7 @@ class SearchScreenState extends State<SearchScreen> {
                                 child: ListTile(
                                   contentPadding: EdgeInsets.zero,
                                   leading: ClipOval(
-                                    child:
-                                        (artist['picture'] ?? '')
-                                            .toString()
-                                            .isEmpty
-                                        ? const SizedBox(
-                                            width: 48,
-                                            height: 48,
-                                            child: ColoredBox(
-                                              color: Color(0xFF252830),
-                                              child: Icon(
-                                                Icons.person_outline_rounded,
-                                                color: Colors.white70,
-                                              ),
-                                            ),
-                                          )
-                                        : CachedNetworkImage(
-                                            imageUrl: artist['picture']
-                                                .toString(),
-                                            width: 48,
-                                            height: 48,
-                                            fit: BoxFit.cover,
-                                            placeholder: (_, __) =>
-                                                const SizedBox(
-                                                  width: 48,
-                                                  height: 48,
-                                                  child: ColoredBox(
-                                                    color: Color(0xFF252830),
-                                                  ),
-                                                ),
-                                            errorWidget: (_, __, ___) =>
-                                                const SizedBox(
-                                                  width: 48,
-                                                  height: 48,
-                                                  child: ColoredBox(
-                                                    color: Color(0xFF252830),
-                                                    child: Icon(
-                                                      Icons
-                                                          .person_outline_rounded,
-                                                      color: Colors.white70,
-                                                    ),
-                                                  ),
-                                                ),
-                                          ),
+                                    child: ArtistPhoto.fromMap(artist, 48),
                                   ),
                                   title: Text(
                                     (artist['name'] ?? '').toString(),
@@ -991,51 +918,7 @@ class SearchScreenState extends State<SearchScreen> {
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: ClipOval(
-                              child:
-                                  (item['picture_medium'] ??
-                                              item['picture_big'] ??
-                                              item['picture'])
-                                          is String &&
-                                      (item['picture_medium'] ??
-                                              item['picture_big'] ??
-                                              item['picture'])
-                                          .toString()
-                                          .isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl:
-                                          (item['picture_medium'] ??
-                                                  item['picture_big'] ??
-                                                  item['picture'])
-                                              .toString(),
-                                      width: 52,
-                                      height: 52,
-                                      fit: BoxFit.cover,
-                                      placeholder: (_, __) => const SizedBox(
-                                        width: 52,
-                                        height: 52,
-                                        child: ColoredBox(
-                                          color: Color(0xFF252830),
-                                          child: Icon(Icons.person_outline),
-                                        ),
-                                      ),
-                                      errorWidget: (_, __, ___) =>
-                                          const SizedBox(
-                                            width: 52,
-                                            height: 52,
-                                            child: ColoredBox(
-                                              color: Color(0xFF252830),
-                                              child: Icon(Icons.person_outline),
-                                            ),
-                                          ),
-                                    )
-                                  : const SizedBox(
-                                      width: 52,
-                                      height: 52,
-                                      child: ColoredBox(
-                                        color: Color(0xFF252830),
-                                        child: Icon(Icons.person_outline),
-                                      ),
-                                    ),
+                              child: ArtistPhoto.fromMap(item, 52),
                             ),
                             title: Text((item['name'] ?? '').toString()),
                             subtitle: const Text(

@@ -8,6 +8,10 @@ import android.os.Looper
 import java.util.concurrent.Executors
 
 object FlowLyExtractorExecutor {
+    val portraits = java.util.concurrent.ThreadPoolExecutor(
+        2, 2, 20L, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.ArrayBlockingQueue<Runnable>(16)
+    ).apply { allowCoreThreadTimeOut(true) }
     val executor = Executors.newFixedThreadPool(2)
 }
 
@@ -17,6 +21,36 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frezzdev.flowly/newpipe")
             .setMethodCallHandler { call, result ->
+                if (call.method == "notificationSettings") {
+                    try {
+                        val intent = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:$packageName"))
+                        }
+                        startActivity(intent)
+                        result.success(null)
+                    } catch (_: Exception) {
+                        result.error("UNAVAILABLE", "Settings unavailable", null)
+                    }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "artistPhoto") {
+                    val name = call.argument<String>("name") ?: ""
+                    val started = android.os.SystemClock.elapsedRealtime()
+                    try {
+                        FlowLyExtractorExecutor.portraits.execute {
+                            val url = if (android.os.SystemClock.elapsedRealtime() - started > 10000) null
+                            else runCatching { FlowLyNewPipe.artistPhoto(name) }.getOrNull()
+                            Handler(Looper.getMainLooper()).post { result.success(url) }
+                        }
+                    } catch (_: java.util.concurrent.RejectedExecutionException) {
+                        result.success(null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "fetchPlaylist") {
                     val playlistId = call.argument<String>("playlistId") ?: ""
                     val limit = call.argument<Int>("limit") ?: 500
@@ -40,6 +74,12 @@ class MainActivity : AudioServiceActivity() {
                             Handler(Looper.getMainLooper()).post { result.error("NEWPIPE_SEARCH_FAILED", error.message ?: error.javaClass.name, null) }
                         }
                     }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "isWifi") {
+                    val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
+                    val caps = connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
+                    result.success(caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true)
                     return@setMethodCallHandler
                 }
                 if (call.method == "isMetered") {

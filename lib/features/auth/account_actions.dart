@@ -8,38 +8,134 @@ extension _AccountActions on _AccountScreenState {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<String?> _options(
+  Future<T?> _page<T>(
     String title,
-    String message,
-    List<String> choices,
-  ) async {
+    List<Widget> Function(BuildContext, StateSetter) body, {
+    Glass? art,
+  }) async {
     if (!mounted) return null;
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        backgroundColor: const Color(0xff151515),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
-        content: Text(
-          message,
-          style: const TextStyle(color: Colors.white70, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(choices.isEmpty ? 'Закрыть' : 'Отмена'),
-          ),
-          for (final choice in choices)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, choice),
-              child: Text(choice),
-            ),
-        ],
+    return openDetail<T>(
+      context,
+      StatefulBuilder(
+        builder: (ctx, update) =>
+            DetailPage(title, body(ctx, update), art: art),
       ),
     );
+  }
+
+  Future<File> _avatarFile() async {
+    final folder = await getApplicationSupportDirectory();
+    final key = base64Url.encode(utf8.encode(user.uid));
+    return File('${folder.path}/profile-$key.jpg');
+  }
+
+  Widget _portrait(File? local, double size) {
+    final url = googlePhoto(user) ?? user.photoURL;
+    final ImageProvider? image = local != null
+        ? FileImage(local)
+        : url != null && url.startsWith('https://')
+        ? NetworkImage(url)
+        : null;
+    final initial = Center(
+      child: Text(
+        name.characters.first.toUpperCase(),
+        style: TextStyle(fontSize: size * .42, fontWeight: FontWeight.w500),
+      ),
+    );
+    return Center(
+      child: Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white24),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xff424242), Color(0xff0c0c0c)],
+          ),
+        ),
+        child: ClipOval(
+          child: image == null
+              ? initial
+              : Image(
+                  image: image,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => initial,
+                ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changeAvatar() async {
+    File? preview = _avatar;
+    XFile? chosen;
+    final save = await _page<bool>(
+      'Фото профиля',
+      (ctx, update) => [
+        gap,
+        _portrait(preview, 188),
+        gap,
+        intro(
+          name,
+          preview != null
+              ? 'Фото с устройства'
+              : googlePhoto(user) != null
+              ? 'Фото из Google'
+              : 'По умолчанию',
+        ),
+        panel([
+          choice(
+            googlePhoto(user) != null ? 'Фото из Google' : 'По умолчанию',
+            preview == null,
+            () => update(() {
+              preview = null;
+              chosen = null;
+            }),
+            icon: CupertinoIcons.person_circle,
+          ),
+          line(
+            'Выбрать из галереи',
+            icon: CupertinoIcons.photo,
+            tap: () async {
+              try {
+                final result = await ImagePicker().pickImage(
+                  source: ImageSource.gallery,
+                  maxWidth: 640,
+                  maxHeight: 640,
+                  imageQuality: 90,
+                );
+                if (ctx.mounted && result != null)
+                  update(() {
+                    chosen = result;
+                    preview = File(result.path);
+                  });
+              } catch (_) {
+                _notice('Не удалось открыть галерею');
+              }
+            },
+          ),
+        ]),
+        gap,
+        const Text(
+          'Выбранное вручную фото останется на этом устройстве.',
+          style: subtle,
+        ),
+        gap,
+        primary('Сохранить', () => Navigator.pop(ctx, true)),
+      ],
+    );
+    if (save != true || !mounted || preview == _avatar) return;
+    final file = await _avatarFile();
+    if (chosen != null) {
+      await chosen!.saveTo(file.path);
+    } else if (await file.exists()) {
+      await file.delete();
+    }
+    await FileImage(file).evict();
+    if (mounted) _avatar = chosen == null ? null : file;
   }
 
   Future<String?> _input(
@@ -49,57 +145,42 @@ extension _AccountActions on _AccountScreenState {
     bool secret = false,
     String? explanation,
   }) async {
-    if (!mounted) return null;
     var value = initial;
     final key = GlobalKey<FormState>();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        backgroundColor: const Color(0xff151515),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
-        content: Form(
+    return _page<String>(
+      title,
+      (ctx, update) => [
+        gap,
+        _portrait(_avatar, 108),
+        gap,
+        section(secret ? 'Подтвердите вход' : 'Новый никнейм'),
+        Form(
           key: key,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (explanation != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(explanation),
-                ),
-              TextFormField(
-                initialValue: initial,
-                autofocus: true,
-                obscureText: secret,
-                enableSuggestions: !secret,
-                autocorrect: false,
-                maxLength: secret ? null : 64,
-                decoration: InputDecoration(labelText: hint),
-                onChanged: (v) => value = v,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Заполните поле' : null,
-              ),
-            ],
+          child: TextFormField(
+            initialValue: initial,
+            obscureText: secret,
+            enableSuggestions: !secret,
+            autocorrect: false,
+            maxLength: secret ? null : 64,
+            decoration: fieldStyle(
+              hint,
+              secret ? CupertinoIcons.lock : CupertinoIcons.person,
+            ),
+            onChanged: (v) => value = v,
+            validator: (v) => v == null || v.trim().isEmpty
+                ? 'Заполните поле'
+                : !secret && v.contains('@')
+                ? 'Введите никнейм без адреса почты'
+                : null,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (key.currentState!.validate())
-                Navigator.pop(ctx, secret ? value : value.trim());
-            },
-            child: Text(secret ? 'Подтвердить' : 'Продолжить'),
-          ),
-        ],
-      ),
+        if (explanation != null) Text(explanation, style: subtle),
+        gap,
+        primary(secret ? 'Подтвердить' : 'Сохранить', () {
+          if (key.currentState!.validate())
+            Navigator.pop(ctx, secret ? value : value.trim());
+        }),
+      ],
     );
   }
 
@@ -108,99 +189,135 @@ extension _AccountActions on _AccountScreenState {
       'Никнейм',
       'Имя',
       initial: user.displayName ?? '',
-      explanation: 'Это имя увидят другие слушатели при публикации плейлиста.',
+      explanation: 'Это имя увидят слушатели в опубликованных плейлистах.',
     );
-    if (result == null || result == user.displayName) return;
-    if (result.contains('@'))
-      throw const FormatException('Введите никнейм без адреса почты.');
+    if (result == null || result == user.displayName || !mounted) return;
     await user.updateDisplayName(result);
     _notice('Никнейм сохранён');
   }
 
-  Future<File> _avatarFile() async {
-    final folder = await getApplicationSupportDirectory();
-    final key = base64Url.encode(utf8.encode(user.uid));
-    return File('${folder.path}/profile-$key.jpg');
-  }
-
-  Future<void> _changeAvatar() async {
-    final choice = await _options(
-      'Фото профиля',
-      'Выбранное фото хранится только на этом устройстве.',
-      [if (_avatar != null) 'Сбросить фото', 'Выбрать фото'],
-    );
-    if (choice == null) return;
-    final file = await _avatarFile();
-    if (choice == 'Сбросить фото') {
-      await file.delete();
-      await FileImage(file).evict();
-      if (mounted) _avatar = null;
-      return;
-    }
-    final selected = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 640,
-      maxHeight: 640,
-      imageQuality: 90,
-    );
-    if (selected == null || !mounted) return;
-    await selected.saveTo(file.path);
-    await FileImage(file).evict();
-    if (mounted) _avatar = file;
-  }
-
   Future<void> _email() async {
-    await _reload();
-    if (!mounted) return;
-    final choice =
-        await _options('Электронная почта', user.email ?? 'Почта не указана', [
-          if (!user.emailVerified && user.email != null)
-            'Отправить подтверждение',
-          if (password) 'Изменить адрес',
-        ]);
-    if (choice == null) return;
-    if (choice == 'Изменить адрес') {
-      final address = await _input('Изменить адрес', 'Новая почта');
-      if (address == null || !mounted) return;
-      await user.verifyBeforeUpdateEmail(address);
-    } else {
+    final key = GlobalKey<FormState>();
+    var address = '';
+    final choice = await _page<String>(
+      'Электронная почта',
+      (ctx, update) => [
+        section('Текущий адрес'),
+        panel([
+          line(
+            user.email ?? 'Не указан',
+            icon: CupertinoIcons.envelope,
+            note: user.emailVerified ? 'Подтверждена' : 'Не подтверждена',
+          ),
+        ]),
+        if (password) ...[
+          section('Новый адрес'),
+          Form(
+            key: key,
+            child: TextFormField(
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              decoration: fieldStyle('Введите почту', CupertinoIcons.at),
+              onChanged: (v) => address = v.trim(),
+              validator: (_) => !address.contains('@') || address == user.email
+                  ? 'Укажите новый адрес'
+                  : null,
+            ),
+          ),
+          gap,
+          const Text(
+            'На новый адрес придёт письмо со ссылкой для подтверждения.',
+            style: subtle,
+          ),
+          gap,
+          primary('Отправить ссылку', () {
+            if (key.currentState!.validate()) Navigator.pop(ctx, address);
+          }),
+        ] else ...[
+          gap,
+          const Text('Адресом управляет провайдер входа.', style: subtle),
+        ],
+        if (!user.emailVerified && user.email != null)
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: const Text('Подтвердить текущую почту'),
+          ),
+      ],
+      art: Glass.mail,
+    );
+    if (choice == null || !mounted) return;
+    if (choice.isEmpty) {
       await user.sendEmailVerification();
+    } else {
+      await user.verifyBeforeUpdateEmail(choice);
     }
     _notice('Перейдите по ссылке в письме для подтверждения.');
   }
 
   Future<void> _password() async {
-    if (!password || user.email == null) {
-      await _options(
-        'Изменить пароль',
-        'Вход выполняется через внешний аккаунт. Изменить пароль можно у провайдера входа.',
-        [],
-      );
-      return;
-    }
-    final choice = await _options(
+    final canReset = password && user.email != null;
+    final ok = await _page<bool>(
       'Изменить пароль',
-      'Отправить ссылку для смены пароля на ${user.email}?',
-      ['Отправить'],
+      (ctx, _) => [
+        section(canReset ? 'Сброс пароля' : 'Пароль аккаунта'),
+        Text(
+          canReset
+              ? 'Мы отправим ссылку для смены пароля на вашу почту.'
+              : 'Пароль можно изменить в настройках сервиса, через который вы вошли.',
+          style: subtle,
+        ),
+        gap,
+        panel([line(user.email ?? name, icon: CupertinoIcons.envelope)]),
+        gap,
+        if (canReset) ...[
+          primary('Отправить письмо', () => Navigator.pop(ctx, true)),
+          gap,
+          const Text('Если письма нет, проверьте папку «Спам».', style: subtle),
+        ],
+      ],
+      art: Glass.lock,
     );
-    if (choice == null || !mounted) return;
+    if (ok != true || !mounted) return;
     await FlowLyFirebase.auth!.sendPasswordResetEmail(email: user.email!);
     _notice('Ссылка отправлена на почту');
   }
 
   Future<void> _providers() async {
-    final methods = user.providerData.map(
-      (p) => switch (p.providerId) {
-        'password' => 'Почта и пароль',
-        'google.com' => 'Google',
-        'apple.com' => 'Apple',
-        _ => p.providerId,
-      },
+    final link = await _page<bool>(
+      'Подключённые аккаунты',
+      (ctx, _) => [
+        section('Способы входа'),
+        panel([
+          for (final p in user.providerData)
+            line(
+              switch (p.providerId) {
+                'password' => 'Электронная почта',
+                'google.com' => 'Google',
+                'apple.com' => 'Apple',
+                _ => p.providerId,
+              },
+              note: p.email,
+              icon: p.providerId == 'password'
+                  ? CupertinoIcons.envelope
+                  : CupertinoIcons.link,
+              end: const Icon(CupertinoIcons.check_mark),
+            ),
+          if (!google)
+            line(
+              'Подключить Google',
+              icon: CupertinoIcons.plus_circle,
+              tap: () => Navigator.pop(ctx, true),
+            ),
+        ]),
+        gap,
+        const Text(
+          'Все способы входа открывают один аккаунт FlowLy.',
+          style: subtle,
+        ),
+      ],
+      art: Glass.link,
     );
-    final choice = await _options('Подключённые аккаунты', methods.join('\n'), [
-      if (!google) 'Подключить Google',
-    ]);
-    if (choice == null || !mounted) return;
+    if (link != true || !mounted) return;
     final credential = await widget.googleCredential();
     if (!mounted) return;
     await user.linkWithCredential(credential);
@@ -208,68 +325,263 @@ extension _AccountActions on _AccountScreenState {
   }
 
   Future<void> _protection() async {
-    await _checkProtection();
-    await _options(
-      'Двухфакторная защита',
-      _mfa == true
-          ? 'В Firebase подключён второй фактор.'
-          : '${_mfa == false ? "Второй фактор не подключён." : "Не удалось проверить статус второго фактора."} Настройка через FlowLy пока недоступна. Для входа через Google можно включить двухэтапную аутентификацию в настройках Google.',
-      [],
+    await _page<void>(
+      'Двухфакторная аутентификация',
+      (ctx, _) => [
+        intro(
+          _mfa == true
+              ? 'Аутентификация включена'
+              : _mfa == false
+              ? 'Аутентификация выключена'
+              : 'Статус недоступен',
+          'Второй фактор помогает защитить аккаунт при входе.',
+        ),
+        panel([
+          line(
+            'Второй фактор FlowLy',
+            icon: CupertinoIcons.lock_shield,
+            note: 'Настройка в приложении пока недоступна.',
+          ),
+          if (google)
+            line(
+              'Аккаунт Google',
+              icon: CupertinoIcons.link,
+              note:
+                  'Включите двухэтапную аутентификацию в разделе «Безопасность» аккаунта Google.',
+            ),
+        ]),
+      ],
+      art: Glass.shield,
     );
   }
 
   Future<void> _devices() async {
     final last = user.metadata.lastSignInTime?.toLocal();
-    final when = last == null
-        ? ''
-        : '\nПоследний вход в аккаунт — ${last.day}.${last.month}.${last.year}';
-    final choice = await _options(
+    final ok = await _page<bool>(
       'Устройства и сеансы',
-      'Это устройство · ${Platform.isAndroid ? "Android" : Platform.operatingSystem} · FlowLy $flowLyVersion$when\n\nСписок других устройств пока недоступен.',
-      ['Выйти на этом устройстве'],
+      (ctx, _) => [
+        section('Это устройство'),
+        panel([
+          line(
+            Platform.isAndroid ? 'Android' : Platform.operatingSystem,
+            icon: CupertinoIcons.device_phone_portrait,
+            note: 'FlowLy $flowLyVersion',
+            end: const Icon(CupertinoIcons.check_mark),
+          ),
+          if (last != null)
+            line(
+              'Последний вход в аккаунт',
+              icon: CupertinoIcons.clock,
+              note: '${last.day}.${last.month}.${last.year}',
+            ),
+        ]),
+        section('Другие устройства'),
+        const Text('Список других сеансов пока недоступен.', style: subtle),
+        gap,
+        primary(
+          'Выйти на этом устройстве',
+          () => Navigator.pop(ctx, true),
+          outline: true,
+        ),
+      ],
+      art: Glass.devices,
     );
-    if (choice != null && mounted) await widget.signOut();
+    if (ok == true && mounted) await _logout();
   }
 
   Future<void> _sync() async {
     final library = AccountLibrary.instance;
-    await library.refresh();
-    _notice(
-      library.status.value.isEmpty
-          ? 'Синхронизация пока недоступна'
-          : library.status.value,
+    final operation = library.refresh();
+    await _page<void>(
+      'Синхронизация',
+      (ctx, _) => [
+        FutureBuilder<void>(
+          future: operation,
+          builder: (_, snapshot) => ValueListenableBuilder<String>(
+            valueListenable: library.status,
+            builder: (_, status, _) {
+              final busy =
+                  snapshot.connectionState != ConnectionState.done ||
+                  status == 'Синхронизация…';
+              final done = !busy && status == 'Библиотека синхронизирована';
+              final icon = busy
+                  ? CupertinoIcons.clock
+                  : done
+                  ? CupertinoIcons.check_mark_circled
+                  : CupertinoIcons.exclamationmark_circle;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  gap,
+                  Center(
+                    child: SizedBox.square(
+                      dimension: 154,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        fit: StackFit.expand,
+                        children: [
+                          CircularProgressIndicator(
+                            value: busy ? null : 1,
+                            color: done || busy ? Colors.white : Colors.white24,
+                            backgroundColor: Colors.white12,
+                            strokeWidth: 6,
+                          ),
+                          Icon(
+                            busy ? CupertinoIcons.arrow_2_circlepath : icon,
+                            size: 54,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  gap,
+                  gap,
+                  intro(
+                    busy
+                        ? 'Обновляем медиатеку'
+                        : status.isEmpty
+                        ? 'Синхронизация недоступна'
+                        : status,
+                    '',
+                  ),
+                  panel([
+                    for (final label in [
+                      'Любимые треки',
+                      'Исполнители',
+                      'Недавние треки',
+                    ])
+                      line(label, end: Icon(icon, size: 20)),
+                  ]),
+                ],
+              );
+            },
+          ),
+        ),
+        gap,
+        primary('Вернуться в аккаунт', () => Navigator.pop(ctx), outline: true),
+      ],
     );
   }
 
   Future<void> _data() async {
-    final status = AccountLibrary.instance.status.value;
-    final choice = await _options(
+    final p = PlayerController.instance;
+    final ok = await _page<bool>(
       'Данные и история',
-      'В аккаунте сохраняются избранные треки из каталога, любимые исполнители и до 20 недавних треков.\n\nЛичные плейлисты, настройки рекомендаций и файлы хранятся на телефоне. Сохранить их список можно через «Скачать свои данные».\n\n$status',
-      ['Синхронизировать сейчас'],
+      (ctx, _) => [
+        section('В аккаунте'),
+        panel([
+          line(
+            'Любимые треки',
+            icon: CupertinoIcons.heart,
+            end: Text(
+              '${p.playlistById(PlayerController.favoritesPlaylistId)?.tracks.length ?? 0}',
+            ),
+          ),
+          line(
+            'Исполнители',
+            icon: CupertinoIcons.person,
+            end: Text('${p.favoriteArtists.length}'),
+          ),
+          line(
+            'Недавние треки',
+            icon: CupertinoIcons.clock,
+            end: Text('${p.recentlyPlayed.length}'),
+          ),
+        ]),
+        section('На этом устройстве'),
+        panel([
+          line('Личные плейлисты', icon: CupertinoIcons.music_note_list),
+          line('Рекомендации', icon: CupertinoIcons.sparkles),
+        ]),
+        gap,
+        const Text(
+          'Синхронизируются треки из каталога и до 20 недавних прослушиваний.',
+          style: subtle,
+        ),
+        gap,
+        primary('Синхронизировать сейчас', () => Navigator.pop(ctx, true)),
+      ],
+      art: Glass.cloud,
     );
-    if (choice != null && mounted) await _sync();
+    if (ok == true && mounted) await _sync();
   }
 
   Future<void> _export() async {
-    final ok = await _options(
+    final included = {0, 1, 2, 3};
+    const labels = [
+      'Профиль',
+      'Треки и исполнители',
+      'Плейлисты',
+      'История прослушиваний',
+    ];
+    const icons = [
+      CupertinoIcons.person,
+      CupertinoIcons.heart,
+      CupertinoIcons.music_note_list,
+      CupertinoIcons.clock,
+    ];
+    final ok = await _page<bool>(
       'Скачать свои данные',
-      'В JSON-файл войдут имя, почта, библиотека и история на этом устройстве. Сохраните его в личную папку.',
-      ['Создать файл'],
+      (ctx, update) => [
+        section('Что включить в файл'),
+        const Text('Выберите данные для экспорта в JSON.', style: subtle),
+        gap,
+        panel([
+          for (final (i, title) in labels.indexed)
+            choice(
+              title,
+              included.contains(i),
+              () => update(() {
+                if (!included.remove(i)) included.add(i);
+              }),
+              icon: icons[i],
+            ),
+        ]),
+        gap,
+        const Text(
+          'Аудиофайлы не входят в экспорт. Сохраните файл в личную папку.',
+          style: subtle,
+        ),
+        gap,
+        primary(
+          'Скачать файл',
+          included.isEmpty ? null : () => Navigator.pop(ctx, true),
+        ),
+      ],
+      art: Glass.file,
     );
-    if (ok == null || !mounted) return;
-    final player = PlayerController.instance;
-    await ListeningStats.instance.load();
+    if (ok != true || !mounted) return;
+    final p = PlayerController.instance;
+    if (included.contains(3)) await ListeningStats.instance.load();
+    final backup = jsonDecode(p.exportBackup()) as Map<String, dynamic>;
+    final lists = (backup['playlists'] as List).whereType<Map>();
     final data = {
-      ...jsonDecode(player.exportBackup()) as Map<String, dynamic>,
-      'profile': {'nickname': user.displayName, 'email': user.email},
-      'recent': player.recentlyPlayed
-          .map((t) => {'title': t.title, 'artist': t.artist})
-          .toList(),
-      'queries': player.recentSearchQueries,
-      'listening': {
-        for (final e in ListeningStats.instance.months.entries)
-          e.key: e.value.toJson(),
+      if (included.contains(0))
+        'profile': {'nickname': user.displayName, 'email': user.email},
+      if (included.contains(1)) ...{
+        'favoriteArtists': backup['favoriteArtists'],
+        'favorites':
+            lists
+                .where(
+                  (item) => item['id'] == PlayerController.favoritesPlaylistId,
+                )
+                .firstOrNull?['tracks'] ??
+            [],
+        'excludedTags': backup['excludedTags'],
+      },
+      if (included.contains(2))
+        'playlists': lists
+            .where((item) => item['id'] != PlayerController.favoritesPlaylistId)
+            .toList(),
+      if (included.contains(3)) ...{
+        'recent': p.recentlyPlayed
+            .map((t) => {'title': t.title, 'artist': t.artist})
+            .toList(),
+        'queries': p.recentSearchQueries,
+        'listening': {
+          for (final e in ListeningStats.instance.months.entries)
+            e.key: e.value.toJson(),
+        },
       },
     };
     if (!mounted) return;
@@ -287,59 +599,151 @@ extension _AccountActions on _AccountScreenState {
   }
 
   Future<void> _history() async {
-    final choice = await _options(
+    final p = PlayerController.instance;
+    var recent = false, search = false, confirm = false;
+    final ok = await _page<bool>(
       'Управление историей',
-      'Что очистить? Статистика за год и избранное сохранятся.',
-      ['Историю поиска', 'Недавние треки'],
+      (ctx, update) => [
+        section(confirm ? 'Подтвердите очистку' : 'Что очистить'),
+        panel([
+          choice(
+            'История прослушиваний',
+            recent,
+            confirm ? null : () => update(() => recent = !recent),
+            icon: CupertinoIcons.music_note,
+            note:
+                'Недавние треки на устройстве и в аккаунте · ${p.recentlyPlayed.length}',
+          ),
+          choice(
+            'История поиска',
+            search,
+            confirm ? null : () => update(() => search = !search),
+            icon: CupertinoIcons.search,
+            note: 'Запросы, исполнители и треки на этом устройстве',
+          ),
+        ]),
+        gap,
+        const Text(
+          'Избранное, плейлисты и статистика за год сохранятся.',
+          style: subtle,
+        ),
+        gap,
+        primary(
+          confirm ? 'Очистить историю' : 'Очистить выбранное',
+          !recent && !search
+              ? null
+              : () {
+                  if (confirm) {
+                    Navigator.pop(ctx, true);
+                  } else {
+                    update(() => confirm = true);
+                  }
+                },
+        ),
+        if (confirm)
+          TextButton(
+            onPressed: () => update(() => confirm = false),
+            child: const Text('Отмена'),
+          ),
+      ],
+      art: Glass.history,
     );
-    if (choice == null || !mounted) return;
-    final search = choice == 'Историю поиска';
-    final ok = await _options(
-      'Очистить историю?',
-      search
-          ? 'Удалить запросы, исполнителей и треки из истории поиска на этом телефоне?'
-          : 'Удалить список недавних треков на этом телефоне и в аккаунте?',
-      ['Очистить'],
-    );
-    if (ok == null || !mounted) return;
-    if (search) {
-      await PlayerController.instance.clearSearchHistory();
-    } else {
+    if (ok != true || !mounted) return;
+    if (recent)
       await AccountLibrary.instance.clearAccountData(
         user.uid,
         deleteAccount: false,
       );
-    }
+    if (search) await p.clearSearchHistory();
     _notice('История очищена');
   }
 
   Future<void> _support() async {
-    await _options(
+    await _page<void>(
       'Поддержать FlowLy',
-      'Спасибо за поддержку! Приём взносов на серверы пока не открыт.',
-      [],
+      (ctx, _) => [
+        intro(
+          'Спасибо за поддержку!',
+          'Добровольные взносы помогут оплачивать серверы FlowLy.',
+        ),
+        panel([
+          line(
+            'Разовый взнос',
+            icon: CupertinoIcons.heart,
+            note: 'Приём взносов пока не открыт.',
+          ),
+        ]),
+      ],
+      art: Glass.heart,
     );
   }
 
   Future<void> _logout() async {
-    if (await _options(
-              'Выйти из аккаунта?',
-              'Синхронизация на этом устройстве остановится.',
-              ['Выйти'],
-            ) !=
-            null &&
-        mounted) {
-      await widget.signOut();
-    }
+    final ok = await _page<bool>(
+      'Выход из аккаунта',
+      (ctx, _) => [
+        gap,
+        gap,
+        _portrait(_avatar, 138),
+        gap,
+        intro(name, user.email ?? ''),
+        gap,
+        intro(
+          'Выйти на этом устройстве?',
+          'Синхронизация остановится. Сохранённые в аккаунте треки и исполнители будут доступны после входа.',
+        ),
+        gap,
+        primary('Остаться в аккаунте', () => Navigator.pop(ctx)),
+        gap,
+        primary('Выйти', () => Navigator.pop(ctx, true), outline: true),
+      ],
+    );
+    if (ok == true && mounted) await widget.signOut();
   }
 
   Future<void> _delete() async {
-    final ok = await _options(
-      'Удалить аккаунт?',
-      'Аккаунт Firebase, облачная библиотека и опубликованные плейлисты будут удалены навсегда. Личные плейлисты и скачанные файлы останутся на этом телефоне. Сначала подтвердите вход.',
-      ['Подтвердить вход'],
+    var confirmed = false;
+    final ok = await _page<bool>(
+      'Удаление аккаунта',
+      (ctx, update) => [
+        section('Это действие необратимо'),
+        const Text(
+          'Аккаунт, облачная библиотека и опубликованные плейлисты будут удалены навсегда. Личные плейлисты и скачанные файлы останутся на телефоне.',
+          style: subtle,
+        ),
+        gap,
+        panel([
+          line(
+            'Скачать свои данные',
+            icon: CupertinoIcons.arrow_down_to_line,
+            tap: () async {
+              try {
+                await _export();
+              } catch (_) {
+                _notice('Не удалось создать файл');
+              }
+            },
+          ),
+        ]),
+        gap,
+        choice(
+          'Я понимаю, что данные нельзя восстановить',
+          confirmed,
+          () => update(() => confirmed = !confirmed),
+        ),
+        gap,
+        primary(
+          'Подтвердить вход',
+          confirmed ? () => Navigator.pop(ctx, true) : null,
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Отмена'),
+        ),
+      ],
+      art: Glass.delete,
     );
-    if (ok == null || !mounted) return;
+    if (ok != true || !mounted) return;
     final target = user;
     final logout = widget.signOut;
     final avatar = _avatar;
@@ -365,12 +769,22 @@ extension _AccountActions on _AccountScreenState {
     if (!mounted) return;
     await target.reauthenticateWithCredential(credential);
     if (!mounted) return;
-    final finalChoice = await _options(
-      'Удалить навсегда?',
-      'Аккаунт «$name» нельзя будет восстановить.',
-      ['Удалить навсегда'],
+    final finalChoice = await _page<bool>(
+      'Удаление аккаунта',
+      (ctx, _) => [
+        intro('Удалить аккаунт «$name»?', 'Восстановить его не получится.'),
+        gap,
+        primary('Отмена', () => Navigator.pop(ctx)),
+        gap,
+        primary(
+          'Удалить навсегда',
+          () => Navigator.pop(ctx, true),
+          outline: true,
+        ),
+      ],
+      art: Glass.delete,
     );
-    if (finalChoice == null || !mounted) return;
+    if (finalChoice != true || !mounted) return;
     await AccountLibrary.instance.clearAccountData(
       target.uid,
       deleteAccount: true,
