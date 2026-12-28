@@ -1,3 +1,4 @@
+import 'package:flowly/features/settings/glass_art.dart';
 import 'package:flowly/app.dart';
 import 'package:flowly/core/firebase/flowly_firebase.dart';
 import 'package:flowly/features/player/draggable_player.dart';
@@ -97,6 +98,8 @@ void main() {
 
     await frame();
     expect(find.byType(AccountScreen), findsOneWidget);
+    expect(find.text('Подключённые аккаунты'), findsNothing);
+    expect(find.text('Синхронизировать сейчас'), findsNothing);
     final scroll = find
         .descendant(
           of: find.byKey(const ValueKey('settings-list')),
@@ -117,10 +120,8 @@ void main() {
       'Резервная копия',
       'О приложении',
       'Вход и безопасность',
-      'Подключённые аккаунты',
       'Устройства и сеансы',
       'Данные и история',
-      'Синхронизировать сейчас',
       'Скачать свои данные',
       'Управление историей',
       'Поддержать FlowLy',
@@ -144,6 +145,23 @@ void main() {
         'Выйти из аккаунта',
       ].contains(label))
         expect(find.byType(BlackHole), findsNothing);
+      if (label == 'Статистика' || label == 'О приложении') {
+        final bounds = tester.getRect(find.byType(BlackHole));
+        expect(bounds.left, 0);
+        expect(bounds.right, 320);
+        expect(bounds.height, greaterThanOrEqualTo(320 / 1.5));
+        expect(find.text('Лицензии'), findsNothing);
+      }
+      if (label == 'Устройства и сеансы') {
+        expect(tester.widget<GlassArt>(find.byType(GlassArt)).art, Glass.link);
+        expect(find.text('Способы входа'), findsOneWidget);
+        expect(find.text('Подключить Google'), findsOneWidget);
+        expect(find.text('Выйти на этом устройстве'), findsOneWidget);
+      }
+      if (label == 'Данные и история') {
+        expect(find.text('Синхронизировать сейчас'), findsNothing);
+        expect(find.byTooltip('Обновить данные'), findsOneWidget);
+      }
       if (label == 'Вход и безопасность') {
         for (final (tab, title) in [
           ('Пароль', 'Пароль аккаунта'),

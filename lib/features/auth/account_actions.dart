@@ -1,5 +1,7 @@
 part of 'account_screen.dart';
 
+enum _DeviceAction { connectGoogle, logout }
+
 extension _AccountActions on _AccountScreenState {
   void _notice(String text) {
     if (!mounted) return;
@@ -337,10 +339,26 @@ extension _AccountActions on _AccountScreenState {
     _notice('Перейдите по ссылке в письме для подтверждения.');
   }
 
-  Future<void> _providers() async {
-    final link = await _page<bool>(
-      'Подключённые аккаунты',
+  Future<void> _devices() async {
+    final last = user.metadata.lastSignInTime?.toLocal();
+    final action = await _page<_DeviceAction>(
+      'Устройства и сеансы',
       (ctx, _) => [
+        section('Это устройство'),
+        panel([
+          line(
+            Platform.isAndroid ? 'Android' : Platform.operatingSystem,
+            icon: CupertinoIcons.device_phone_portrait,
+            note: 'FlowLy $flowLyVersion',
+            end: const Icon(CupertinoIcons.check_mark),
+          ),
+          if (last != null)
+            line(
+              'Последний вход в аккаунт',
+              icon: CupertinoIcons.clock,
+              note: '${last.day}.${last.month}.${last.year}',
+            ),
+        ]),
         section('Способы входа'),
         panel([
           for (final p in user.providerData)
@@ -361,7 +379,7 @@ extension _AccountActions on _AccountScreenState {
             line(
               'Подключить Google',
               icon: CupertinoIcons.plus_circle,
-              tap: () => Navigator.pop(ctx, true),
+              tap: () => Navigator.pop(ctx, _DeviceAction.connectGoogle),
             ),
         ]),
         gap,
@@ -369,149 +387,84 @@ extension _AccountActions on _AccountScreenState {
           'Все способы входа открывают один аккаунт FlowLy.',
           style: subtle,
         ),
-      ],
-      art: Glass.link,
-    );
-    if (link != true || !mounted) return;
-    final credential = await widget.googleCredential();
-    if (!mounted) return;
-    await user.linkWithCredential(credential);
-    _notice('Google подключён');
-  }
-
-  Future<void> _devices() async {
-    final last = user.metadata.lastSignInTime?.toLocal();
-    final ok = await _page<bool>(
-      'Устройства и сеансы',
-      (ctx, _) => [
-        section('Это устройство'),
-        panel([
-          line(
-            Platform.isAndroid ? 'Android' : Platform.operatingSystem,
-            icon: CupertinoIcons.device_phone_portrait,
-            note: 'FlowLy $flowLyVersion',
-            end: const Icon(CupertinoIcons.check_mark),
-          ),
-          if (last != null)
-            line(
-              'Последний вход в аккаунт',
-              icon: CupertinoIcons.clock,
-              note: '${last.day}.${last.month}.${last.year}',
-            ),
-        ]),
         section('Другие устройства'),
         const Text('Список других сеансов пока недоступен.', style: subtle),
         gap,
         primary(
           'Выйти на этом устройстве',
-          () => Navigator.pop(ctx, true),
+          () => Navigator.pop(ctx, _DeviceAction.logout),
           outline: true,
         ),
       ],
-      art: Glass.devices,
+      art: Glass.link,
     );
-    if (ok == true && mounted) await _logout();
-  }
-
-  Future<void> _sync() async {
-    final library = AccountLibrary.instance;
-    final operation = library.refresh();
-    await _page<void>(
-      'Синхронизация',
-      (ctx, _) => [
-        FutureBuilder<void>(
-          future: operation,
-          builder: (_, snapshot) => ValueListenableBuilder<String>(
-            valueListenable: library.status,
-            builder: (_, status, _) {
-              final busy =
-                  snapshot.connectionState != ConnectionState.done ||
-                  status == 'Синхронизация…';
-              final done = !busy && status == 'Библиотека синхронизирована';
-              final icon = busy
-                  ? CupertinoIcons.clock
-                  : done
-                  ? CupertinoIcons.check_mark_circled
-                  : CupertinoIcons.exclamationmark_circle;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  gap,
-                  Center(
-                    child: SizedBox.square(
-                      dimension: 154,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        fit: StackFit.expand,
-                        children: [
-                          CircularProgressIndicator(
-                            value: busy ? null : 1,
-                            color: done || busy ? Colors.white : Colors.white24,
-                            backgroundColor: Colors.white12,
-                            strokeWidth: 6,
-                          ),
-                          Icon(
-                            busy ? CupertinoIcons.arrow_2_circlepath : icon,
-                            size: 54,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  gap,
-                  gap,
-                  intro(
-                    busy
-                        ? 'Обновляем медиатеку'
-                        : status.isEmpty
-                        ? 'Синхронизация недоступна'
-                        : status,
-                    '',
-                  ),
-                  panel([
-                    for (final label in [
-                      'Любимые треки',
-                      'Исполнители',
-                      'Недавние треки',
-                    ])
-                      line(label, end: Icon(icon, size: 20)),
-                  ]),
-                ],
-              );
-            },
-          ),
-        ),
-        gap,
-        primary('Вернуться в аккаунт', () => Navigator.pop(ctx), outline: true),
-      ],
-    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _DeviceAction.logout:
+        await _logout();
+      case _DeviceAction.connectGoogle:
+        final credential = await widget.googleCredential();
+        if (!mounted) return;
+        await user.linkWithCredential(credential);
+        _notice('Google подключён');
+    }
   }
 
   Future<void> _data() async {
     final p = PlayerController.instance;
-    final ok = await _page<bool>(
+    final library = AccountLibrary.instance;
+    await _page<void>(
       'Данные и история',
       (ctx, _) => [
-        section('В аккаунте'),
-        panel([
-          line(
-            'Любимые треки',
-            icon: CupertinoIcons.heart,
-            end: Text(
-              '${p.playlistById(PlayerController.favoritesPlaylistId)?.tracks.length ?? 0}',
-            ),
+        ValueListenableBuilder<String>(
+          valueListenable: library.status,
+          builder: (_, status, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              panel([
+                line(
+                  'Синхронизация',
+                  note: status.isEmpty
+                      ? 'Автоматически при изменениях'
+                      : status,
+                  end: status == 'Синхронизация…'
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : IconButton(
+                          tooltip: 'Обновить данные',
+                          onPressed: () => library.refresh(),
+                          icon: const Icon(CupertinoIcons.arrow_2_circlepath),
+                        ),
+                ),
+              ]),
+              section('В аккаунте'),
+              panel([
+                line(
+                  'Любимые треки',
+                  icon: CupertinoIcons.heart,
+                  end: Text(
+                    '${p.playlistById(PlayerController.favoritesPlaylistId)?.tracks.length ?? 0}',
+                  ),
+                ),
+                line(
+                  'Исполнители',
+                  icon: CupertinoIcons.person,
+                  end: Text('${p.favoriteArtists.length}'),
+                ),
+                line(
+                  'Недавние треки',
+                  icon: CupertinoIcons.clock,
+                  end: Text('${p.recentlyPlayed.length}'),
+                ),
+              ]),
+            ],
           ),
-          line(
-            'Исполнители',
-            icon: CupertinoIcons.person,
-            end: Text('${p.favoriteArtists.length}'),
-          ),
-          line(
-            'Недавние треки',
-            icon: CupertinoIcons.clock,
-            end: Text('${p.recentlyPlayed.length}'),
-          ),
-        ]),
+        ),
         section('На этом устройстве'),
         panel([
           line('Личные плейлисты', icon: CupertinoIcons.music_note_list),
@@ -522,12 +475,9 @@ extension _AccountActions on _AccountScreenState {
           'Синхронизируются треки из каталога и до 20 недавних прослушиваний.',
           style: subtle,
         ),
-        gap,
-        primary('Синхронизировать сейчас', () => Navigator.pop(ctx, true)),
       ],
       art: Glass.cloud,
     );
-    if (ok == true && mounted) await _sync();
   }
 
   Future<void> _export() async {

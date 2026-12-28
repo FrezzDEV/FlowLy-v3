@@ -383,97 +383,82 @@ class _YearRecapScreenState extends State<YearRecapScreen>
             ),
           ),
         );
-    return DetailPage('Статистика', [
-      Stack(
-        alignment: Alignment.bottomLeft,
-        children: [
-          const SizedBox(
-            height: 182,
-            width: double.infinity,
-            child: BlackHole(),
-          ),
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [Colors.transparent, Colors.black87],
-                ),
-              ),
+    return DetailPage(
+      'Статистика',
+      [
+        section('Лидеры года'),
+        panel([
+          if (artist != null)
+            leader(true, artist.key, stats.artistPlays[artist.key], 2),
+          if (track != null)
+            leader(
+              false,
+              track.key,
+              stats.trackPlays[track.key],
+              artist == null ? 2 : 3,
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Мой год в музыке · $year', style: rowStyle),
-              Text(
-                '${stats.seconds ~/ 60} мин',
-                style: heading.copyWith(fontSize: 34),
-              ),
-            ],
-          ),
-        ],
-      ),
-      section('Лидеры года'),
-      panel([
-        if (artist != null)
-          leader(true, artist.key, stats.artistPlays[artist.key], 2),
-        if (track != null)
-          leader(
-            false,
-            track.key,
-            stats.trackPlays[track.key],
-            artist == null ? 2 : 3,
-          ),
-        if (artist == null && track == null)
-          line(
-            'Пока нет прослушиваний',
-            note: 'Включите музыку, чтобы увидеть своих лидеров.',
-          ),
-      ]),
-      section('По месяцам'),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (i, v) in values.indexed)
-            Expanded(
-              child: Semantics(
-                label:
-                    '${monthTitle(monthKey(DateTime(year, i + 1)))} · ${listenedText(v)}',
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 4 + 76 * v / peak,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              v == 0 ? Colors.white24 : Colors.white,
-                              Colors.white24,
-                            ],
+          if (artist == null && track == null)
+            line(
+              'Пока нет прослушиваний',
+              note: 'Включите музыку, чтобы увидеть своих лидеров.',
+            ),
+        ]),
+        section('По месяцам'),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final (i, v) in values.indexed)
+              Expanded(
+                child: Semantics(
+                  label:
+                      '${monthTitle(monthKey(DateTime(year, i + 1)))} · ${listenedText(v)}',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Column(
+                      children: [
+                        Container(
+                          height: 4 + 76 * v / peak,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                v == 0 ? Colors.white24 : Colors.white,
+                                Colors.white24,
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                      smallGap,
-                      Text(
-                        'ЯФМАМИИАСОНД'[i],
-                        style: subtle.copyWith(fontSize: 11),
-                      ),
-                    ],
+                        smallGap,
+                        Text(
+                          'ЯФМАМИИАСОНД'[i],
+                          style: subtle.copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
+          ],
+        ),
+        gap,
+        primary('Смотреть итоги года', () => stories()),
+      ],
+      banner: BlackHoleBanner(
+        caption: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Мой год в музыке · $year', style: rowStyle),
+            Text(
+              '${stats.seconds ~/ 60} мин',
+              style: heading.copyWith(fontSize: 34),
             ),
-        ],
+          ],
+        ),
       ),
-      gap,
-      primary('Смотреть итоги года', () => stories()),
-    ]);
+    );
   }
 
   List<Widget> _pages(int year, MonthStats stats, String? bestMonth) {

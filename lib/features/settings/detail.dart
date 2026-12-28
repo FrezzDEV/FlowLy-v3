@@ -79,7 +79,14 @@ PreferredSizeWidget detailHeader(BuildContext context, String title) => AppBar(
 );
 
 class DetailPage extends StatelessWidget {
-  const DetailPage(this.title, this.children, {super.key, this.art});
+  const DetailPage(
+    this.title,
+    this.children, {
+    super.key,
+    this.art,
+    this.banner,
+  });
+  final Widget? banner;
   final String title;
   final List<Widget> children;
   final Glass? art;
@@ -92,12 +99,21 @@ class DetailPage extends StatelessWidget {
       child: SingleChildScrollView(
         key: ValueKey(title),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+        padding: EdgeInsets.only(top: banner == null ? 8 : 0, bottom: 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (art != null) ...[GlassArt(art!), gap],
-            ...children,
+            if (banner != null) banner!,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (art != null) ...[GlassArt(art!), gap],
+                  ...children,
+                ],
+              ),
+            ),
           ],
         ),
       ),

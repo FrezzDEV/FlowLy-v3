@@ -344,16 +344,7 @@ class _AccountScreenState extends State<AccountScreen>
                       _security,
                       detail: 'Почта, пароль и двухфакторная аутентификация',
                     ),
-                    _row(
-                      CupertinoIcons.link,
-                      'Подключённые аккаунты',
-                      _providers,
-                    ),
-                    _row(
-                      Icons.devices_rounded,
-                      'Устройства и сеансы',
-                      _devices,
-                    ),
+                    _row(CupertinoIcons.link, 'Устройства и сеансы', _devices),
                   ], gap: 8),
                   accountGroup('Синхронизация', [
                     _row(
@@ -361,11 +352,6 @@ class _AccountScreenState extends State<AccountScreen>
                       'Данные и история',
                       _data,
                       detail: 'Треки, исполнители, история',
-                    ),
-                    _row(
-                      CupertinoIcons.arrow_2_circlepath,
-                      'Синхронизировать сейчас',
-                      _sync,
                     ),
                   ], gap: 8),
                   accountGroup('Конфиденциальность', [

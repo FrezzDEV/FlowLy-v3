@@ -1,4 +1,6 @@
 import 'dart:math';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import '../../core/settings/playback_settings.dart';
@@ -12,7 +14,6 @@ enum Glass {
   box,
   shield,
   link,
-  devices,
   cloud,
   file,
   history,
@@ -37,10 +38,18 @@ class _GlassArtState extends State<GlassArt>
     duration: const Duration(seconds: 8),
   );
   final settings = PlaybackSettings.instance;
+  // Keep decorative work independent of 90/120 Hz device refresh rates.
+  final _frame = ValueNotifier<double>(0);
+  void _sample() {
+    const frames = 8 * 30;
+    _frame.value = (_phase.value * frames).floor() / frames;
+  }
+
   bool still = false;
   @override
   void initState() {
     super.initState();
+    _phase.addListener(_sample);
     settings.addListener(_motion);
   }
 
@@ -63,6 +72,7 @@ class _GlassArtState extends State<GlassArt>
   void dispose() {
     settings.removeListener(_motion);
     _phase.dispose();
+    _frame.dispose();
     super.dispose();
   }
 
@@ -75,9 +85,18 @@ class _GlassArtState extends State<GlassArt>
       child: AspectRatio(
         aspectRatio: 340 / 216,
         child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _GlassPainter(widget.art, _phase),
-            willChange: _phase.isAnimating,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (widget.art == Glass.delete)
+                const RepaintBoundary(
+                  child: CustomPaint(painter: _Portrait(), isComplex: true),
+                ),
+              CustomPaint(
+                painter: _GlassPainter(widget.art, _frame),
+                willChange: true,
+              ),
+            ],
           ),
         ),
       ),
@@ -98,7 +117,7 @@ Path _rect(double x, double y, double w, double h, double r) => Path()
 class _GlassPainter extends CustomPainter {
   _GlassPainter(this.art, this.phase) : super(repaint: phase);
   final Glass art;
-  final Animation<double> phase;
+  final ValueListenable<double> phase;
   @override
   bool shouldRepaint(_GlassPainter old) => old.art != art || old.phase != phase;
   @override
@@ -209,8 +228,7 @@ class _Scene {
     c.save();
     c.translate(0, 10);
     final tilt = switch (art) {
-      Glass.box || Glass.devices => -.15,
-      Glass.bell => -.05,
+      Glass.box => -.15,
       Glass.lock || Glass.link => -.46,
       _ => -.34,
     };
@@ -291,17 +309,17 @@ class _Scene {
   }
 
   void paint() {
-    c.translate(0, 2.6 * sin(2 * t));
+    if (art != Glass.delete && art != Glass.sound)
+      c.translate(0, 2.6 * sin(2 * t));
     final waves =
-        art == Glass.mail ||
-        art == Glass.download ||
-        art == Glass.sound ||
-        art == Glass.exclude;
-    if (waves) {
-      ribbons();
-    } else if (art != Glass.delete) {
-      orbit(false);
-    }
+        art == Glass.mail || art == Glass.download || art == Glass.exclude;
+    final hasOrbit =
+        !waves &&
+        art != Glass.delete &&
+        art != Glass.bell &&
+        art != Glass.sound;
+    if (waves) ribbons();
+    if (hasOrbit) orbit(false);
     c.save();
     switch (art) {
       case Glass.mail:
@@ -405,8 +423,6 @@ class _Scene {
         keyhole(-5);
       case Glass.link:
         chain();
-      case Glass.devices:
-        devices();
       case Glass.cloud:
         final cloud = Path()
           ..moveTo(-42, 35)
@@ -415,8 +431,6 @@ class _Scene {
           ..cubicTo(90, -22, 91, 35, 46, 35)
           ..close();
         glass(cloud, bevel: 12);
-        c.clipPath(cloud);
-        ribbons();
       case Glass.file:
         c.rotate(.07 + .035 * sin(t));
         glass(
@@ -462,7 +476,7 @@ class _Scene {
           bevel: 14,
         );
       case Glass.delete:
-        dissolve();
+        _dust.paint(c, t);
       case Glass.history:
         glass(_circle(63));
         etch(
@@ -475,10 +489,7 @@ class _Scene {
         c.rotate(t);
         light(const Offset(0, -58), 12, .9);
       case Glass.sound:
-        for (int i = -7; i <= 7; i++) {
-          final h = (9 - i.abs()) * (4 + 2.8 * sin(t * (3 + i % 3) + i));
-          glass(_rect(i * 12.0 - 3, -h, 6, 2 * h, 3), bevel: 2);
-        }
+        equalizer();
       case Glass.exclude:
         glass(_circle(53));
         etch(
@@ -490,7 +501,7 @@ class _Scene {
     }
     c.restore();
     if (art == Glass.mail) ribbons(foreground: true);
-    if (!waves && art != Glass.delete) orbit(true);
+    if (hasOrbit) orbit(true);
   }
 
   void keyhole(double y) {
@@ -547,91 +558,74 @@ class _Scene {
     link(-51);
   }
 
-  void devices() {
-    void screen(double x, double y, double w, double h, double radius) {
-      c.save();
-      c.translate(x, y);
-      glass(_rect(-w / 2, -h / 2, w, h, 9), bevel: 4);
-      final moon = Offset(3 * sin(t), 0);
-      c.drawCircle(
-        moon,
-        radius,
-        Paint()
-          ..shader = ui.Gradient.radial(
-            moon + Offset(radius * .4, -radius * .4),
-            radius * 1.55,
-            [_white(.92), _white(.5), _white(.04)],
-            [0, .52, 1],
-          ),
+  // All bars share a single repeated metal shader. No per-bar offscreen
+  // layers, path measurements, blurred strokes or raster textures.
+  void equalizer() {
+    const spacing = 12.0;
+    const width = 7.6;
+    final bars = Path();
+    final tips = Path();
+    for (var i = -8; i <= 8; i++) {
+      final x = i * spacing;
+      final envelope = .22 + .78 * cos(i * pi / 18);
+      final beat =
+          .5 +
+          .28 * sin(5 * t - i * .83) +
+          .15 * cos(8 * t + i * 2.2) +
+          .07 * sin(11 * t + i * 1.2);
+      final h = 4 + envelope * (16 + 62 * beat);
+      bars.addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x - width / 2, -h, x + width / 2, h),
+          const Radius.circular(width / 2),
+        ),
       );
-      for (int i = 0; i < 180; i++) {
-        final angle = i * 2.4 + t;
-        final r = radius * .89 * sqrt(i / 180);
-        c.drawCircle(
-          moon + Offset.fromDirection(angle, r),
-          radius * (.06 + .04 * sin(i * 9)),
-          Paint()..color = Colors.black.withValues(alpha: .18),
-        );
-      }
-      light(moon, radius * 1.5, .2);
-      c.restore();
+      tips.moveTo(x - 2.7, -h + 2.7);
+      tips.quadraticBezierTo(x, -h - 1, x + 2.7, -h + 2.7);
+      tips.moveTo(x - 2.7, h - 2.7);
+      tips.quadraticBezierTo(x, h + 1, x + 2.7, h - 2.7);
     }
-
-    c.rotate(.04 * sin(t));
-    screen(19, -1, 138, 120, 24);
-    screen(-58, 20, 56, 110, 14);
-    light(const Offset(-58, -30), 2, .8);
-  }
-
-  void dissolve() {
-    final p = Path()
-      ..moveTo(-106, 85)
-      ..cubicTo(-98, 24, -28, 54, -35, -10)
-      ..cubicTo(-71, -59, -30, -94, 0, -85)
-      ..cubicTo(41, -77, 40, -38, 12, -9)
-      ..cubicTo(5, 54, 80, 20, 87, 85);
-    final fade = ui.Gradient.linear(
-      const Offset(-62, 0),
-      const Offset(53, 0),
-      [_white(.95), _white(.55), _white(0)],
-      [0, .55, 1],
+    final flow = ui.Gradient.linear(
+      const Offset(-170, 0),
+      const Offset(170, 0),
+      [_white(0), _white(.7), _white(.11), _white(.11), _white(.7), _white(0)],
+      [0, .12, .31, .69, .88, 1],
     );
-    line(p, 14, .3, blur: 8, shader: fade);
-    line(p, 4, .5, blur: 2, shader: fade);
-    line(p, 1, .98, shader: fade);
-    final dots = <Offset>[], fine = <Offset>[];
-    for (int i = 0; i < 2500; i++) {
-      final f = (t / _turn * (1 + i % 2) + i * .61803399) % 1;
-      final y = sin(i * 39.63) * 67 + 9 * sin(i * .27);
-      final x = 11 * sin(y * .075 + t) + 132 * pow(f, 1.8) - 9;
-      final point = Offset(
-        x + sin(i * 13.2) * 12,
-        y +
-            11 * sin(y * .079 + t + x * .018) -
-            x * .36 +
-            sin(i * 5.17) * (7 + 18 * f) +
-            5 * sin(t * 3 + x * .09 + y * .2),
-      );
-      if (point.dy.abs() > 96 || f > .65 + .34 * sin(i * 7)) continue;
-      (i % 6 == 0 ? dots : fine).add(point);
+    for (int i = -4; i <= 4; i++) {
+      final a = sin(2 * t + i * .27), b = cos(3 * t - i * .28);
+      final thread = Path()
+        ..moveTo(-170, 5 + i * 2)
+        ..cubicTo(-133, -38 * a, -122, 38 * b, 0, 0)
+        ..cubicTo(122, -40 * b, 133, 36 * a, 170, -6 - i * 2);
+      line(thread, i == 0 ? 1.1 : .65, i == 0 ? .86 : .27, shader: flow);
     }
-    c.drawPoints(
-      ui.PointMode.points,
-      dots,
-      Paint()
-        ..strokeWidth = 1.14
-        ..color = _white(.54),
+    light(Offset(42 * sin(t * 3), 0), 95, .15);
+    final silver = ui.Gradient.linear(
+      const Offset(-width / 2, 0),
+      const Offset(spacing - width / 2, 0),
+      const [
+        Color(0xffc5c5c5),
+        Colors.white,
+        Color(0xff999999),
+        Color(0xff303031),
+        Color(0xff69696c),
+        Colors.white,
+        Color(0xffadadaf),
+      ],
+      const [0, .11, .24, .44, .54, .63, 1],
+      TileMode.repeated,
     );
-    c.drawPoints(
-      ui.PointMode.points,
-      fine,
-      Paint()
-        ..strokeWidth = .68
-        ..color = _white(.35),
+    c.drawPath(bars, Paint()..shader = silver);
+    final y = sin(3 * t) * 48;
+    final gleam = ui.Gradient.linear(
+      Offset(-5, y - 26),
+      Offset(5, y + 26),
+      [_white(0), _white(.85), _white(0)],
+      [0, .5, 1],
     );
-    for (int i = 0; i < 12; i++) {
-      light(Offset(10 * sin(t + i), 60 * cos(i * 2.4)), 23, .14);
-    }
+    c.drawPath(bars, Paint()..shader = gleam);
+    line(bars, .78, .75);
+    line(tips, 1.18, .84);
   }
 
   void globe() {
@@ -882,4 +876,178 @@ List<({double x, double y, double z, bool edge})> _continents() {
     }
   }
   return points;
+}
+
+/// A stationary glass bust behind the particles. Keep the contour, shading
+/// and soft rim on a separate layer so they need painting only on resize.
+class _Portrait extends CustomPainter {
+  const _Portrait();
+  @override
+  bool shouldRepaint(_Portrait old) => false;
+  @override
+  void paint(Canvas c, Size size) {
+    c.save();
+    c.translate(size.width / 2, size.height / 2);
+    c.scale(size.width / 340);
+    c.translate(-20, 0);
+    final outline = Path()
+      ..moveTo(-100, 91)
+      ..cubicTo(-97, 65, -91, 52, -63, 44)
+      ..cubicTo(-34, 36, -24, 29, -23, 15)
+      ..lineTo(-22, 5)
+      ..quadraticBezierTo(-30, -4, -33, -19)
+      ..cubicTo(-41, -23, -43, -42, -37, -42)
+      ..cubicTo(-41, -71, -27, -89, 0, -89)
+      ..cubicTo(27, -89, 41, -71, 37, -42)
+      ..cubicTo(43, -42, 41, -23, 33, -19)
+      ..quadraticBezierTo(30, -4, 22, 5)
+      ..lineTo(23, 15)
+      ..cubicTo(24, 29, 34, 36, 63, 44)
+      ..cubicTo(91, 52, 97, 65, 100, 91);
+    final rim = ui.Gradient.linear(
+      const Offset(-74, -40),
+      const Offset(59, 6),
+      [_white(.38), _white(1), _white(.4), _white(.12), _white(.02)],
+      [0, .23, .51, .8, 1],
+    );
+    final s = _Scene(c, 0, Glass.delete);
+    s.line(outline, 9, .35, blur: 7, shader: rim);
+    c.drawPath(
+      outline,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(-65, 0),
+          const Offset(62, 0),
+          const [
+            Color(0xff101012),
+            Color(0xff2a2a2c),
+            Color(0xff070709),
+            Colors.black,
+          ],
+          [0, .21, .47, 1],
+        ),
+    );
+    c.save();
+    c.clipPath(outline);
+    // Thin reflected light on the skull, jaw, neck and collarbones.
+    s.line(outline, 16, .39, blur: 5, shader: rim);
+    s.line(outline, 6, .52, blur: 2, shader: rim);
+    final jaw = Path()
+      ..moveTo(-33, -19)
+      ..cubicTo(-29, 1, -8, 17, 0, 17)
+      ..quadraticBezierTo(12, 17, 26, 0);
+    s.line(jaw, 9, .45, shader: rim, blur: 4);
+    s.line(jaw, 1.1, .48, shader: rim);
+    final collar = Path()
+      ..moveTo(-86, 49)
+      ..cubicTo(-41, 43, -19, 66, -4, 63)
+      ..cubicTo(17, 63, 32, 45, 66, 48);
+    s.line(collar, 7, .27, blur: 5, shader: rim);
+    s.line(collar, 1, .3, shader: rim);
+    s.light(const Offset(-32, -68), 28, .35);
+    c.restore();
+    // Break the far edge into filaments at the three particle sources.
+    for (final source in const [
+      Offset(24, -42),
+      Offset(20, 3),
+      Offset(37, 42),
+    ]) {
+      s.light(source, 25, .22);
+      for (int i = -4; i <= 4; i++) {
+        final y = source.dy + i * 1.65;
+        final x = source.dx;
+        final thread = Path()
+          ..moveTo(x - 30, y + 20)
+          ..cubicTo(x - 6, y + 20 + i, x + 4, y - 13 + i, x + 25, y - 15)
+          ..quadraticBezierTo(x + 46, y - 18 - i * 2, x + 70, y - 32);
+        final gradient = ui.Gradient.linear(
+          Offset(x - 30, y),
+          Offset(x + 70, y),
+          [_white(0), _white(.48), _white(.12), _white(0)],
+          [0, .34, .6, 1],
+        );
+        s.line(thread, 1, .22, shader: gradient);
+        if (i == 0) s.line(thread, 6, .6, blur: 5, shader: gradient);
+      }
+    }
+    s.line(outline, 1.35, 1, shader: rim);
+    s.line(outline, .55, .88, shader: rim);
+    s.light(const Offset(-59, 43), 17, .55);
+    c.drawRect(
+      const Rect.fromLTRB(-125, 68, 125, 108),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(0, 68),
+          const Offset(0, 91),
+          const [Colors.transparent, Colors.black],
+        ),
+    );
+    c.restore();
+  }
+}
+
+final _dust = _Dust();
+
+/// Particles leave three parts of the silhouette. Reuse the point buffers
+/// and initial positions, batching by brightness instead of drawing each dot.
+class _Dust {
+  static const count = 1440;
+  final _points = List.generate(3, (_) => Float32List(count * 2));
+  final _lengths = List.filled(3, 0);
+  static final _random = Random(193);
+  final _seeds = List.generate(count, (i) {
+    final random = _random;
+    final y = switch (i % 3) {
+      0 => -42.0,
+      1 => 3.0,
+      _ => 42.0,
+    };
+    final spread = random.nextDouble() - .5;
+    return (
+      x: random.nextDouble() * 28 - 23 + (i % 3 == 2 ? 17 : 0),
+      y: y + spread * 18,
+      wind: random.nextDouble() * 54 - 27,
+      offset: random.nextDouble(),
+      speed: 1 + i % 2,
+      light: random.nextDouble(),
+    );
+  });
+  void paint(Canvas c, double t) {
+    _lengths.fillRange(0, 3, 0);
+    for (final seed in _seeds) {
+      final age = (seed.offset + t / _turn * seed.speed) % 1;
+      final u = age * age;
+      final x = seed.x + 138 * u;
+      final y =
+          seed.y +
+          seed.wind * (.17 + u) -
+          x * .49 +
+          5 * sin(x * .10 + t * 2 + seed.y * .04);
+      final intensity =
+          seed.light *
+          min(1.0, age * 9) *
+          (1 - u) *
+          min(1.0, (100 - y.abs()) * .08);
+      if (intensity < .08) continue;
+      final layer = intensity > .72
+          ? 2
+          : intensity > .34
+          ? 1
+          : 0;
+      final index = _lengths[layer];
+      _points[layer][index] = x;
+      _points[layer][index + 1] = y;
+      _lengths[layer] += 2;
+    }
+    for (int j = 0; j < 3; j++) {
+      c.drawRawPoints(
+        ui.PointMode.points,
+        Float32List.sublistView(_points[j], 0, _lengths[j]),
+        Paint()
+          ..strokeWidth = .65 + j * .32
+          ..strokeCap = StrokeCap.round
+          ..color = _white([.21, .45, .86][j]),
+      );
+    }
+  }
 }

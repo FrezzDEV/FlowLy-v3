@@ -4,6 +4,42 @@ import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
+/// Full-width artwork for the two settings headers. Let the disk run all
+/// the way to the screen edges and fade only the top and bottom of the sky.
+class BlackHoleBanner extends StatelessWidget {
+  const BlackHoleBanner({super.key, this.caption});
+  final Widget? caption;
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.bottomLeft,
+    children: [
+      const AspectRatio(aspectRatio: 1.36, child: BlackHole()),
+      Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [
+                Colors.black,
+                Colors.transparent,
+                Colors.transparent,
+                Colors.black,
+              ],
+              stops: [0, .12, caption == null ? .87 : .62, 1],
+            ),
+          ),
+        ),
+      ),
+      if (caption != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: caption!,
+        ),
+    ],
+  );
+}
+
 /// The disk and the lensed back of the disk share a single orbital phase.
 class BlackHole extends StatefulWidget {
   const BlackHole({super.key});

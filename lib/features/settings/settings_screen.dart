@@ -253,8 +253,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _savePreferences();
   }
 
-  void _page(String title, List<Widget> children, {Glass? art}) =>
-      openDetail<void>(context, DetailPage(title, children, art: art));
+  void _page(
+    String title,
+    List<Widget> children, {
+    Glass? art,
+    Widget? banner,
+  }) => openDetail<void>(
+    context,
+    DetailPage(title, children, art: art, banner: banner),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -355,31 +362,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           CupertinoIcons.info,
           'О приложении',
           () => _page('О приложении', [
-            const SizedBox(height: 242, child: BlackHole()),
             intro('FlowLy', 'Версия $flowLyVersion'),
             panel([
               line(
                 'Что нового',
                 icon: CupertinoIcons.sparkles,
                 note:
-                    'Обновлённые настройки аккаунта, музыкальный профиль и выбор вида мини-плеера.',
+                    'Новые анимации, обновлённая статистика и управление способами входа в разделе «Устройства и сеансы».',
               ),
               line(
                 'Конфиденциальность',
                 icon: CupertinoIcons.lock,
                 note:
                     'Управление историей и скачивание данных доступны в настройках аккаунта.',
-              ),
-              line(
-                'Лицензии',
-                icon: CupertinoIcons.doc_text,
-                tap: () => openDetail<void>(
-                  context,
-                  const LicensePage(
-                    applicationName: 'FlowLy',
-                    applicationVersion: flowLyVersion,
-                  ),
-                ),
               ),
             ]),
             gap,
@@ -388,7 +383,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: subtle,
               textAlign: TextAlign.center,
             ),
-          ]),
+          ], banner: const BlackHoleBanner()),
         ),
       ]),
     ];
