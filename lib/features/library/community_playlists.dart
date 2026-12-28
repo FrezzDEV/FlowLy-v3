@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/firebase/flowly_firebase.dart';
 import '../../design_system/style.dart' as ui;
 import '../links/flow_link.dart';
-import '../links/link_screen.dart';
+import 'playlist_detail_screen.dart';
+import 'publication_dialog.dart';
 import '../player/models.dart';
 
 class Community {
@@ -26,14 +27,14 @@ class Community {
       final user = FlowLyFirebase.auth?.currentUser;
       if (user == null || user.isAnonymous)
         throw const FormatException('Войдите в аккаунт FlowLy в настройках.');
-      final token = await user.getIdToken();
+      final token = await user.getIdToken(payload != null);
       if (token == null)
         throw const FormatException('Войдите в аккаунт заново.');
       req.headers['Authorization'] = 'Bearer $token';
     }
     if (payload != null) {
       req.headers['Content-Type'] = 'application/json';
-      req.body = jsonEncode({'payload': payload});
+      req.body = jsonEncode({'payload': payload, 'show_author': true});
     }
     final response = await http.Response.fromStream(
       await req.send().timeout(const Duration(seconds: 60)),
@@ -82,23 +83,15 @@ class Community {
           'Для публикации войдите в аккаунт в настройках.',
         );
       final payload = snapshot(playlist);
+      final name = FlowLyFirebase.auth?.currentUser?.displayName?.trim() ?? '';
       final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Опубликовать на главной?'),
-          content: Text(
-            'Все пользователи увидят «${playlist.name}» и смогут сохранить копию. Повторная публикация обновит список.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Отмена'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Опубликовать'),
-            ),
-          ],
+        barrierColor: Colors.black38,
+        builder: (_) => PublicationDialog(
+          title: playlist.name,
+          author: name.isEmpty || name.contains('@')
+              ? 'Слушатель FlowLy'
+              : name,
         ),
       );
       if (ok != true) return;
@@ -111,7 +104,7 @@ class Community {
         messenger.showSnackBar(
           const SnackBar(
             content: Text(
-              'Плейлист опубликован. Управление доступно на главной в разделе «Мои публикации».',
+              'Плейлист опубликован. На главной нажмите «Мои», чтобы управлять публикациями.',
             ),
           ),
         );
@@ -183,9 +176,22 @@ class _CommunitySectionState extends State<CommunitySection>
         'shared',
         data['payload'] as String,
       );
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => sharedDestination(link)));
+      final snapshot = await link.unpack();
+      if (!mounted) return;
+      final playlist = MusicPlaylist(
+        id: 'community_${item["id"]}',
+        name: snapshot.name,
+        tracks: snapshot.tracks,
+        author: data['author'] as String? ?? 'Слушатель FlowLy',
+      );
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlaylistDetailScreen(
+            playlistId: playlist.id,
+            publication: playlist,
+          ),
+        ),
+      );
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -247,24 +253,14 @@ class _CommunitySectionState extends State<CommunitySection>
                     style: ui.sectionHeading,
                   ),
                 ),
-                PopupMenuButton<String>(
-                  tooltip: 'Управление публикациями',
-                  onSelected: (value) {
-                    if (value != 'refresh') mine = value == 'mine';
-                    _refresh();
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'refresh',
-                      child: Text('Обновить'),
-                    ),
-                    if (Community.signedIn || mine)
-                      PopupMenuItem(
-                        value: mine ? 'all' : 'mine',
-                        child: Text(mine ? 'Все плейлисты' : 'Мои публикации'),
-                      ),
-                  ],
-                ),
+                if (Community.signedIn || mine)
+                  TextButton(
+                    onPressed: () {
+                      mine = !mine;
+                      _refresh();
+                    },
+                    child: Text(mine ? 'Все' : 'Мои'),
+                  ),
               ],
             ),
           ),
@@ -290,7 +286,7 @@ class _CommunitySectionState extends State<CommunitySection>
                   ),
                 );
               return SizedBox(
-                height: 202,
+                height: 226,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -364,6 +360,13 @@ class _CommunitySectionState extends State<CommunitySection>
                                 style: ui.rowTitle,
                               ),
                             ),
+                            Text(
+                              item['author'] as String? ?? 'Слушатель FlowLy',
+                              style: ui.rowSubtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
                             Text(
                               'Треков — ${item["count"]}',
                               style: ui.rowSubtitle,

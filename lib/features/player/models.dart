@@ -90,6 +90,7 @@ class MusicPlaylist {
     this.isSystem = false,
     this.coverPath,
     this.isBookmarked = false,
+    this.author,
   }) : tracks = List<PlayerTrack>.unmodifiable(tracks);
 
   final String id;
@@ -98,6 +99,8 @@ class MusicPlaylist {
   final bool isSystem;
   final String? coverPath;
   final bool isBookmarked;
+  final String? author;
+  bool get published => id.startsWith('community_');
 
   MusicPlaylist copyWith({
     String? name,
@@ -112,5 +115,6 @@ class MusicPlaylist {
     isSystem: isSystem,
     coverPath: clearCoverPath ? null : (coverPath ?? this.coverPath),
     isBookmarked: isBookmarked ?? this.isBookmarked,
+    author: author,
   );
 }

@@ -11,11 +11,15 @@ class MonthStats {
     Map<String, int>? artists,
     Map<String, int>? tracks,
     Map<String, int>? genres,
+    Map<String, int>? artistPlays,
+    Map<String, int>? trackPlays,
     Map<String, int>? dayParts,
-  })  : artists = artists ?? <String, int>{},
-        tracks = tracks ?? <String, int>{},
-        genres = genres ?? <String, int>{},
-        dayParts = dayParts ?? <String, int>{};
+  }) : artists = artists ?? <String, int>{},
+       tracks = tracks ?? <String, int>{},
+       genres = genres ?? <String, int>{},
+       artistPlays = artistPlays ?? {},
+       trackPlays = trackPlays ?? {},
+       dayParts = dayParts ?? <String, int>{};
 
   int seconds;
 
@@ -24,6 +28,14 @@ class MonthStats {
   final Map<String, int> tracks;
   final Map<String, int> genres;
   final Map<String, int> dayParts;
+
+  final Map<String, int> artistPlays;
+  final Map<String, int> trackPlays;
+
+  void play(String artist, String track) {
+    artistPlays[artist] = (artistPlays[artist] ?? 0) + 1;
+    trackPlays[track] = (trackPlays[track] ?? 0) + 1;
+  }
 
   void add({
     required int listened,
@@ -46,34 +58,39 @@ class MonthStats {
   }
 
   void merge(MonthStats other) {
-    void sum(Map<String, int> into, Map<String, int> from) => from.forEach(
-        (key, value) => into[key] = (into[key] ?? 0) + value);
+    void sum(Map<String, int> into, Map<String, int> from) =>
+        from.forEach((key, value) => into[key] = (into[key] ?? 0) + value);
     seconds += other.seconds;
     sum(artists, other.artists);
     sum(tracks, other.tracks);
+    sum(artistPlays, other.artistPlays);
+    sum(trackPlays, other.trackPlays);
     sum(genres, other.genres);
     sum(dayParts, other.dayParts);
   }
 
   Map<String, Object> toJson() => {
-        'seconds': seconds,
-        'artists': artists,
-        'tracks': tracks,
-        'genres': genres,
-        'dayParts': dayParts,
-      };
+    'seconds': seconds,
+    'artists': artists,
+    'tracks': tracks,
+    'trackPlays': trackPlays,
+    'artistPlays': artistPlays,
+    'genres': genres,
+    'dayParts': dayParts,
+  };
 
   static MonthStats fromJson(Map<dynamic, dynamic> json) {
     Map<String, int> counts(dynamic raw) => {
-          if (raw is Map)
-            for (final entry in raw.entries)
-              if (entry.value is num)
-                '${entry.key}': (entry.value as num).toInt(),
-        };
+      if (raw is Map)
+        for (final entry in raw.entries)
+          if (entry.value is num) '${entry.key}': (entry.value as num).toInt(),
+    };
     return MonthStats(
       seconds: (json['seconds'] as num?)?.toInt() ?? 0,
       artists: counts(json['artists']),
       tracks: counts(json['tracks']),
+      artistPlays: counts(json['artistPlays']),
+      trackPlays: counts(json['trackPlays']),
       genres: counts(json['genres']),
       dayParts: counts(json['dayParts']),
     );
@@ -83,10 +100,10 @@ class MonthStats {
 String dayPart(int hour) => hour < 6
     ? 'Ночью'
     : hour < 12
-        ? 'Утром'
-        : hour < 18
-            ? 'Днём'
-            : 'Вечером';
+    ? 'Утром'
+    : hour < 18
+    ? 'Днём'
+    : 'Вечером';
 
 String monthKey(DateTime date) =>
     '${date.year}-${date.month.toString().padLeft(2, '0')}';
@@ -117,6 +134,14 @@ class ListeningStats extends ChangeNotifier {
 
   Future<void> load() => _restored ??= _restore();
 
+  Future<void> recordPlay(String artist, String track) async {
+    final month = monthKey(DateTime.now());
+    await load();
+    _months.putIfAbsent(month, MonthStats.new).play(artist, track);
+    notifyListeners();
+    await save();
+  }
+
   Future<void> add({
     required int listened,
     required String artist,
@@ -126,7 +151,9 @@ class ListeningStats extends ChangeNotifier {
   }) async {
     await load();
     final time = now ?? DateTime.now();
-    _months.putIfAbsent(monthKey(time), MonthStats.new).add(
+    _months
+        .putIfAbsent(monthKey(time), MonthStats.new)
+        .add(
           listened: listened,
           artist: artist,
           track: track,

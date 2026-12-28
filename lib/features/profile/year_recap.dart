@@ -364,6 +364,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           _art(true),
           _big(artists.first.key),
           _small(listenedText(artists.first.value)),
+          _small(
+            'Прослушиваний треков — ${stats.artistPlays[artists.first.key] ?? "нет данных"}',
+          ),
         ]),
       if (tracks.isNotEmpty)
         _story([
@@ -371,6 +374,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           _art(false),
           _big(tracks.first.key),
           _small(listenedText(tracks.first.value)),
+          _small(
+            'Прослушиваний — ${stats.trackPlays[tracks.first.key] ?? "нет данных"}',
+          ),
           _small(
             '${(100 * tracks.first.value / stats.seconds).toStringAsFixed(1).replaceAll('.', ',')}% времени прослушивания за год',
           ),

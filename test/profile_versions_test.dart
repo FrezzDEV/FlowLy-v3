@@ -67,6 +67,7 @@ void main() {
 
   test('listening is summed by month, artist and genre', () {
     final first = MonthStats()
+      ..play('A', 'A - x')
       ..add(
         listened: 60,
         artist: 'A',
@@ -78,6 +79,9 @@ void main() {
       ..merge(first)
       ..merge(MonthStats.fromJson(first.toJson()));
     expect(total.seconds, 120);
+    expect(total.trackPlays['A - x'], 2);
+    expect(total.artistPlays['A'], 2);
+    expect(MonthStats.fromJson({'seconds': 42}).artistPlays, isEmpty);
     expect(topOf(total.artists).single.value, 120);
     expect(topOf(total.dayParts).single.key, 'Вечером');
     expect(listenedText(3660), '1 ч 1 мин');
@@ -87,6 +91,8 @@ void main() {
   testWidgets('recap shows both leaders and listening share without details', (
     tester,
   ) async {
+    await ListeningStats.instance.recordPlay('A', 'A - Song');
+    await ListeningStats.instance.recordPlay('A', 'A - Other');
     await ListeningStats.instance.add(
       listened: 90,
       artist: 'A',
@@ -106,8 +112,10 @@ void main() {
 
     await step();
     await step();
+    expect(find.text('Прослушиваний треков — 2'), findsOneWidget);
     expect(find.text('Исполнитель года'), findsOneWidget);
     await step();
+    expect(find.text('Прослушиваний — 1'), findsOneWidget);
     expect(find.text('Трек года'), findsOneWidget);
     expect(find.text('A - Song'), findsOneWidget);
     expect(find.textContaining('75,0%'), findsOneWidget);

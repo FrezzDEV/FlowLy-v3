@@ -198,6 +198,12 @@ class PlayerController extends ChangeNotifier {
           state.playing &&
           state.processingState == ProcessingState.ready) {
         _countedSelection = true;
+        unawaited(
+          ListeningStats.instance.recordPlay(
+            primaryArtist(_currentTrack.artist),
+            '${_currentTrack.artist} - ${_currentTrack.title}',
+          ),
+        );
         unawaited(_recordRecentlyPlayed(_currentTrack));
         _recordGlobalPlay(_currentTrack);
       }
@@ -321,6 +327,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _restartCurrent() async {
     try {
+      _countedSelection = false;
       await _audioPlayer.seek(Duration.zero);
       _progress = 0;
       await _audioPlayer.play();
@@ -453,6 +460,17 @@ class PlayerController extends ChangeNotifier {
 
   bool isPlaylistBookmarked(String playlistId) =>
       playlistById(playlistId)?.isBookmarked ?? false;
+
+  Future<void> togglePublishedBookmark(MusicPlaylist item) async {
+    if (!item.published) return;
+    if (playlistById(item.id) == null) {
+      _playlists = [..._playlists, item.copyWith(isBookmarked: true)];
+    } else {
+      _playlists = _playlists.where((p) => p.id != item.id).toList();
+    }
+    notifyListeners();
+    await _persistPlaylists();
+  }
 
   Future<void> togglePlaylistBookmark(String playlistId) async {
     final index = _playlists.indexWhere(
@@ -790,6 +808,7 @@ class PlayerController extends ChangeNotifier {
               'id': playlist.id,
               'name': playlist.name,
               'isBookmarked': playlist.isBookmarked,
+              if (playlist.author != null) 'author': playlist.author!,
               'tracks': playlist.tracks.map(portable).toList(),
             },
       ],
@@ -820,6 +839,7 @@ class PlayerController extends ChangeNotifier {
             id: id,
             name: item['name'] as String,
             isBookmarked: item['isBookmarked'] == true,
+            author: item['author']?.toString(),
           ),
         );
         index = updated.length - 1;
@@ -999,6 +1019,7 @@ class PlayerController extends ChangeNotifier {
         _playlists.any(
           (playlist) =>
               playlist.id != playlistId &&
+              !playlist.published &&
               playlist.name.toLowerCase() == cleanName.toLowerCase(),
         )) {
       throw const FormatException('Плейлист с таким названием уже существует.');
@@ -1277,6 +1298,7 @@ class PlayerController extends ChangeNotifier {
                     id == offlinePlaylistId,
                 coverPath: coverPath is String ? coverPath : null,
                 isBookmarked: item['isBookmarked'] == true,
+                author: item['author']?.toString(),
               ),
             );
           }
@@ -1534,6 +1556,7 @@ class PlayerController extends ChangeNotifier {
               'name': playlist.name,
               'isSystem': playlist.isSystem,
               'isBookmarked': playlist.isBookmarked,
+              if (playlist.author != null) 'author': playlist.author!,
               if (playlist.coverPath != null) 'coverPath': playlist.coverPath!,
               'tracks': playlist.tracks.map(_trackToJson).toList(),
             },
@@ -1554,7 +1577,9 @@ class PlayerController extends ChangeNotifier {
       throw const FormatException('Название плейлиста не может быть пустым.');
     }
     final existing = _playlists.where(
-      (playlist) => playlist.name.toLowerCase() == cleanName.toLowerCase(),
+      (playlist) =>
+          !playlist.published &&
+          playlist.name.toLowerCase() == cleanName.toLowerCase(),
     );
     if (existing.isNotEmpty) {
       final playlist = existing.first;

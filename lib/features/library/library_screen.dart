@@ -206,7 +206,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ? playlist.tracks.first.color
                         : const Color(0xFF275F7D),
                     playlist.name,
-                    '${playlist.tracks.length} треков',
+                    playlist.author ?? '${playlist.tracks.length} треков',
+                    networkImageUrl: playlist.published
+                        ? playlist.tracks.firstOrNull?.imageUrl
+                        : null,
                     imagePath: playlist.coverPath,
                     isBookmarked: playlist.isBookmarked,
                     useSkeletonWhenNoImage: false,

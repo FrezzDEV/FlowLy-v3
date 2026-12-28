@@ -443,6 +443,7 @@ Future<void> showSaveTrackToPlaylistSheet(
                 ...controller.playlists
                     .where(
                       (item) =>
+                          !item.published &&
                           !item.isSystem &&
                           item.id != PlayerController.downloadsPlaylistId,
                     )

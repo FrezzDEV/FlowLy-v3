@@ -21,9 +21,11 @@ class PlaylistDetailScreen extends StatelessWidget {
     super.key,
     required this.playlistId,
     this.backButtonKey,
+    this.publication,
   });
 
   final String playlistId;
+  final MusicPlaylist? publication;
   final GlobalKey? backButtonKey;
 
   Future<void> _sharePlaylist(
@@ -59,7 +61,8 @@ class PlaylistDetailScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final playlist = controller.playlistById(playlistId);
+        final saved = controller.playlistById(playlistId);
+        final playlist = publication ?? saved;
         if (playlist == null) {
           return Scaffold(
             backgroundColor: const Color(0xFF08090B),
@@ -87,7 +90,9 @@ class PlaylistDetailScreen extends StatelessWidget {
             playlist.id == PlayerController.offlinePlaylistId;
         final isOffline = playlist.id == PlayerController.offlinePlaylistId;
         final ownPlaylist =
-            !playlist.isSystem && !playlist.id.startsWith('saved_album_');
+            !playlist.published &&
+            !playlist.isSystem &&
+            !playlist.id.startsWith('saved_album_');
         final downloadsPlaylist = controller.playlistById(
           PlayerController.downloadsPlaylistId,
         )!;
@@ -277,7 +282,10 @@ class PlaylistDetailScreen extends StatelessWidget {
                                                 ? 'Твои любимые треки'
                                                 : isDownloads
                                                 ? 'Сохранённая музыка'
-                                                : 'Твоя подборка',
+                                                : playlist.author ??
+                                                      'Твоя подборка',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
                                               color: Colors.white70,
                                               fontSize: 12,
@@ -334,28 +342,41 @@ class PlaylistDetailScreen extends StatelessWidget {
                                 icon: const Icon(Icons.share_rounded, size: 22),
                               ),
                               IconButton(
-                                tooltip: playlist.isBookmarked
+                                tooltip: saved?.isBookmarked == true
                                     ? 'Убрать из закладок'
                                     : 'Сохранить в закладки',
-                                onPressed: () => controller
-                                    .togglePlaylistBookmark(playlistId),
+                                onPressed: () {
+                                  if (!playlist.published) {
+                                    controller.togglePlaylistBookmark(
+                                      playlistId,
+                                    );
+                                    return;
+                                  }
+                                  if (publication == null && saved != null)
+                                    Navigator.of(context).pop();
+                                  controller.togglePublishedBookmark(playlist);
+                                },
                                 icon: Icon(
-                                  playlist.isBookmarked
+                                  saved?.isBookmarked == true
                                       ? Icons.bookmark_rounded
                                       : Icons.bookmark_border_rounded,
                                   size: 22,
                                 ),
                               ),
-                              IconButton(
-                                tooltip: 'Изменить плейлист',
-                                onPressed: () async {
-                                  await showEditPlaylistDialog(
-                                    context,
-                                    playlistId,
-                                  );
-                                },
-                                icon: const Icon(Icons.edit_rounded, size: 22),
-                              ),
+                              if (!playlist.published)
+                                IconButton(
+                                  tooltip: 'Изменить плейлист',
+                                  onPressed: () async {
+                                    await showEditPlaylistDialog(
+                                      context,
+                                      playlistId,
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.edit_rounded,
+                                    size: 22,
+                                  ),
+                                ),
                             ],
                             if (!isDownloads)
                               ValueListenableBuilder<int>(
@@ -458,6 +479,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                     sliver: SliverReorderableList(
                       itemCount: playlist.tracks.length,
                       onReorderItem: (oldIndex, newIndex) {
+                        if (playlist.published) return;
                         controller.reorderPlaylistTracks(
                           playlistId,
                           oldIndex,
@@ -474,7 +496,9 @@ class PlaylistDetailScreen extends StatelessWidget {
                             '${track.artist}';
                         return Dismissible(
                           key: ValueKey('dismiss:$itemId'),
-                          direction: DismissDirection.endToStart,
+                          direction: playlist.published
+                              ? DismissDirection.none
+                              : DismissDirection.endToStart,
                           background: Container(
                             alignment: Alignment.centerRight,
                             padding: const EdgeInsets.only(right: 22),
@@ -545,17 +569,18 @@ class PlaylistDetailScreen extends StatelessWidget {
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                ReorderableDelayedDragStartListener(
-                                  index: index,
-                                  child: const SizedBox(
-                                    width: 36,
-                                    height: 44,
-                                    child: Icon(
-                                      Icons.drag_handle_rounded,
-                                      color: Colors.white54,
+                                if (!playlist.published)
+                                  ReorderableDelayedDragStartListener(
+                                    index: index,
+                                    child: const SizedBox(
+                                      width: 36,
+                                      height: 44,
+                                      child: Icon(
+                                        Icons.drag_handle_rounded,
+                                        color: Colors.white54,
+                                      ),
                                     ),
                                   ),
-                                ),
                                 IconButton(
                                   tooltip: isCurrent && controller.isPlaying
                                       ? 'Пауза'

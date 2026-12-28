@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flowly/features/library/community_playlists.dart';
 import 'package:flowly/features/links/flow_link.dart';
-import 'package:flowly/features/player/models.dart';
+import 'package:flowly/features/player/player_controller.dart';
+import 'package:flowly/features/library/playlist_detail_screen.dart';
+import 'package:flowly/features/library/publication_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -72,15 +74,67 @@ void main() {
         expect(find.text('Mix'), findsOneWidget);
         expect(find.text('Треков — 3'), findsOneWidget);
         expect(find.byTooltip('Снять с публикации'), findsNothing);
+        expect(find.text('Alex'), findsOneWidget);
+        expect(find.byIcon(Icons.more_vert), findsNothing);
+        await tester.tap(find.text('Mix'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(PlaylistDetailScreen), findsOneWidget);
+        expect(find.byTooltip('Изменить плейлист'), findsNothing);
+        final save = find.byTooltip('Сохранить в закладки');
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pump();
+        final controller = PlayerController.instance;
+        expect(controller.playlistById('community_abc')?.author, 'Alex');
+        await tester.tap(find.byTooltip('Убрать из закладок'));
+        await tester.pump();
+        expect(controller.playlistById('community_abc'), isNull);
       },
       () => MockClient(
         (r) async => http.Response(
-          jsonEncode([
-            {'id': 'abc', 'title': 'Mix', 'count': 3},
-          ]),
+          r.url.path.endsWith('/abc')
+              ? jsonEncode({
+                  'author': 'Alex',
+                  'payload': Community.snapshot(
+                    MusicPlaylist(
+                      id: 'abc',
+                      name: 'Mix',
+                      tracks: [
+                        const PlayerTrack(
+                          title: 'Song',
+                          artist: 'Artist',
+                          duration: Duration(seconds: 60),
+                          icon: Icons.music_note,
+                          color: Colors.white,
+                          deezerId: 123,
+                        ),
+                      ],
+                    ),
+                  ),
+                })
+              : jsonEncode([
+                  {'id': 'abc', 'title': 'Mix', 'count': 3, 'author': 'Alex'},
+                ]),
           200,
         ),
       ),
     );
+  });
+
+  testWidgets('glass dialog fits a narrow screen', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 580));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: PublicationDialog(title: 'Mix', author: 'Alex'),
+        ),
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsWidgets);
+    expect(find.text('Опубликовать'), findsOneWidget);
+    expect(find.text('Отмена'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
