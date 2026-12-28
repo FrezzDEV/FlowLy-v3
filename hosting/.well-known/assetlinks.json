@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.blinkk.flowly",
+    "sha256_cert_fingerprints": [
+      "43:11:5C:FC:D2:89:F5:DE:30:68:A3:09:0B:2B:A6:39:CB:B4:8A:D0:56:60:99:93:F7:B7:1F:22:C5:D6:D2:D9"
+    ]
+  }
+}]

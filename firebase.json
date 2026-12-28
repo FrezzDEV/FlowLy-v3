@@ -1,0 +1,20 @@
+{
+  "hosting": {
+    "site": "flowly-751a7",
+    "public": "hosting",
+    "ignore": ["**/node_modules/**", "**/.git/**"],
+    "headers": [
+      {"source": "/.well-known/assetlinks.json", "headers": [
+        {"key": "Content-Type", "value": "application/json"},
+        {"key": "Cache-Control", "value": "public,max-age=300"}
+      ]},
+      {"source": "**", "headers": [
+        {"key": "X-Content-Type-Options", "value": "nosniff"},
+        {"key": "Referrer-Policy", "value": "no-referrer"}
+      ]}
+    ],
+    "redirects": [
+      {"source": "/download", "destination": "https://github.com/FrezzDEV/FlowLy-v3/actions/workflows/android-apk.yml?query=branch%3Amain+is%3Asuccess", "type": 302}
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050506">
+<title>FlowLy — музыкальный плеер для Android</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050506;color:#fafafa;font:16px system-ui,sans-serif;min-height:100svh;display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;justify-content:space-between;margin:0 6vw;padding:25px 0}
+header strong{display:flex;align-items:center;font-size:24px;letter-spacing:-1px;gap:9px}
+header svg{width:37px;background:white;border-radius:11px}
+a{color:inherit;text-decoration:none}
+header a,footer{font-size:14px;color:#b6b6c0}
+a:hover{color:white;text-decoration:underline}
+main{position:relative;isolation:isolate;flex:1;display:grid;align-items:center;overflow:hidden;min-height:540px}
+canvas{position:absolute;width:85vw;height:85vw;left:30vw;top:50%;transform:translateY(-50%);z-index:-1}
+section{padding:40px 0 75px 8vw}
+h1{font-size:clamp(84px,11vw,205px);font-weight:800;letter-spacing:-.08em;line-height:1;margin:0 0 .2em}
+p{color:#cbcad3;max-width:24em;line-height:1.5;font-size:clamp(16px,1.4vw,21px);margin:0 0 32px}
+.cta{display:inline-flex;align-items:center;gap:22px;background:white;color:#070708;padding:17px 24px;border-radius:14px;font-weight:700}
+.cta:hover{color:black;background:#d8c5ff;text-decoration:none}
+footer{border-top:1px solid #242427;gap:16px;font-size:13px}
+@media(max-width:760px){
+header,footer{padding:18px 0}main{display:flex;flex-direction:column;justify-content:center;min-height:0}
+canvas{position:relative;top:auto;left:auto;transform:none;width:min(115vw,58svh);height:min(115vw,58svh);margin:-8% 0 -9%}
+section{padding:0 6vw 36px;text-align:center}h1{font-size:clamp(70px,18vw,110px)}p{margin-bottom:23px}
+}
+</style>
+</head>
+<body>
+<header>
+<strong><svg viewBox="0 0 1600 1600" aria-hidden="true"><path d="M728 351H1105V1159H1051V1213H890V1159H836V998H890V944H1051V513H944V566H782V620H674V1213H620V1267H405V1213H351V1051H405V998H512V944H566V459H620V405H728Z"/></svg>FlowLy</strong>
+<a href="https://github.com/FrezzDEV/FlowLy-v3">GitHub ↗</a>
+</header>
+<main>
+<canvas width="1500" height="1500" aria-hidden="true"></canvas>
+<section>
+<h1>FlowLy</h1>
+<p>Музыкальный плеер для Android.<br>Собирай плейлисты, открывай новых исполнителей и слушай музыку офлайн.</p>
+<a class="cta" href="/download">Сборки для Android <span aria-hidden="true">↗</span></a>
+</section>
+</main>
+<footer><span>FlowLy · Android 7.0+</span><a href="https://github.com/FrezzDEV/FlowLy-v3/issues">Сообщить об ошибке ↗</a></footer>
+<script src="/orbit.js"></script>
+</body>
+</html>
