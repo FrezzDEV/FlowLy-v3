@@ -344,6 +344,10 @@ class _AppShellState extends State<AppShell> {
     }
     if (_openingPicker) return const ColoredBox(color: ui.canvas);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final playback = Listenable.merge([
+      PlayerController.instance,
+      PlaybackSettings.instance,
+    ]);
     return PopScope<void>(
       // The screens live in a nested navigator, so Back is handled here.
       canPop: false,
@@ -351,9 +355,18 @@ class _AppShellState extends State<AppShell> {
       child: Stack(
         children: [
           Scaffold(
-            // The bottom panel owns the reserved space on every route.
-            body: MainTabs(
-              select: _selectTab,
+            body: ListenableBuilder(
+              listenable: playback,
+              builder: (_, child) => MainTabs(
+                select: _selectTab,
+                playerInset:
+                    !keyboardOpen &&
+                        PlaybackSettings.instance.floating &&
+                        PlayerController.instance.currentTrack.title.isNotEmpty
+                    ? miniPlayerHeight + floatingPlayerGap
+                    : 0,
+                child: child!,
+              ),
               child: Navigator(
                 key: _contentNavigatorKey,
                 onGenerateRoute: (_) => MaterialPageRoute<void>(
@@ -371,10 +384,7 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
             bottomNavigationBar: AnimatedBuilder(
-              animation: Listenable.merge([
-                PlayerController.instance,
-                PlaybackSettings.instance,
-              ]),
+              animation: playback,
               builder: (context, _) {
                 final track = PlayerController.instance.currentTrack;
                 final filled =
@@ -393,10 +403,11 @@ class _AppShellState extends State<AppShell> {
                 final barHeight =
                     ui.navHeight + MediaQuery.paddingOf(context).bottom;
                 // Let artwork and lists continue behind the rounded top corners.
-                final reserved = keyboardOpen || track.title.isEmpty
+                final reserved =
+                    keyboardOpen ||
+                        track.title.isEmpty ||
+                        PlaybackSettings.instance.floating
                     ? 0.0
-                    : PlaybackSettings.instance.floating
-                    ? miniPlayerHeight + 6
                     : miniPlayerHeight - miniPlayerRadius;
                 return ValueListenableBuilder<double>(
                   valueListenable: playerExpansion,

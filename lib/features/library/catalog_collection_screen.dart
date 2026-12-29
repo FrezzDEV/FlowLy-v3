@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../artist/artist_photo.dart';
 import 'dart:math' show min;
 
@@ -120,7 +121,12 @@ class CatalogCollectionScreen extends StatelessWidget {
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            32 + MainTabs.insetOf(context),
+          ),
           children: [
             Center(
               child: ClipRRect(

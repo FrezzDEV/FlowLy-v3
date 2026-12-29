@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/data/api/flowly_api_service.dart';
+import '../../core/firebase/flowly_firebase.dart';
 import '../player/player_controller.dart';
 
 /// What the server says about a room.
@@ -67,7 +67,6 @@ class RoomService extends ChangeNotifier {
   RoomService._();
   static final instance = RoomService._();
 
-  static const _nameKey = 'flowly.room.name.v1';
   static const _interval = Duration(seconds: 3);
 
   RoomState? _state;
@@ -83,24 +82,22 @@ class RoomService extends ChangeNotifier {
   /// Why the room ended or cannot be reached.
   String? get message => _message;
 
-  Future<String> savedName() async =>
-      (await SharedPreferences.getInstance()).getString(_nameKey) ?? '';
+  Future<void> create() => _enter('');
 
-  Future<void> create(String name) => _enter(name, '', {'name': name});
+  Future<void> join(String code) =>
+      _enter('/${Uri.encodeComponent(code.trim().toUpperCase())}/join');
 
-  Future<void> join(String code, String name) => _enter(
-        name,
-        '/${Uri.encodeComponent(code.trim().toUpperCase())}/join',
-        {'name': name},
-      );
-
-  Future<void> _enter(
-    String name,
-    String path,
-    Map<String, Object?> body,
-  ) async {
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(_nameKey, name);
+  Future<void> _enter(String path) async {
+    // Use the current profile at the moment of joining. Never reuse a name
+    // stored by a different account or expose a login address in a room.
+    final user = FlowLyFirebase.auth?.currentUser;
+    final name = user?.displayName?.trim() ?? '';
+    final alias = user == null ? 'Гость' : 'Слушатель';
+    final body = {
+      'name': name.isEmpty || name.contains('@')
+          ? alias
+          : String.fromCharCodes(name.runes.take(40)).trimRight(),
+    };
     try {
       final json =
           await FlowLyApiService.instance.roomRequest('POST', path, body);

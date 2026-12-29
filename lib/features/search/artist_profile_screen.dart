@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../artist/artist_photo.dart';
 import '../links/flow_link.dart';
 import 'package:material_ui/material_ui.dart';
@@ -469,7 +470,7 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
   Widget build(BuildContext context) => RefreshIndicator(
     onRefresh: _loadProfile,
     child: ListView(
-      padding: const EdgeInsets.only(bottom: 28),
+      padding: EdgeInsets.only(bottom: 28 + MainTabs.insetOf(context)),
       children: [_header(context), _actions(), ..._sections()],
     ),
   );

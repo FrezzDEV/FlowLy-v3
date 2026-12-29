@@ -203,13 +203,6 @@ class _Scene {
     }
     line(p, 2.6, .64, blur: 1.4, shader: sheen);
     line(p, 1.1, 1, shader: sheen);
-    final metrics = p.computeMetrics().first;
-    for (final a in [0.0, .48]) {
-      final pos = metrics.getTangentForOffset(
-        metrics.length * ((t / _turn + a) % 1),
-      );
-      if (pos != null) light(pos.position, bevel * 2.1, .68);
-    }
   }
 
   void etch(Path p, {double width = 2}) {
@@ -218,16 +211,7 @@ class _Scene {
     line(p, .6, .96);
   }
 
-  void _offlineBackground() {
-    c.save();
-    // The foreground glass is partially transparent. Keep the entire wave,
-    // including its soft glow, outside the badge.
-    c.clipPath(
-      Path()
-        ..fillType = PathFillType.evenOdd
-        ..addRect(const Rect.fromLTRB(-170, -115, 170, 115))
-        ..addOval(Rect.fromCircle(center: Offset.zero, radius: 52.5)),
-    );
+  void _wave() {
     final fade = ui.Gradient.linear(
       const Offset(-170, 0),
       const Offset(170, 0),
@@ -240,7 +224,6 @@ class _Scene {
       final speed = 1 + i % 2;
       for (double x = -170; x <= 170; x += 4) {
         final y =
-            14 +
             sin(.024 * x - t * speed + sin(k) * .38) * 19 +
             cos(.033 * x + 2 * t + k) * 9 +
             sin(k) * 7 -
@@ -252,18 +235,16 @@ class _Scene {
         }
       }
       if (i == 0) {
-        line(p, 7, .29, blur: 5, shader: fade);
-        line(p, 1.1, .72, shader: fade);
+        line(p, 8, .48, blur: 5, shader: fade);
+        line(p, 1.5, .95, shader: fade);
       } else {
-        line(p, .66, .12, shader: fade);
+        line(p, .72, .22, shader: fade);
       }
     }
-    c.restore();
   }
 
   void paint() {
     if (art != Glass.sound) c.translate(0, 2.6 * sin(2 * t));
-    if (art == Glass.download) _offlineBackground();
     c.save();
     switch (art) {
       case Glass.mail:
@@ -309,10 +290,13 @@ class _Scene {
         glass(_rect(-55, -13, 110, 86, 15), bevel: 10);
         keyhole(26);
       case Glass.download:
-        glass(_circle(52), bevel: 5);
+        c.scale(2.25);
         arrow(0);
       case Glass.bell:
+        // The hanger is the pivot for the entire bell, including its clapper.
+        c.translate(0, -62);
         c.rotate(.16 * sin(4 * t));
+        c.translate(0, 62);
         glass(_circle(8, 0, -62), bevel: 3);
         glass(
           Path()
@@ -324,7 +308,7 @@ class _Scene {
           bevel: 10,
         );
         glass(Path()..addOval(const Rect.fromLTRB(-55, 25, 55, 47)), bevel: 4);
-        glass(_circle(12, 7 * sin(4 * t + .8), 48), bevel: 5);
+        glass(_circle(12, 0, 48), bevel: 5);
       case Glass.globe:
         globe();
       case Glass.box:
@@ -435,13 +419,7 @@ class _Scene {
       case Glass.sound:
         equalizer();
       case Glass.exclude:
-        glass(_circle(53));
-        etch(
-          Path()
-            ..moveTo(-26, 0)
-            ..lineTo(26, 0),
-          width: 4,
-        );
+        _wave();
     }
     c.restore();
   }
@@ -487,17 +465,24 @@ class _Scene {
 
   void chain() {
     c.rotate(-.67 + .06 * sin(2 * t));
-    void link(double x) {
-      final p = _rect(x - 66, -33, 132, 66, 33)
-        ..fillType = PathFillType.evenOdd
-        ..addPath(_rect(x - 49, -16, 98, 32, 16), Offset.zero);
-      glass(p, bevel: 6);
-    }
+    Path link(double x) => _rect(x - 66, -33, 132, 66, 33)
+      ..fillType = PathFillType.evenOdd
+      ..addPath(_rect(x - 50, -17, 100, 34, 17), Offset.zero);
 
-    link(-51);
-    link(51);
-    c.clipRect(const Rect.fromLTRB(-21, -37, 21, 0));
-    link(-51);
+    // The two openings overlap at the centre. Switch depth only in that
+    // opening, well away from either crossing. Each rim is drawn once.
+    final left = link(-43);
+    final right = link(43);
+    for (final upper in [true, false]) {
+      c.save();
+      c.clipRect(
+        Rect.fromLTRB(-140, upper ? -64 : 0, 140, upper ? 0 : 64),
+        doAntiAlias: false,
+      );
+      glass(upper ? right : left, bevel: 6);
+      glass(upper ? left : right, bevel: 6);
+      c.restore();
+    }
   }
 
   // All bars share a single repeated metal shader. No per-bar offscreen
@@ -527,21 +512,6 @@ class _Scene {
       tips.moveTo(x - 2.7, h - 2.7);
       tips.quadraticBezierTo(x, h + 1, x + 2.7, h - 2.7);
     }
-    final flow = ui.Gradient.linear(
-      const Offset(-170, 0),
-      const Offset(170, 0),
-      [_white(0), _white(.7), _white(.11), _white(.11), _white(.7), _white(0)],
-      [0, .12, .31, .69, .88, 1],
-    );
-    for (int i = -4; i <= 4; i++) {
-      final a = sin(2 * t + i * .27), b = cos(3 * t - i * .28);
-      final thread = Path()
-        ..moveTo(-170, 5 + i * 2)
-        ..cubicTo(-133, -38 * a, -122, 38 * b, 0, 0)
-        ..cubicTo(122, -40 * b, 133, 36 * a, 170, -6 - i * 2);
-      line(thread, i == 0 ? 1.1 : .65, i == 0 ? .86 : .27, shader: flow);
-    }
-    light(Offset(42 * sin(t * 3), 0), 95, .15);
     final silver = ui.Gradient.linear(
       const Offset(-width / 2, 0),
       const Offset(spacing - width / 2, 0),

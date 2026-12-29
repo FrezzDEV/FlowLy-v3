@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import 'package:flowly/core/version.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import '../auth/account_screen.dart';
@@ -274,7 +275,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         accountItem(
           context,
-          CupertinoIcons.minus_circle,
+          CupertinoIcons.waveform_path,
           'Не рекомендовать',
           _exclusions,
           detail: 'Исключения из рекомендаций',
@@ -306,7 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         accountItem(
           context,
-          CupertinoIcons.arrow_down_circle,
+          CupertinoIcons.arrow_down_to_line,
           'Офлайн',
           () => _page('Офлайн', const [OfflineSection()], art: Glass.download),
           detail: 'Загрузки и память устройства',
@@ -392,7 +393,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: SafeArea(
           child: ListView(
             key: const ValueKey('settings-list'),
-            padding: const EdgeInsets.only(bottom: 32),
+            padding: EdgeInsets.only(bottom: 32 + MainTabs.insetOf(context)),
             children: [
               settingsHeading,
               accountGroup('Аккаунт', [

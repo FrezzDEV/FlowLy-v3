@@ -751,6 +751,8 @@ void main() {
     await tester.tap(find.text('Готово'));
     await pumpUi(tester);
     expect(find.text('ABC123'), findsOneWidget);
+    expect(find.text('Ваше имя'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Войти по коду'), findsOneWidget);
     links.add(Uri.parse('https://flowly-751a7.web.app/room/456def'));
     await pumpUi(tester);
@@ -780,6 +782,42 @@ void main() {
     await tester.pumpWidget(const FlowLyApp());
     unawaited(draggablePlayerKey.currentState?.close());
     await pumpPlayerUi(tester);
+
+    expect(find.byKey(const ValueKey('home-app-icon')), findsOneWidget);
+    await PlaybackSettings.instance.setOption('floating', true);
+    await tester.pump();
+    final floating = find.byKey(const ValueKey('draggable_player_surface'));
+    final card = tester.widget<GestureDetector>(floating).child! as Container;
+    expect(
+      (card.decoration! as BoxDecoration).borderRadius,
+      BorderRadius.circular(miniCoverRadius),
+    );
+    final barTop = tester.getRect(find.byType(NavigationBar)).top;
+    expect(tester.getRect(floating).bottom, barTop - floatingPlayerGap);
+    expect(tester.getRect(floating).left, 12);
+    expect(
+      tester.getRect(floating).right,
+      tester.getRect(find.byType(NavigationBar)).right - 12,
+    );
+    expect(find.byKey(const ValueKey('nav-fill')), findsNothing);
+    final home = find.byKey(const ValueKey('home-app-icon'));
+    expect(
+      MainTabs.insetOf(tester.element(home)),
+      miniPlayerHeight + floatingPlayerGap,
+    );
+    expect(
+      tester
+          .getRect(
+            find
+                .ancestor(of: home, matching: find.byType(CustomScrollView))
+                .first,
+          )
+          .bottom,
+      barTop,
+    );
+    await PlaybackSettings.instance.setOption('floating', false);
+    await tester.pump();
+    expect(MainTabs.insetOf(tester.element(home)), 0);
 
     await PlaybackSettings.instance.setBarFill(false);
     await tester.pump();

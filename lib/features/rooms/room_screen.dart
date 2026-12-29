@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../links/flow_link.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -17,39 +18,22 @@ class RoomScreen extends StatefulWidget {
 }
 
 class _RoomScreenState extends State<RoomScreen> {
-  final _name = TextEditingController();
   late final _code = TextEditingController(text: widget.inviteCode);
   bool _busy = false;
 
   @override
-  void initState() {
-    super.initState();
-    RoomService.instance.savedName().then((name) {
-      if (mounted && _name.text.isEmpty) _name.text = name;
-    });
-  }
-
-  @override
   void dispose() {
-    _name.dispose();
     _code.dispose();
     super.dispose();
   }
 
-  Future<void> _enter(Future<void> Function(String name) action) async {
-    final name = _name.text.trim();
+  Future<void> _enter(Future<void> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (name.isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Напишите, как вас зовут.')),
-      );
-      return;
-    }
     setState(() => _busy = true);
     try {
-      await action(name);
+      await action();
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text('$error')));
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text('$error')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -70,7 +54,12 @@ class _RoomScreenState extends State<RoomScreen> {
         builder: (context, _) {
           final state = rooms.state;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              8,
+              20,
+              32 + MainTabs.insetOf(context),
+            ),
             children: state == null ? _entrance(rooms) : _room(rooms, state),
           );
         },
@@ -90,12 +79,6 @@ class _RoomScreenState extends State<RoomScreen> {
         child: Text(rooms.message!),
       ),
     const SizedBox(height: 16),
-    TextField(
-      controller: _name,
-      maxLength: 40,
-      decoration: flowLyInput('Ваше имя'),
-    ),
-    const SizedBox(height: 8),
     FilledButton(
       onPressed: _busy ? null : () => _enter(rooms.create),
       child: const Text('Создать комнату'),
@@ -109,9 +92,7 @@ class _RoomScreenState extends State<RoomScreen> {
     ),
     const SizedBox(height: 8),
     OutlinedButton(
-      onPressed: _busy
-          ? null
-          : () => _enter((name) => rooms.join(_code.text, name)),
+      onPressed: _busy ? null : () => _enter(() => rooms.join(_code.text)),
       child: const Text('Войти по коду'),
     ),
   ];

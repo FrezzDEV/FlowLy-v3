@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../library/community_playlists.dart';
 import 'spotlight.dart';
 import 'package:flowly/design_system/style.dart' as ui;
@@ -59,7 +60,9 @@ class HomeScreen extends StatelessWidget {
             ),
             if (!false)
               SliverPadding(
-                padding: const EdgeInsets.only(bottom: 28),
+                padding: EdgeInsets.only(
+                  bottom: 28 + MainTabs.insetOf(context),
+                ),
                 sliver: SliverToBoxAdapter(child: _recentSection(context)),
               ),
           ],
@@ -71,20 +74,10 @@ class HomeScreen extends StatelessWidget {
   Widget _header() {
     return Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: FlowLyAccent.color,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(
-            Icons.graphic_eq_rounded,
-            color: FlowLyAccent.color.computeLuminance() > .20
-                ? const Color(0xFF11130D)
-                : Colors.white,
-            size: 25,
-          ),
+        const CustomPaint(
+          key: ValueKey('home-app-icon'),
+          size: Size.square(38),
+          painter: _AppIconPainter(),
         ),
         const SizedBox(width: 10),
         const Text('Flow', style: ui.pageHeading),
@@ -505,4 +498,62 @@ class HomeScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Same 1600-unit vector and colours as Android's ic_flowly_launcher.
+class _AppIconPainter extends CustomPainter {
+  const _AppIconPainter();
+
+  static final _note = Path()
+    ..addPolygon(const [
+      Offset(728, 351),
+      Offset(1105, 351),
+      Offset(1105, 1159),
+      Offset(1051, 1159),
+      Offset(1051, 1213),
+      Offset(890, 1213),
+      Offset(890, 1159),
+      Offset(836, 1159),
+      Offset(836, 998),
+      Offset(890, 998),
+      Offset(890, 944),
+      Offset(1051, 944),
+      Offset(1051, 513),
+      Offset(944, 513),
+      Offset(944, 566),
+      Offset(782, 566),
+      Offset(782, 620),
+      Offset(674, 620),
+      Offset(674, 1213),
+      Offset(620, 1213),
+      Offset(620, 1267),
+      Offset(405, 1267),
+      Offset(405, 1213),
+      Offset(351, 1213),
+      Offset(351, 1051),
+      Offset(405, 1051),
+      Offset(405, 998),
+      Offset(512, 998),
+      Offset(512, 944),
+      Offset(566, 944),
+      Offset(566, 459),
+      Offset(620, 459),
+      Offset(620, 405),
+      Offset(728, 405),
+    ], true);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(11)),
+      Paint()..color = Colors.black,
+    );
+    canvas.save();
+    canvas.scale(size.width / 1600);
+    canvas.drawPath(_note, Paint()..color = Colors.white);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AppIconPainter oldDelegate) => false;
 }

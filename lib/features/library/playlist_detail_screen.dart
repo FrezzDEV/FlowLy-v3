@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import 'community_playlists.dart';
 import '../links/flow_link.dart';
 import '../../core/ui/download_ring.dart';
@@ -451,10 +452,15 @@ class PlaylistDetailScreen extends StatelessWidget {
                   ),
                 ),
                 if (playlist.tracks.isEmpty)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(32, 12, 32, 44),
-                      child: Column(
+                      padding: EdgeInsets.fromLTRB(
+                        32,
+                        12,
+                        32,
+                        44 + MainTabs.insetOf(context),
+                      ),
+                      child: const Column(
                         children: [
                           Icon(
                             Icons.queue_music_rounded,
@@ -475,7 +481,12 @@ class PlaylistDetailScreen extends StatelessWidget {
                   )
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 28),
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      0,
+                      12,
+                      28 + MainTabs.insetOf(context),
+                    ),
                     sliver: SliverReorderableList(
                       itemCount: playlist.tracks.length,
                       onReorderItem: (oldIndex, newIndex) {

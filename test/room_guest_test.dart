@@ -1,10 +1,24 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flowly/core/firebase/flowly_firebase.dart';
+import 'package:flowly/features/rooms/room_service.dart';
 import 'package:flowly/core/data/api/flowly_api_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _Auth extends Fake implements FirebaseAuth {
+  @override
+  User? currentUser;
+}
+
+class _User extends Fake implements User {
+  _User(this.displayName);
+  @override
+  final String? displayName;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,4 +63,56 @@ void main() {
     expect(logins, 2);
     expect(joins, 2);
   });
+
+  test(
+    'room creation and invites use the active profile, never a previous name or email',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'flowly.room.name.v1': 'Previous user',
+      });
+      FlutterSecureStorage.setMockInitialValues({});
+      final auth = _Auth();
+      FlowLyFirebase.testAuth = auth;
+      addTearDown(() => FlowLyFirebase.testAuth = null);
+      final requests = <String>[];
+      final rooms = RoomService.instance;
+      await http.runWithClient(
+        () async {
+          auth.currentUser = _User('  Лера  ');
+          await rooms.create();
+          await rooms.leave();
+          auth.currentUser = _User('Марк');
+          await rooms.join(' abc234 ');
+          await rooms.leave();
+          auth.currentUser = _User('test@example.com');
+          await rooms.create();
+          await rooms.leave();
+          auth.currentUser = null;
+          await rooms.join('ABC234');
+          await rooms.leave();
+          auth.currentUser = _User('🎵' * 41);
+          await rooms.join('ABC234');
+          await rooms.leave();
+        },
+        () => MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/auth/anonymous')) {
+            return http.Response('{"access_token":"guest"}', 200);
+          }
+          if (request.method == 'POST' && !path.endsWith('/leave')) {
+            final data = jsonDecode(utf8.decode(request.bodyBytes));
+            requests.add('$path ${data['name']}');
+          }
+          return http.Response('{"code":"ABC234","is_host":false}', 200);
+        }),
+      );
+      expect(requests, [
+        '/api/v1/rooms Лера',
+        '/api/v1/rooms/ABC234/join Марк',
+        '/api/v1/rooms Слушатель',
+        '/api/v1/rooms/ABC234/join Гость',
+        '/api/v1/rooms/ABC234/join ${'🎵' * 40}',
+      ]);
+    },
+  );
 }

@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../artist/artist_photo.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import 'dart:async';
@@ -767,6 +768,9 @@ class SearchScreenState extends State<SearchScreen> {
                       _controller.text.isEmpty)
                     Expanded(
                       child: ListView(
+                        padding: EdgeInsets.only(
+                          bottom: MainTabs.insetOf(context),
+                        ),
                         children: [
                           if (_player.recentSearchedArtists.isNotEmpty) ...[
                             const Text(
@@ -912,6 +916,9 @@ class SearchScreenState extends State<SearchScreen> {
                       _artistResults.isNotEmpty)
                     Expanded(
                       child: ListView.builder(
+                        padding: EdgeInsets.only(
+                          bottom: MainTabs.insetOf(context),
+                        ),
                         itemCount: _artistResults.length,
                         itemBuilder: (context, index) {
                           final item = _artistResults[index];
@@ -935,6 +942,9 @@ class SearchScreenState extends State<SearchScreen> {
                       _albumResults.isNotEmpty)
                     Expanded(
                       child: ListView.builder(
+                        padding: EdgeInsets.only(
+                          bottom: MainTabs.insetOf(context),
+                        ),
                         itemCount: _albumResults.length,
                         itemBuilder: (context, index) {
                           final item = _albumResults[index];
@@ -1008,6 +1018,9 @@ class SearchScreenState extends State<SearchScreen> {
                   else
                     Expanded(
                       child: ListView.separated(
+                        padding: EdgeInsets.only(
+                          bottom: MainTabs.insetOf(context),
+                        ),
                         controller: _resultsScrollController,
                         itemCount: _results.length + (_loadingMore ? 1 : 0),
                         separatorBuilder: (_, __) =>

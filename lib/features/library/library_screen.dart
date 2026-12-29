@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../artist/artist_photo.dart';
 import 'local_import.dart';
 import 'package:flowly/design_system/style.dart' as ui;
@@ -75,7 +76,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
         return SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              28 + MainTabs.insetOf(context),
+            ),
             children: [
               const Row(
                 children: [

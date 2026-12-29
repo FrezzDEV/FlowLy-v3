@@ -1,3 +1,4 @@
+import '../../navigation/main_bar.dart';
 import '../settings/detail.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -299,7 +300,9 @@ class _AccountScreenState extends State<AccountScreen>
               ignoring: _working,
               child: ListView(
                 key: const ValueKey('settings-list'),
-                padding: const EdgeInsets.only(bottom: 22),
+                padding: EdgeInsets.only(
+                  bottom: 22 + MainTabs.insetOf(context),
+                ),
                 children: [
                   settingsHeading,
                   _hero(),

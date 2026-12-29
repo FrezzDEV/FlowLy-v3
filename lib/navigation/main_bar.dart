@@ -2,12 +2,23 @@ import 'package:material_ui/material_ui.dart';
 import '../design_system/style.dart' as ui;
 
 class MainTabs extends InheritedWidget {
-  const MainTabs({super.key, required this.select, required super.child});
+  const MainTabs({
+    super.key,
+    required this.select,
+    this.playerInset = 0,
+    required super.child,
+  });
   final ValueChanged<int> select;
+  // Extra scroll extent lets the last item clear a floating player without
+  // covering the page with an opaque strip behind the card.
+  final double playerInset;
+  static double insetOf(BuildContext context) =>
+      maybeOf(context)?.playerInset ?? 0;
   static MainTabs? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<MainTabs>();
   @override
-  bool updateShouldNotify(MainTabs oldWidget) => select != oldWidget.select;
+  bool updateShouldNotify(MainTabs oldWidget) =>
+      select != oldWidget.select || playerInset != oldWidget.playerInset;
 }
 
 Widget mainBar(

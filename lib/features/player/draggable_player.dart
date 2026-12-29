@@ -15,6 +15,8 @@ final GlobalKey<DraggableViewState> draggablePlayerKey =
 
 const double miniPlayerHeight = 56;
 const double miniPlayerRadius = 18;
+const double miniCoverRadius = 40 * .08;
+const double floatingPlayerGap = 6;
 
 /// How far the big player is pulled out (0 to 1). The bottom bar leaves the
 /// screen by the same amount.
@@ -278,14 +280,18 @@ class DraggableViewState extends State<DraggableView>
           final artTop = lerpDouble(expandedArtTop, safeTop + 12, lyricsT)!;
           final artLeft = lerpDouble(expandedArtLeft, 20, lyricsT)!;
           final floating = PlaybackSettings.instance.floating;
-          final cardWidth = size.width - lerpDouble(floating ? 24 : 0, 0, t)!;
+          final sideInset = floating ? 12.0 * (1 - t) : 0.0;
           final cardHeight = lerpDouble(_miniHeight, size.height, t)!;
           final bottomMargin = lerpDouble(
-            _navBarHeight + safeBottom + (floating ? 6 : 0),
+            _navBarHeight + safeBottom + (floating ? floatingPlayerGap : 0),
             0,
             t,
           )!;
-          final radius = lerpDouble(_miniRadius, 0, t)!;
+          final radius = lerpDouble(
+            floating ? miniCoverRadius : _miniRadius,
+            0,
+            t,
+          )!;
 
           final joined = PlaybackSettings.instance.joined;
           final unified = joined && t == 0;
@@ -298,7 +304,11 @@ class DraggableViewState extends State<DraggableView>
           return Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              padding: EdgeInsets.only(bottom: bottomMargin),
+              padding: EdgeInsets.only(
+                left: sideInset,
+                right: sideInset,
+                bottom: bottomMargin,
+              ),
               child: GestureDetector(
                 key: const ValueKey('draggable_player_surface'),
                 behavior: HitTestBehavior.opaque,
@@ -323,7 +333,7 @@ class DraggableViewState extends State<DraggableView>
                     ? null
                     : () => _swipeDistance = 0,
                 child: Container(
-                  width: cardWidth,
+                  width: double.infinity,
                   height: cardHeight,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
@@ -364,7 +374,7 @@ class DraggableViewState extends State<DraggableView>
                           clipBehavior: Clip.antiAliasWithSaveLayer,
                           borderRadius: BorderRadius.circular(
                             lerpDouble(
-                              lerpDouble(3.2, false ? 0 : 28, t)!,
+                              lerpDouble(miniCoverRadius, 28, t)!,
                               10,
                               lyricsT,
                             )!,

@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/settings/playback_settings.dart';
 import '../player/animated_music_player.dart' show AlbumCover;
 import '../player/player_controller.dart';
-import '../player/draggable_player.dart' show miniPlayerRadius;
+import '../player/draggable_player.dart'
+    show miniPlayerRadius, miniCoverRadius, floatingPlayerGap;
 import '../player/track_backdrop.dart';
 import 'detail.dart';
 
@@ -146,22 +147,24 @@ class _Preview extends StatelessWidget {
     final s = PlaybackSettings.instance;
     final p = PlayerController.instance;
     return ListenableBuilder(
-      listenable: p,
+      listenable: Listenable.merge([p, s]),
       builder: (_, _) {
         final t = p.currentTrack;
         final empty = t.title.isEmpty;
         return Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: const Color(0xff09090a),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white12),
+            color: s.floating ? Colors.transparent : const Color(0xff09090a),
+            borderRadius: s.floating
+                ? BorderRadius.zero
+                : BorderRadius.circular(16),
+            border: s.floating ? null : Border.all(color: Colors.white12),
           ),
           child: Padding(
             padding: EdgeInsets.fromLTRB(
-              s.floating ? 10 : 0,
-              s.floating ? 10 : 0,
-              s.floating ? 10 : 0,
+              s.floating ? 12 : 0,
+              s.floating ? 12 : 0,
+              s.floating ? 12 : 0,
               0,
             ),
             child: Column(
@@ -170,7 +173,7 @@ class _Preview extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     borderRadius: s.floating
-                        ? BorderRadius.circular(14)
+                        ? BorderRadius.circular(miniCoverRadius)
                         : const BorderRadius.vertical(
                             top: Radius.circular(miniPlayerRadius),
                           ),
@@ -189,7 +192,9 @@ class _Preview extends StatelessWidget {
                             child: Row(
                               children: [
                                 ClipRRect(
-                                  borderRadius: BorderRadius.circular(5),
+                                  borderRadius: BorderRadius.circular(
+                                    miniCoverRadius,
+                                  ),
                                   child: empty
                                       ? Image.asset(
                                           'assets/settings/preview.png',
@@ -243,8 +248,8 @@ class _Preview extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!s.joined)
-                  ColoredBox(color: const Color(0xff09090a), child: _icons()),
+                if (s.floating) const SizedBox(height: floatingPlayerGap),
+                if (!s.joined) _icons(),
               ],
             ),
           ),
