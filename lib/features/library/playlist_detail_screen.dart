@@ -60,6 +60,10 @@ class PlaylistDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = PlayerController.instance;
+    return RepaintBoundary(child: _body(controller));
+  }
+
+  Widget _body(PlayerController controller) {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {

@@ -298,7 +298,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       accountGroup('Плеер', [
         accountItem(
           context,
-          CupertinoIcons.waveform,
+          CupertinoIcons.play,
           'Воспроизведение',
           () => _page('Воспроизведение', const [
             PlaybackSection(),

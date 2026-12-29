@@ -44,7 +44,10 @@ flutter:
     - family: Onest
       fonts:
         - asset: assets/fonts/Onest.ttf
+  shaders:
+    - shaders/publication.frag
   assets:
+    - assets/rooms/stage.png
     - assets/auth/black_hole.png
     - assets/settings/preview.png
     - assets/fonts/Manrope-OFL.txt

@@ -1,11 +1,9 @@
 import '../../navigation/main_bar.dart';
-import '../links/flow_link.dart';
+import 'room_stage.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../../core/theme/flowly_accent.dart';
 import '../../core/ui/flowly_sheet.dart';
-import '../player/player_controller.dart';
+
 import 'room_service.dart';
 
 /// Listening together: create or join a room, invite, see the shared queue.
@@ -42,28 +40,34 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) {
     final rooms = RoomService.instance;
-    return Scaffold(
-      backgroundColor: const Color(0xFF08090B),
-      appBar: AppBar(
-        title: const Text('Слушать вместе'),
-        backgroundColor: const Color(0xFF08090B),
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: ListenableBuilder(
-        listenable: rooms,
-        builder: (context, _) {
-          final state = rooms.state;
-          return ListView(
+    return ListenableBuilder(
+      listenable: rooms,
+      builder: (context, _) {
+        final state = rooms.state;
+        if (state != null)
+          return RoomStage(
+            key: ValueKey(state.code),
+            room: state,
+            invite: widget.inviteCode,
+          );
+        return Scaffold(
+          backgroundColor: const Color(0xFF08090B),
+          appBar: AppBar(
+            title: const Text('Слушать вместе'),
+            backgroundColor: const Color(0xFF08090B),
+            surfaceTintColor: Colors.transparent,
+          ),
+          body: ListView(
             padding: EdgeInsets.fromLTRB(
               20,
               8,
               20,
               32 + MainTabs.insetOf(context),
             ),
-            children: state == null ? _entrance(rooms) : _room(rooms, state),
-          );
-        },
-      ),
+            children: _entrance(rooms),
+          ),
+        );
+      },
     );
   }
 
@@ -96,106 +100,4 @@ class _RoomScreenState extends State<RoomScreen> {
       child: const Text('Войти по коду'),
     ),
   ];
-
-  List<Widget> _room(RoomService rooms, RoomState state) {
-    final player = PlayerController.instance;
-    final shown = [
-      if (state.isHost)
-        ...player.queue.skip(player.currentQueueIndex + 1).take(20)
-      else
-        ...state.upcoming.map(player.trackFromShared).whereType<PlayerTrack>(),
-    ];
-    final current = state.isHost
-        ? player.currentTrack
-        : player.trackFromShared(state.track);
-    return [
-      if (widget.inviteCode != null && widget.inviteCode != state.code)
-        Text(
-          'Вас пригласили в ${widget.inviteCode}. Чтобы войти, сначала выйдите из текущей комнаты.',
-        ),
-      const Text('Код комнаты', style: TextStyle(color: Colors.white60)),
-      Text(
-        state.code,
-        style: TextStyle(
-          fontSize: 40,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 4,
-          color: FlowLyAccent.color,
-        ),
-      ),
-      const SizedBox(height: 8),
-      FilledButton.icon(
-        onPressed: () => SharePlus.instance.share(
-          ShareParams(
-            title: 'FlowLy',
-            text:
-                'Слушаем вместе в FlowLy. Код комнаты: ${state.code}\n${FlowLink(LinkKind.room, state.code).uri}',
-          ),
-        ),
-        icon: const Icon(Icons.person_add_rounded),
-        label: const Text('Пригласить друзей'),
-      ),
-      if (rooms.message != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Text(
-            rooms.message!,
-            style: const TextStyle(color: Colors.white60),
-          ),
-        ),
-      _title('Участники'),
-      for (final member in state.members)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.person_rounded),
-          title: Text('${member['name']}'),
-          trailing: member['host'] == true
-              ? const Text('хозяин', style: TextStyle(color: Colors.white54))
-              : null,
-        ),
-      _title('Сейчас играет'),
-      Text(
-        current == null || current.title.isEmpty
-            ? 'Хозяин ещё ничего не включил.'
-            : '${current.artist} — ${current.title}',
-      ),
-      _title('Общая очередь'),
-      if (!state.isHost)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text(
-            'Чтобы предложить трек, задержите на нём палец и выберите '
-            '«Добавить в комнату».',
-            style: TextStyle(color: Colors.white54, fontSize: 13),
-          ),
-        ),
-      for (final track in shown)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            track.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            track.artist,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      const SizedBox(height: 20),
-      OutlinedButton(
-        onPressed: rooms.leave,
-        child: Text(state.isHost ? 'Закрыть комнату' : 'Выйти из комнаты'),
-      ),
-    ];
-  }
-
-  Widget _title(String text) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-    ),
-  );
 }

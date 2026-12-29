@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -84,10 +85,13 @@ class Community {
         );
       final payload = snapshot(playlist);
       final name = FlowLyFirebase.auth?.currentUser?.displayName?.trim() ?? '';
+      final source = context
+          .findAncestorRenderObjectOfType<RenderRepaintBoundary>();
       final ok = await showDialog<bool>(
         context: context,
-        barrierColor: Colors.black38,
+        barrierColor: Colors.black26,
         builder: (_) => PublicationDialog(
+          source: source,
           title: playlist.name,
           author: name.isEmpty || name.contains('@')
               ? 'Слушатель FlowLy'

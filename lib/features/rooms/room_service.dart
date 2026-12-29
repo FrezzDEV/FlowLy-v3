@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/data/api/flowly_api_service.dart';
 import '../../core/firebase/flowly_firebase.dart';
 import '../player/player_controller.dart';
+import '../player/radio_queue.dart';
 
 /// What the server says about a room.
 class RoomState {
@@ -22,10 +23,10 @@ class RoomState {
 
   factory RoomState.fromJson(Map<String, dynamic> json) {
     List<Map<String, dynamic>> maps(dynamic raw) => [
-          if (raw is List)
-            for (final item in raw.whereType<Map>())
-              Map<String, dynamic>.from(item),
-        ];
+      if (raw is List)
+        for (final item in raw.whereType<Map>())
+          Map<String, dynamic>.from(item),
+    ];
     int number(dynamic value) => value is num ? value.toInt() : 0;
     return RoomState(
       code: '${json['code'] ?? ''}',
@@ -75,6 +76,30 @@ class RoomService extends ChangeNotifier {
   String? _message;
   final Set<int> _accepted = <int>{};
 
+  final _credits = <String, String>{};
+  bool _pausedHere = false;
+  bool get pausedHere => _pausedHere;
+  String? credit(PlayerTrack track) => _credits[trackTextKey(track)];
+
+  Future<void> togglePlayback() async {
+    final room = _state;
+    if (room == null) return;
+    final player = PlayerController.instance;
+    if (room.isHost) {
+      await player.togglePlay();
+      await sync();
+      return;
+    }
+    _pausedHere = !_pausedHere;
+    notifyListeners();
+    if (_pausedHere) {
+      if (player.isPlaying || player.isResolvingTrack)
+        await player.togglePlay();
+    } else {
+      await sync();
+    }
+  }
+
   RoomState? get state => _state;
   bool get isInRoom => _state != null;
   bool get isGuest => _state != null && !_state!.isHost;
@@ -99,20 +124,28 @@ class RoomService extends ChangeNotifier {
           : String.fromCharCodes(name.runes.take(40)).trimRight(),
     };
     try {
-      final json =
-          await FlowLyApiService.instance.roomRequest('POST', path, body);
+      final json = await FlowLyApiService.instance.roomRequest(
+        'POST',
+        path,
+        body,
+      );
       _message = null;
       _accepted.clear();
+      _credits.clear();
+      _pausedHere = false;
       _state = RoomState.fromJson(json);
     } on FlowLyApiException catch (error) {
-      throw FlowLyApiException(error.message.contains('404')
-          ? path.isEmpty
-              ? 'Сервер FlowLy ещё не обновлён для комнат.'
-              : 'Комната с таким кодом не найдена.'
-          : 'Не удалось связаться с сервером. Попробуйте ещё раз.');
+      throw FlowLyApiException(
+        error.message.contains('404')
+            ? path.isEmpty
+                  ? 'Сервер FlowLy ещё не обновлён для комнат.'
+                  : 'Комната с таким кодом не найдена.'
+            : 'Не удалось связаться с сервером. Попробуйте ещё раз.',
+      );
     } catch (_) {
       throw const FlowLyApiException(
-          'Не удалось связаться с сервером. Попробуйте ещё раз.');
+        'Не удалось связаться с сервером. Попробуйте ещё раз.',
+      );
     }
     _timer?.cancel();
     _timer = Timer.periodic(_interval, (_) => sync());
@@ -153,7 +186,10 @@ class RoomService extends ChangeNotifier {
       final api = FlowLyApiService.instance;
       if (current.isHost) {
         final json = await api.roomRequest(
-            'PUT', '/${current.code}/state', _hostState());
+          'PUT',
+          '/${current.code}/state',
+          _hostState(),
+        );
         if (_state?.code != current.code) return;
         _state = RoomState.fromJson(json);
         await _takeRequests(_state!);
@@ -184,6 +220,8 @@ class RoomService extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
     _state = null;
+    _credits.clear();
+    _pausedHere = false;
     _message = message;
     notifyListeners();
   }
@@ -192,12 +230,20 @@ class RoomService extends ChangeNotifier {
     final player = PlayerController.instance;
     final track = player.currentTrack;
     final index = player.currentQueueIndex;
+    final next = player.queue.skip(index + 1);
+    if (_credits.isNotEmpty) {
+      final active = next.map(trackTextKey).toSet();
+      _credits.removeWhere((key, _) => !active.contains(key));
+    }
     return {
       'track': track.title.isEmpty ? null : player.trackToShared(track),
       'upcoming': [
         if (index >= 0)
-          for (final item in player.queue.skip(index + 1).take(20))
-            player.trackToShared(item),
+          for (final item in next.take(20))
+            {
+              ...player.trackToShared(item),
+              if (credit(item) case final by?) 'roomAddedBy': by,
+            },
       ],
       'position_ms': player.position.inMilliseconds,
       'playing': player.isPlaying,
@@ -212,9 +258,14 @@ class RoomService extends ChangeNotifier {
       if (id == null) continue;
       waiting.add(id);
       if (!_accepted.add(id)) continue;
-      final track =
-          PlayerController.instance.trackFromShared(request['track']);
-      if (track != null) await PlayerController.instance.addToQueue(track);
+      final track = PlayerController.instance.trackFromShared(request['track']);
+      if (track != null) {
+        final by = request['by'];
+        if (by is String && by.trim().isNotEmpty)
+          _credits[trackTextKey(track)] = by;
+        await PlayerController.instance.addToQueue(track);
+        if (_state?.code != state.code) return;
+      }
     }
     // The server has dropped the rest.
     _accepted.retainAll(waiting);
@@ -222,8 +273,13 @@ class RoomService extends ChangeNotifier {
 
   Future<void> _follow(RoomState state) async {
     final player = PlayerController.instance;
+    if (_pausedHere) return;
     final track = player.trackFromShared(state.track);
-    if (track == null) return;
+    if (track == null) {
+      if (player.isPlaying || player.isResolvingTrack)
+        await player.togglePlay();
+      return;
+    }
     final current = player.currentTrack;
     if (current.title != track.title || current.artist != track.artist) {
       if (!state.playing) {
@@ -232,17 +288,14 @@ class RoomService extends ChangeNotifier {
       }
       final queue = [
         track,
-        ...state.upcoming
-            .map(player.trackFromShared)
-            .whereType<PlayerTrack>(),
+        ...state.upcoming.map(player.trackFromShared).whereType<PlayerTrack>(),
       ];
       unawaited(player.playTrack(track, queue: queue));
       return;
     }
     if (player.isResolvingTrack) return;
     if (state.playing != player.isPlaying) await player.togglePlay();
-    if (state.playing &&
-        needsSeek(player.position, state.expectedPosition)) {
+    if (state.playing && needsSeek(player.position, state.expectedPosition)) {
       player.seekTo(state.expectedPosition);
     }
   }

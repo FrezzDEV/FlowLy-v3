@@ -252,7 +252,10 @@ class _AppShellState extends State<AppShell> {
       if (link == null || nav == null) return;
       _pending = null;
       Navigator.of(context).popUntil((r) => r.isFirst);
-      nav.push(
+      final target = link.kind == LinkKind.room
+          ? Navigator.of(context, rootNavigator: true)
+          : nav;
+      target.push(
         MaterialPageRoute<void>(builder: (_) => sharedDestination(link)),
       );
     });

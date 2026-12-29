@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flowly/features/library/liquid_glass.dart';
 import 'package:flowly/features/library/community_playlists.dart';
 import 'package:flowly/features/links/flow_link.dart';
 import 'package:flowly/features/player/player_controller.dart';
@@ -120,6 +123,43 @@ void main() {
         ),
       ),
     );
+  });
+
+  testWidgets('publication samples the playlist through the lens shader', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepaintBoundary(
+          key: key,
+          child: const ColoredBox(color: Colors.deepOrange),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await ui.FragmentProgram.fromAsset('shaders/publication.frag');
+    });
+    final context = key.currentContext!;
+    final source = context.findRenderObject() as RenderRepaintBoundary;
+    final answer = showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          PublicationDialog(source: source, title: 'Mix', author: 'Alex'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(LiquidGlass),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNothing,
+    );
+    await tester.drag(find.text('«Mix»'), const Offset(30, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Отмена'));
+    await tester.pumpAndSettle();
+    expect(await answer, isFalse);
   });
 
   testWidgets('glass dialog fits a narrow screen', (tester) async {

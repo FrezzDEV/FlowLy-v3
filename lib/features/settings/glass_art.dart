@@ -230,7 +230,9 @@ class _Scene {
   }
 
   void paint() {
-    if (art != Glass.sound) c.translate(0, 2.6 * sin(2 * t));
+    if (art != Glass.sound && art != Glass.heart) {
+      c.translate(0, 2.6 * sin(2 * t));
+    }
     c.save();
     switch (art) {
       case Glass.mail:
@@ -377,18 +379,17 @@ class _Scene {
         }
         arrow(33);
       case Glass.heart:
-        final pulse = 1 + .055 * pow((1 + cos(6 * t)) / 2, 5);
-        c.scale(pulse);
-        glass(
-          Path()
-            ..moveTo(0, 69)
-            ..cubicTo(-21, 48, -82, 8, -82, -28)
-            ..cubicTo(-82, -72, -36, -87, 0, -45)
-            ..cubicTo(36, -87, 82, -72, 82, -28)
-            ..cubicTo(82, 8, 21, 48, 0, 69)
-            ..close(),
-          bevel: 14,
-        );
+        final heart = Path()
+          ..moveTo(0, 69)
+          ..cubicTo(-21, 48, -82, 8, -82, -28)
+          ..cubicTo(-82, -72, -36, -87, 0, -45)
+          ..cubicTo(36, -87, 82, -72, 82, -28)
+          ..cubicTo(82, 8, 21, 48, 0, 69)
+          ..close();
+        glass(heart, bevel: 14);
+        // Pulse the reflection without moving the contour.
+        final pulse = .24 * pow((1 + cos(6 * t)) / 2, 4);
+        line(heart, 1.6, pulse);
       case Glass.delete:
         // Rendered separately at physical pixel resolution.
         break;
@@ -403,7 +404,7 @@ class _Scene {
         );
 
       case Glass.sound:
-        equalizer();
+        playback();
       case Glass.exclude:
         _wave();
     }
@@ -471,59 +472,57 @@ class _Scene {
     }
   }
 
-  // All bars share a single repeated metal shader. No per-bar offscreen
-  // layers, path measurements, blurred strokes or raster textures.
-  void equalizer() {
-    const spacing = 12.0;
-    const width = 7.6;
-    final bars = Path();
-    final tips = Path();
-    for (var i = -8; i <= 8; i++) {
-      final x = i * spacing;
-      final envelope = .22 + .78 * cos(i * pi / 18);
-      final beat =
-          .5 +
-          .28 * sin(5 * t - i * .83) +
-          .15 * cos(8 * t + i * 2.2) +
-          .07 * sin(11 * t + i * 1.2);
-      final h = 4 + envelope * (16 + 62 * beat);
-      bars.addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(x - width / 2, -h, x + width / 2, h),
-          const Radius.circular(width / 2),
-        ),
+  // Three translucent panes fan out and close along the playback axis.
+  // Keep the curved edges vector-sharp without blur or per-frame layers.
+  static final _play = Path()
+    ..moveTo(-54, -48)
+    ..cubicTo(-54, -66, -42, -74, -25, -65)
+    ..lineTo(59, -17)
+    ..cubicTo(76, -7, 76, 7, 59, 17)
+    ..lineTo(-25, 65)
+    ..cubicTo(-42, 74, -54, 66, -54, 48)
+    ..close();
+
+  void playback() {
+    final spread = 20 + 6 * sin(2 * t);
+    for (var i = 2; i >= 0; i--) {
+      c.save();
+      c.translate(16 - i * spread, 0);
+      final scale = 1 - i * .06;
+      c.scale(scale);
+      final light = sin(2 * t - i * .55);
+      final axis = Offset(72, -45 + 20 * light);
+      final intensity = 1 - .31 * i;
+      final face = ui.Gradient.linear(
+        -axis,
+        axis,
+        [
+          for (final a in [.46, .08, .035, .18, .65]) _white(a * intensity),
+        ],
+        [0, .19, .46, .78, 1],
       );
-      tips.moveTo(x - 2.7, -h + 2.7);
-      tips.quadraticBezierTo(x, -h - 1, x + 2.7, -h + 2.7);
-      tips.moveTo(x - 2.7, h - 2.7);
-      tips.quadraticBezierTo(x, h + 1, x + 2.7, h - 2.7);
+      c.drawPath(_play, Paint()..color = const Color(0xca070709));
+      c.drawPath(_play, Paint()..shader = face);
+      final rim = ui.Gradient.linear(
+        Offset(-62, -60 * light),
+        Offset(58, 60 * light),
+        [
+          for (final a in [.9, .2, .95, .35, 1.0]) _white(a * intensity),
+        ],
+        [0, .21, .54, .74, 1],
+      );
+      line(_play, 1.1, 1, shader: rim);
+      final centre = Offset(105 * light, 0);
+      const slope = Offset(46, 24);
+      final sheen = ui.Gradient.linear(
+        centre - slope,
+        centre + slope,
+        [_white(0), _white(.22 * intensity), _white(0)],
+        [0, .5, 1],
+      );
+      c.drawPath(_play, Paint()..shader = sheen);
+      c.restore();
     }
-    final silver = ui.Gradient.linear(
-      const Offset(-width / 2, 0),
-      const Offset(spacing - width / 2, 0),
-      const [
-        Color(0xffc5c5c5),
-        Colors.white,
-        Color(0xff999999),
-        Color(0xff303031),
-        Color(0xff69696c),
-        Colors.white,
-        Color(0xffadadaf),
-      ],
-      const [0, .11, .24, .44, .54, .63, 1],
-      TileMode.repeated,
-    );
-    c.drawPath(bars, Paint()..shader = silver);
-    final y = sin(3 * t) * 48;
-    final gleam = ui.Gradient.linear(
-      Offset(-5, y - 26),
-      Offset(5, y + 26),
-      [_white(0), _white(.85), _white(0)],
-      [0, .5, 1],
-    );
-    c.drawPath(bars, Paint()..shader = gleam);
-    line(bars, .78, .75);
-    line(tips, 1.18, .84);
   }
 
   void globe() {

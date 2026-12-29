@@ -83,7 +83,11 @@ void main() {
           await rooms.leave();
           auth.currentUser = _User('Марк');
           await rooms.join(' abc234 ');
+          await rooms.togglePlayback();
+          await rooms.sync();
+          expect(rooms.pausedHere, isTrue);
           await rooms.leave();
+          expect(rooms.pausedHere, isFalse);
           auth.currentUser = _User('test@example.com');
           await rooms.create();
           await rooms.leave();

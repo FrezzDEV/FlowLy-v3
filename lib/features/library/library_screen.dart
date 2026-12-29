@@ -179,7 +179,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   'Комната для друзей и общая очередь',
                   onTap: () {
                     draggablePlayerKey.currentState?.close();
-                    Navigator.of(context).push(
+                    Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const RoomScreen(),
                       ),
