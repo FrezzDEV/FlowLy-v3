@@ -1,3 +1,4 @@
+import '../../core/storage/track_storage.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
 
@@ -89,6 +90,17 @@ class _OfflineState extends State<OfflineSection> {
   final player = PlayerController.instance;
   final settings = PlaybackSettings.instance;
   late Future<int> bytes = player.downloadedBytes();
+  late Future<TrackFolder> folder = TrackFolder.current();
+
+  Future<void> _storage(TrackFolder current) async {
+    final selected = await openDetail<TrackFolder>(
+      context,
+      _StoragePage(current),
+    );
+    if (selected != null && mounted)
+      setState(() => folder = Future.value(selected));
+  }
+
   late Set<String> files = _files();
   Set<String> _files() => player.savedTracks
       .map((t) => t.localAudioPath)
@@ -173,6 +185,17 @@ class _OfflineState extends State<OfflineSection> {
         ),
         section('Загрузки'),
         panel([
+          FutureBuilder<TrackFolder>(
+            future: folder,
+            builder: (_, snapshot) => line(
+              'Папка для треков',
+              icon: CupertinoIcons.folder,
+              note: snapshot.data?.label ?? '…',
+              tap: snapshot.hasData
+                  ? () => _storage(snapshot.requireData)
+                  : null,
+            ),
+          ),
           toggle(
             'Только по Wi-Fi',
             settings.wifiOnly,
@@ -207,4 +230,74 @@ class _OfflineState extends State<OfflineSection> {
       ],
     ),
   );
+}
+
+class _StoragePage extends StatefulWidget {
+  const _StoragePage(this.current);
+  final TrackFolder current;
+
+  @override
+  State<_StoragePage> createState() => _StoragePageState();
+}
+
+class _StoragePageState extends State<_StoragePage> {
+  bool busy = false;
+  String? error;
+
+  Future<void> _select({bool internal = false}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final selected = internal
+          ? TrackFolder.internal
+          : await TrackFolder.choose();
+      if (selected == null || !mounted) return;
+      await selected.select();
+      if (mounted) Navigator.pop(context, selected);
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => error = 'Нет доступа к папке. Попробуйте выбрать другую.',
+        );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => DetailPage('Папка для треков', [
+    section('Новые загрузки'),
+    panel([
+      choice(
+        'В приложении',
+        widget.current.uri == null,
+        busy ? null : () => _select(internal: true),
+        icon: CupertinoIcons.device_phone_portrait,
+        note: 'Файлы удалятся вместе с приложением',
+      ),
+      choice(
+        'Выбрать папку',
+        widget.current.uri != null,
+        busy ? null : () => _select(),
+        icon: CupertinoIcons.folder,
+        note: widget.current.uri == null
+            ? 'На устройстве или карте памяти'
+            : widget.current.label,
+      ),
+    ]),
+    gap,
+    const Text(
+      'Выбор действует для новых треков и офлайн-рекомендаций. Уже скачанные файлы останутся на своих местах.',
+      style: subtle,
+    ),
+    gap,
+    const Text(
+      'В выбранной папке треки видны другим приложениям с доступом к ней. При удалении загрузки из FlowLy удаляется и файл.',
+      style: subtle,
+    ),
+    if (error != null) ...[gap, Text(error!, style: rowStyle)],
+  ]);
 }

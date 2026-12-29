@@ -34,8 +34,20 @@ class ArtistPortraits {
   }
 
   static Future<ImageProvider?> provider(String name) async {
+    final key = 'ytm-artist:${name.trim().toLowerCase()}';
+    // Resolve a warm portrait even after a restart, without waiting on a
+    // second network lookup. CachedNetworkImage handles revalidation.
+    try {
+      final hit = await CachedNetworkImageProvider.defaultCacheManager
+          .getFileFromCache(key);
+      if (hit != null && hit.validTill.isAfter(DateTime.now())) {
+        return CachedNetworkImageProvider(hit.originalUrl, cacheKey: key);
+      }
+    } catch (_) {
+      // Fall through when the cache was cleared or is unavailable.
+    }
     final url = await lookup(name);
-    return url == null ? null : CachedNetworkImageProvider(url);
+    return url == null ? null : CachedNetworkImageProvider(url, cacheKey: key);
   }
 
   static Future<String?> _fetch(String name) async {

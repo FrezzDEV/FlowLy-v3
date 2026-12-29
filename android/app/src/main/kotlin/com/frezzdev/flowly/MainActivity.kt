@@ -17,8 +17,19 @@ object FlowLyExtractorExecutor {
 
 class MainActivity : AudioServiceActivity() {
 
+    private val trackStorage by lazy { TrackStorage(this) }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (!trackStorage.onResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frezzdev.flowly/track-storage")
+            .setMethodCallHandler(trackStorage)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frezzdev.flowly/newpipe")
             .setMethodCallHandler { call, result ->
                 if (call.method == "notificationSettings") {

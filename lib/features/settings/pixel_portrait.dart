@@ -139,10 +139,10 @@ class _PixelMap {
     for (double d = curve.length / 2; d < curve.length; d += 1 / scale) {
       final tangent = curve.getTangentForOffset(d)!;
       final normal = Offset(-tangent.vector.dy, tangent.vector.dx);
-      for (int j = 0; j < 12; j++) {
+      for (int j = 0; j < 36; j++) {
         final distance = random.nextDouble();
         final point =
-            tangent.position + normal * (.5 / scale + distance * distance * 12);
+            tangent.position + normal * (.5 / scale + distance * distance * 22);
         final x = ((point.dx + 150) * scale).floor();
         final y = (point.dy * scale + height / 2).floor();
         if (!outline.contains(
@@ -191,8 +191,8 @@ class _ScatterPainter extends CustomPainter {
       final age = (time + pixel.start) % 1;
       // Leave each pixel at home between flights. Movement is linear and
       // independent for each fragment, with no sinusoidal displacement.
-      if (age >= .66) continue;
-      final f = age / .66;
+      if (age >= .83) continue;
+      final f = age / .83;
       final x = pixel.x + (pixel.dx * f).round();
       final y = pixel.y + (pixel.dy * f).round();
       if (x == pixel.x && y == pixel.y) continue;
@@ -206,7 +206,7 @@ class _ScatterPainter extends CustomPainter {
       map.transforms[i] = 1;
       map.transforms[i + 2] = x.toDouble();
       map.transforms[i + 3] = y.toDouble();
-      final alpha = (255 * min(1.0, (1 - f) * 2)).round();
+      final alpha = (255 * min(1.0, (1 - f) * 3)).round();
       map.colors[count] = (alpha << 24) | 0xffffff;
       count++;
     }

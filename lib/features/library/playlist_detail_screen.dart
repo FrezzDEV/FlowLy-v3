@@ -1,3 +1,4 @@
+import '../../core/storage/track_storage.dart';
 import '../../navigation/main_bar.dart';
 import 'community_playlists.dart';
 import '../links/flow_link.dart';
@@ -105,7 +106,8 @@ class PlaylistDetailScreen extends StatelessWidget {
                     downloaded.title == track.title &&
                     downloaded.artist == track.artist &&
                     downloaded.localAudioPath != null &&
-                    File(downloaded.localAudioPath!).existsSync(),
+                    (TrackFolder.isDocument(downloaded.localAudioPath!) ||
+                        File(downloaded.localAudioPath!).existsSync()),
               ),
             );
         final bannerColor = isFavorites

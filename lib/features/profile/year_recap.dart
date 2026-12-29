@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import '../artist/artist_photo.dart';
 import '../auth/black_hole.dart';
 import '../settings/detail.dart';
@@ -106,7 +107,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     try {
       final url = await resolve();
       if (!mounted || url == null || url.isEmpty) return;
-      final image = NetworkImage(url);
+      final image = CachedNetworkImageProvider(url);
       await precacheImage(image, context, onError: (_, __) {});
       if (mounted) setState(() => _cover = image);
     } catch (_) {

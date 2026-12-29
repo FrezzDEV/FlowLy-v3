@@ -1,3 +1,4 @@
+import '../../core/storage/track_storage.dart';
 import '../../core/firebase/flowly_firebase.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flowly/core/version.dart';
@@ -1936,8 +1937,7 @@ class PlayerController extends ChangeNotifier {
           (item) => item.localAudioPath == removed.localAudioPath,
         )) {
       try {
-        final file = File(removed.localAudioPath!);
-        if (await file.exists()) await file.delete();
+        await TrackFolder.remove(removed.localAudioPath!);
       } catch (_) {
         // A stale or unavailable file must not block library updates.
       }
@@ -2954,7 +2954,7 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  /// Saves a full audio stream to app-private storage for offline playback.
+  /// Stage the transfer privately. Only publish a complete offline file.
   Future<String> downloadTrack(
     PlayerTrack track, {
     void Function(int received, int? total)? onProgress,
@@ -2976,6 +2976,8 @@ class PlayerController extends ChangeNotifier {
     downloadRevision.value++;
     File? partialFile;
     try {
+      final folder = await TrackFolder.current();
+      if (cancelled()) throw const DownloadCancelled();
       ResolvedAudioStream? resolved;
       await openFirstPlayable(_videoIdCandidates(track), (candidate) async {
         if (candidate.contains(':')) throw StateError('not downloadable');
@@ -2991,7 +2993,9 @@ class PlayerController extends ChangeNotifier {
       final root = await getApplicationSupportDirectory();
       final directory = Directory('${root.path}/FlowLy/downloads');
       await directory.create(recursive: true);
-      final safeId = id?.toString() ?? 'yt_$videoId';
+      final safeId =
+          id?.toString() ??
+          'yt_${videoId!.replaceAll(RegExp(r"[^A-Za-z0-9_-]"), "_")}';
       final destination = File('${directory.path}/$safeId.${stream.extension}');
       partialFile = File(
         '${directory.path}/$safeId.${DateTime.now().microsecondsSinceEpoch}.${stream.extension}.part',
@@ -3036,11 +3040,33 @@ class PlayerController extends ChangeNotifier {
       }
       final withArtwork = await _cacheTrackArtwork(track, client: client);
       if (cancelled()) throw const DownloadCancelled();
-      // Publish the fully flushed file in one rename. Nothing can cancel
-      // between the final ownership check and the commit on this isolate.
-      partialFile.renameSync(destination.path);
+      final String savedPath;
+      if (folder.uri == null) {
+        partialFile.renameSync(destination.path);
+        savedPath = destination.path;
+        partialFile = null;
+      } else {
+        try {
+          savedPath = await folder.publish(
+            partialFile,
+            '${track.artist} — ${track.title}',
+            stream.extension,
+          );
+        } catch (_) {
+          throw const TrackFolderException();
+        }
+        try {
+          await partialFile.delete();
+        } catch (_) {
+          // Startup cleanup also collects unreferenced staging files.
+        }
+        partialFile = null;
+        if (cancelled()) {
+          await TrackFolder.remove(savedPath);
+          throw const DownloadCancelled();
+        }
+      }
       committed = true;
-      partialFile = null;
       _activeDownloads.remove(key);
       _trackProgress.remove(key);
       final downloadsIndex = _playlists.indexWhere(
@@ -3052,9 +3078,7 @@ class PlayerController extends ChangeNotifier {
         final existingIndex = tracks.indexWhere(
           (item) => _sameTrack(item, track),
         );
-        final downloaded = withArtwork.copyWith(
-          localAudioPath: destination.path,
-        );
+        final downloaded = withArtwork.copyWith(localAudioPath: savedPath);
         if (existingIndex >= 0) {
           tracks[existingIndex] = downloaded;
         } else {
@@ -3067,7 +3091,7 @@ class PlayerController extends ChangeNotifier {
         await _persistPlaylists();
       }
       unawaited(_keepLyrics(track));
-      return destination.path;
+      return savedPath;
     } catch (_) {
       if (partialFile != null) {
         try {
@@ -3116,7 +3140,7 @@ class PlayerController extends ChangeNotifier {
           .cast<PlayerTrack?>()
           .firstWhere((item) => item != null, orElse: () => null);
       if (existing?.localAudioPath != null &&
-          await File(existing!.localAudioPath!).exists()) {
+          await TrackFolder.size(existing!.localAudioPath!) != null) {
         done++;
         continue;
       }
@@ -3157,11 +3181,7 @@ class PlayerController extends ChangeNotifier {
     for (final path
         in savedTracks.map((track) => track.localAudioPath).toSet()) {
       if (path == null) continue;
-      try {
-        total += await File(path).length();
-      } catch (_) {
-        // A missing file takes no space.
-      }
+      total += await TrackFolder.size(path) ?? 0;
     }
     return total;
   }
@@ -3352,11 +3372,15 @@ class PlayerController extends ChangeNotifier {
     final localPath = downloadedTrack?.localAudioPath ?? track.localAudioPath;
     if (localPath != null) {
       try {
-        final localFile = File(localPath);
-        if (await localFile.exists()) {
+        final document = TrackFolder.isDocument(localPath);
+        if (document || await File(localPath).exists()) {
           await _applyAudioSource(
             request,
-            () => _audioPlayer.setFilePath(localPath),
+            () => document
+                ? _audioPlayer.setAudioSource(
+                    AudioSource.uri(Uri.parse(localPath)),
+                  )
+                : _audioPlayer.setFilePath(localPath),
           );
           if (request != _audioRequest) return;
           _isFullTrackSource = true;

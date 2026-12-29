@@ -66,8 +66,8 @@ void main() {
             isolated++;
         }
       }
-      expect(isolated, greaterThan(20));
-      expect(changed, greaterThan(20));
+      expect(isolated, greaterThan(200));
+      expect(changed, greaterThan(200));
     },
   );
 }

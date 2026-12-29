@@ -1,3 +1,4 @@
+import '../../core/storage/track_storage.dart';
 import '../links/flow_link.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/data/metadata/ai_labels.dart';
@@ -325,6 +326,11 @@ class BigPlayerContentState extends State<BigPlayerContent>
       await _player.downloadTrack(item);
     } on DownloadCancelled {
       return;
+    } on TrackFolderException catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

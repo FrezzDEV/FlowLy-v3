@@ -32,12 +32,7 @@ extension _AccountActions on _AccountScreenState {
   }
 
   Widget _portrait(File? local, double size) {
-    final url = googlePhoto(user) ?? user.photoURL;
-    final ImageProvider? image = local != null
-        ? FileImage(local)
-        : url != null && url.startsWith('https://')
-        ? NetworkImage(url)
-        : null;
+    final image = _profileImage(local);
     final initial = Center(
       child: Text(
         name.characters.first.toUpperCase(),
@@ -721,6 +716,7 @@ extension _AccountActions on _AccountScreenState {
     final target = user;
     final logout = widget.signOut;
     final avatar = _avatar;
+    final remotePhoto = googlePhoto(target) ?? target.photoURL;
     final AuthCredential credential;
     if (google) {
       credential = await widget.googleCredential();
@@ -761,6 +757,13 @@ extension _AccountActions on _AccountScreenState {
     );
     try {
       if (avatar != null && await avatar.exists()) await avatar.delete();
+      if (remotePhoto != null) {
+        try {
+          await CachedNetworkImage.evictFromCache(remotePhoto);
+        } catch (_) {
+          // A cache miss must not block sign-out.
+        }
+      }
     } finally {
       await logout();
     }

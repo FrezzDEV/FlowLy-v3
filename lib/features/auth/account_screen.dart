@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../navigation/main_bar.dart';
 import '../settings/detail.dart';
 import 'dart:convert';
@@ -145,25 +146,29 @@ class _AccountScreenState extends State<AccountScreen>
     }
   }
 
-  Widget _hero() {
+  ImageProvider? _profileImage(File? local) {
+    if (local != null) return FileImage(local);
     final url = googlePhoto(user) ?? user.photoURL;
-    final ImageProvider? photo = _avatar != null
-        ? FileImage(_avatar!)
-        : url != null && url.startsWith('https://')
-        ? NetworkImage(url)
+    return url != null && url.startsWith('https://')
+        ? CachedNetworkImageProvider(url)
         : null;
+  }
+
+  Widget _hero() {
+    final photo = _profileImage(_avatar);
     return LayoutBuilder(
       builder: (_, box) {
         final w = box.maxWidth;
+        final side = w.clamp(0.0, 480.0).toDouble();
         final radius = w < 350 ? 32.0 : 38.0;
         return Stack(
           clipBehavior: Clip.hardEdge,
           children: [
             Positioned(
-              left: w * .058,
-              top: 91 - w * .49,
-              width: w,
-              height: w * .98,
+              left: (w - side) / 2 + side * .058,
+              top: 136 - side * .52,
+              width: side,
+              height: side,
               child: const IgnorePointer(child: BlackHole()),
             ),
             const Positioned.fill(
@@ -173,96 +178,102 @@ class _AccountScreenState extends State<AccountScreen>
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black,
+                      Colors.transparent,
                       Colors.transparent,
                       Colors.black54,
                       Colors.black,
                     ],
-                    stops: [0, .23, .64, 1],
+                    stops: [0, .42, .75, 1],
                   ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 72, 14, 5),
-              child: Row(
-                children: [
-                  Semantics(
-                    button: true,
-                    label: 'Изменить фото',
-                    child: InkResponse(
-                      onTap: () => _run(_editProfile),
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            width: radius * 2,
-                            height: radius * 2,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(0xff090909),
-                              border: Border.all(color: Colors.white54),
-                            ),
-                            child: ClipOval(
-                              child: photo == null
-                                  ? _person()
-                                  : Image(
-                                      image: photo,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => _person(),
-                                    ),
-                            ),
-                          ),
-                          Positioned(
-                            right: -2,
-                            bottom: -4,
-                            child: Container(
-                              width: 29,
-                              height: 29,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.black,
-                                  width: 2.5,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                settingsHeading,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 72, 14, 5),
+                  child: Row(
+                    children: [
+                      Semantics(
+                        button: true,
+                        label: 'Изменить фото',
+                        child: InkResponse(
+                          onTap: () => _run(_editProfile),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: radius * 2,
+                                height: radius * 2,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: const Color(0xff090909),
+                                  border: Border.all(color: Colors.white54),
+                                ),
+                                child: ClipOval(
+                                  child: photo == null
+                                      ? _person()
+                                      : Image(
+                                          image: photo,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => _person(),
+                                        ),
                                 ),
                               ),
-                              child: const Icon(
-                                CupertinoIcons.camera,
-                                size: 15,
-                                color: Colors.black,
+                              Positioned(
+                                right: -2,
+                                bottom: -4,
+                                child: Container(
+                                  width: 29,
+                                  height: 29,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.black,
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    CupertinoIcons.camera,
+                                    size: 15,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: w < 350 ? 22 : 26,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -.75,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            const Text(
+                              'Личный аккаунт',
+                              style: TextStyle(fontSize: 13, color: _muted),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: w < 350 ? 22 : 26,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -.75,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Личный аккаунт',
-                          style: TextStyle(fontSize: 13, color: _muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         );
@@ -304,7 +315,6 @@ class _AccountScreenState extends State<AccountScreen>
                   bottom: 22 + MainTabs.insetOf(context),
                 ),
                 children: [
-                  settingsHeading,
                   _hero(),
                   accountGroup('Личные данные', [
                     _row(

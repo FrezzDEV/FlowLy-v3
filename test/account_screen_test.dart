@@ -52,6 +52,8 @@ void main() {
       await tester.pumpWidget(_page(user));
       await tester.pump();
       expect(find.byType(BlackHole), findsOneWidget);
+      final title = tester.getRect(find.text('Настройки'));
+      expect(tester.getRect(find.byType(BlackHole)).overlaps(title), isTrue);
       expect(find.text('FrezzDEV'), findsNWidgets(2));
       expect(find.text('Вход и безопасность'), findsOneWidget);
       expect(find.byTooltip('Изменить никнейм'), findsNothing);
