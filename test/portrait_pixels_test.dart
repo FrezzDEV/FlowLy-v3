@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
-    'the silhouette sheds isolated pixels, with the left contour stationary',
+    'soft particles disperse smoothly and loop without moving the left edge',
     (tester) async {
       final key = GlobalKey();
       await tester.pumpWidget(
@@ -46,10 +46,14 @@ void main() {
 
       await tester.pump();
       final first = await frame(40);
-      final next = await frame(670);
+      final adjacent = await frame(34);
+      final next = await frame(636);
       final end = await frame(3330);
       expect(listEquals(first, end), isTrue);
-      var isolated = 0;
+      var peaks = 0;
+      var softEdges = 0;
+      var shortDelta = 0;
+      var longDelta = 0;
       var changed = 0;
       const stride = 680 * 4;
       for (int y = 1; y < 431; y++) {
@@ -57,17 +61,30 @@ void main() {
           final i = y * stride + 4 * x;
           if (x < 200 && first[i] != next[i])
             fail('The left edge moved at ($x, $y)');
-          if (x < 440 || first[i] < 40) continue;
+          if (x < 300) continue;
+          shortDelta += (first[i] - adjacent[i]).abs();
+          longDelta += (first[i] - next[i]).abs();
+          if (x < 430 || first[i] < 36) continue;
           if (first[i] != next[i]) changed++;
-          if (first[i + 4] < 10 &&
-              first[i - 4] < 10 &&
-              first[i - stride] < 10 &&
-              first[i + stride] < 10)
-            isolated++;
+          // Count local brightness maxima, including multi-pixel particles.
+          if (first[i] > first[i + 4] &&
+              first[i] > first[i - 4] &&
+              first[i] > first[i - stride] &&
+              first[i] > first[i + stride]) {
+            peaks++;
+            if (first[i + 4] > 10 ||
+                first[i - 4] > 10 ||
+                first[i - stride] > 10 ||
+                first[i + stride] > 10)
+              softEdges++;
+          }
         }
       }
-      expect(isolated, greaterThan(200));
-      expect(changed, greaterThan(200));
+      expect(peaks, greaterThan(200));
+      expect(softEdges, greaterThan(peaks ~/ 2));
+      expect(changed, greaterThan(500));
+      expect(shortDelta, greaterThan(0));
+      expect(shortDelta, lessThan(longDelta));
     },
   );
 }

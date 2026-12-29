@@ -154,20 +154,6 @@ class _Scene {
     );
   }
 
-  void light(Offset at, double radius, double opacity) {
-    c.drawCircle(
-      at,
-      radius,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          at,
-          radius,
-          [_white(opacity), _white(opacity * .23), _white(0)],
-          [0, .32, 1],
-        ),
-    );
-  }
-
   // Moving specular bands follow the contour. The bevel stays inside the glass.
   void glass(Path p, {double bevel = 7, bool fill = true}) {
     final b = p.getBounds();

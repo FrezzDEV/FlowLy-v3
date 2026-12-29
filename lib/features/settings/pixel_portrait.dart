@@ -67,11 +67,9 @@ class _Portrait extends CustomPainter {
       ..cubicTo(17, 63, 32, 45, 66, 48);
     s.line(collar, 7, .27, blur: 5, shader: rim);
     s.line(collar, 1, .3, shader: rim);
-    s.light(const Offset(-32, -68), 28, .35);
     c.restore();
     s.line(outline, 1.35, 1, shader: rim);
     s.line(outline, .55, .88, shader: rim);
-    s.light(const Offset(-59, 43), 17, .55);
     c.drawRect(
       const Rect.fromLTRB(-125, 68, 125, 108),
       Paint()
@@ -96,7 +94,7 @@ class _PixelPortraitState extends State<_PixelPortrait> {
   _PixelMap? _map;
   @override
   void dispose() {
-    _map?.image.dispose();
+    _map?.dispose();
     super.dispose();
   }
 
@@ -108,7 +106,7 @@ class _PixelPortraitState extends State<_PixelPortrait> {
       final h = (box.maxHeight * ratio).round();
       if (w <= 0 || h <= 0) return const SizedBox.shrink();
       if (_map?.image.width != w || _map?.image.height != h) {
-        _map?.image.dispose();
+        _map?.dispose();
         _map = _PixelMap(w, h);
       }
       return CustomPaint(
@@ -119,52 +117,131 @@ class _PixelPortraitState extends State<_PixelPortrait> {
   );
 }
 
-/// Each source rectangle names one distinct pixel inside the right edge of
-/// the silhouette. Its original colour is sampled directly from the texture.
+double _smooth(double progress) {
+  final u = progress.clamp(0.0, 1.0);
+  return u * u * (3 - 2 * u);
+}
+
+typedef _Fragment = ({
+  double x,
+  double y,
+  double dx,
+  double dy,
+  double radius,
+  double start,
+  double speed,
+  double opacity,
+});
+
+/// The silhouette and soft point texture are baked once at the display's
+/// resolution. The only per-frame work is a batched set of particle transforms.
 class _PixelMap {
   _PixelMap(int width, int height) {
+    final scale = width / 340;
+    final curve = _Portrait.outline().computeMetrics().first;
+    final centre = curve.length / 2;
+    final edge = curve.extractPath(centre - 12, curve.length);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final size = Size(width.toDouble(), height.toDouble());
-    const _Portrait().paint(canvas, size);
+    const _Portrait().paint(canvas, Size(width.toDouble(), height.toDouble()));
+    canvas.translate(150 * scale, height / 2);
+    canvas.scale(scale);
+    // Gradually dissolve the bright rim into dust. Do not darken the
+    // undisturbed half of the portrait or leave a sharp line at the crown.
+    canvas.drawPath(
+      edge,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+        ..shader = ui.Gradient.linear(
+          const Offset(-12, 0),
+          const Offset(28, 0),
+          const [Colors.transparent, Colors.black],
+        ),
+    );
     final picture = recorder.endRecording();
     image = picture.toImageSync(width, height);
     picture.dispose();
 
-    final scale = width / 340;
-    final outline = _Portrait.outline();
-    final curve = outline.computeMetrics().first;
+    final stamp = ui.PictureRecorder();
+    const origin = Offset(8, 8);
+    Canvas(stamp).drawCircle(
+      origin,
+      8,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          origin,
+          8,
+          [Colors.white, _white(.92), _white(.27), _white(.05), _white(0)],
+          [0, .23, .46, .72, 1],
+        ),
+    );
+    final sprite = stamp.endRecording();
+    dot = sprite.toImageSync(16, 16);
+    sprite.dispose();
+
     final random = Random(84);
-    final taken = <int>{};
-    for (double d = curve.length / 2; d < curve.length; d += 1 / scale) {
-      final tangent = curve.getTangentForOffset(d)!;
-      final normal = Offset(-tangent.vector.dy, tangent.vector.dx);
-      for (int j = 0; j < 36; j++) {
-        final distance = random.nextDouble();
-        final point =
-            tangent.position + normal * (.5 / scale + distance * distance * 22);
-        final x = ((point.dx + 150) * scale).floor();
-        final y = (point.dy * scale + height / 2).floor();
-        if (!outline.contains(
-              Offset((x + .5) / scale - 150, (y + .5 - height / 2) / scale),
-            ) ||
-            !taken.add(y * width + x))
-          continue;
-        final dx = (20 + random.nextDouble() * 110) * scale;
-        final dy = (random.nextDouble() - .62) * dx * .72;
-        pixels.add((x: x, y: y, dx: dx, dy: dy, start: random.nextDouble()));
-      }
+    double rand() => random.nextDouble();
+    final count = (5500 * scale).round().clamp(5500, 14500);
+    // Avoid a native path lookup per particle during first layout.
+    final samples = ((centre + 10) * scale * 2).ceil();
+    final rim = List.generate(
+      samples,
+      (i) => curve
+          .getTangentForOffset(centre - 10 + (centre + 10) * i / samples)!
+          .position,
+    );
+    for (int n = 0; n < count; n++) {
+      final p = rim[(rand() * samples).floor()];
+      final strength = _smooth((p.dx + 10) / 39) * _smooth((89 - p.dy) / 32);
+      if (strength < .01) continue;
+      final fine = rand() < .76;
+      final spread = rand();
+      // Loose wisps from the temple, jaw and collarbone travel further.
+      // Each particle keeps its own direction for its entire lifetime.
+      final band = min(
+        (p.dy + 48).abs(),
+        min((p.dy - 4).abs(), (p.dy - 47).abs()),
+      );
+      final plume = _smooth(1 - band / 24);
+      final distance =
+          (10 + spread * spread * (fine ? 100 : 76)) * (1 + plume * .67);
+      final drift = (rand() + rand() - 1.52) * (.54 - plume * .16);
+      // Sample a band across the edge, not a single row of emitters.
+      final depth = rand() * rand() * 28;
+      final radius = (fine ? .52 + rand() * .48 : .95 + rand() * .75) * scale;
+      particles.add((
+        x: (150 + p.dx - depth + rand() * 2) * scale,
+        y: height / 2 + (p.dy + (rand() - .5) * (4 + depth)) * scale,
+        dx: distance * scale,
+        dy: drift * distance * scale,
+        radius: radius,
+        start: rand(),
+        speed: rand() < .18 ? 2.0 : 1.0,
+        opacity:
+            strength *
+            _smooth(1 - depth / 28) *
+            (.19 + rand() * .78) *
+            (.7 + .3 * plume),
+      ));
     }
-    rects = Float32List(4 * pixels.length);
-    transforms = Float32List(4 * pixels.length);
-    colors = Int32List(pixels.length);
-    holes = Float32List(2 * pixels.length);
+    rects = Float32List(4 * particles.length);
+    transforms = Float32List(4 * particles.length);
+    colors = Int32List(particles.length);
+    for (int i = 0; i < rects.length; i += 4) {
+      rects[i + 2] = rects[i + 3] = 16;
+    }
   }
 
-  late final ui.Image image;
-  final pixels = <({int x, int y, double dx, double dy, double start})>[];
-  late final Float32List rects, transforms, holes;
+  late final ui.Image image, dot;
+  final particles = <_Fragment>[];
+  late final Float32List rects, transforms;
   late final Int32List colors;
+  void dispose() {
+    image.dispose();
+    dot.dispose();
+  }
 }
 
 class _ScatterPainter extends CustomPainter {
@@ -178,58 +255,35 @@ class _ScatterPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final image = map.image;
     canvas.save();
-    canvas.scale(size.width / image.width, size.height / image.height);
-    final paint = Paint()
-      ..isAntiAlias = false
-      ..filterQuality = FilterQuality.none;
-    canvas.drawImage(image, Offset.zero, paint);
-    int count = 0;
+    canvas.scale(size.width / map.image.width, size.height / map.image.height);
+    canvas.drawImage(map.image, Offset.zero, Paint());
     final time = phase.value * 2;
-    for (final pixel in map.pixels) {
-      final age = (time + pixel.start) % 1;
-      // Leave each pixel at home between flights. Movement is linear and
-      // independent for each fragment, with no sinusoidal displacement.
-      if (age >= .83) continue;
-      final f = age / .83;
-      final x = pixel.x + (pixel.dx * f).round();
-      final y = pixel.y + (pixel.dy * f).round();
-      if (x == pixel.x && y == pixel.y) continue;
-      final i = count * 4;
-      map.holes[2 * count] = pixel.x + .5;
-      map.holes[2 * count + 1] = pixel.y + .5;
-      map.rects[i] = pixel.x.toDouble();
-      map.rects[i + 1] = pixel.y.toDouble();
-      map.rects[i + 2] = pixel.x + 1.0;
-      map.rects[i + 3] = pixel.y + 1.0;
-      map.transforms[i] = 1;
-      map.transforms[i + 2] = x.toDouble();
-      map.transforms[i + 3] = y.toDouble();
-      final alpha = (255 * min(1.0, (1 - f) * 3)).round();
-      map.colors[count] = (alpha << 24) | 0xffffff;
-      count++;
+    for (int n = 0; n < map.particles.length; n++) {
+      final p = map.particles[n];
+      final f = (time * p.speed + p.start) % 1;
+      final lift = _smooth(f / .15);
+      final fade = _smooth((1 - f) / .58);
+      final travel = f * (.49 + .51 * _smooth(f));
+      final radius = p.radius * (1 - f * .2);
+      final i = 4 * n;
+      map.transforms[i] = radius / 8;
+      map.transforms[i + 2] = p.x + p.dx * travel - radius;
+      final y = p.y + p.dy * travel;
+      map.transforms[i + 3] = y - radius;
+      final sky = _smooth(y / (map.image.height * .12));
+      map.colors[n] =
+          ((255 * lift * fade * sky * p.opacity).round() << 24) | 0xffffff;
     }
-    if (count > 0) {
-      canvas.drawRawPoints(
-        ui.PointMode.points,
-        Float32List.sublistView(map.holes, 0, 2 * count),
-        Paint()
-          ..isAntiAlias = false
-          ..color = Colors.black
-          ..strokeCap = StrokeCap.square
-          ..strokeWidth = 1,
-      );
-      canvas.drawRawAtlas(
-        image,
-        Float32List.sublistView(map.transforms, 0, 4 * count),
-        Float32List.sublistView(map.rects, 0, 4 * count),
-        Int32List.sublistView(map.colors, 0, count),
-        BlendMode.modulate,
-        null,
-        paint,
-      );
-    }
+    canvas.drawRawAtlas(
+      map.dot,
+      map.transforms,
+      map.rects,
+      map.colors,
+      BlendMode.modulate,
+      null,
+      Paint()..filterQuality = FilterQuality.low,
+    );
     canvas.restore();
   }
 }
