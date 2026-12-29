@@ -42,7 +42,7 @@ class MainActivity : AudioServiceActivity() {
                     val started = android.os.SystemClock.elapsedRealtime()
                     try {
                         FlowLyExtractorExecutor.portraits.execute {
-                            val url = if (android.os.SystemClock.elapsedRealtime() - started > 10000) null
+                            val url = if (android.os.SystemClock.elapsedRealtime() - started >= 3000) null
                             else runCatching { FlowLyNewPipe.artistPhoto(name) }.getOrNull()
                             Handler(Looper.getMainLooper()).post { result.success(url) }
                         }

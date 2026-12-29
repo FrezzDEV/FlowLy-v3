@@ -182,6 +182,10 @@ void main() {
         }
       }
       if (label == 'Внешний вид') {
+        final previewHeight =
+            tester.getTopLeft(find.text('Мини-плеер').last).dy -
+            tester.getBottomLeft(find.text('Предпросмотр')).dy;
+        expect(previewHeight, lessThan(190));
         await tester.ensureVisible(find.text('Отдельная карточка'));
         await tester.tap(find.text('Отдельная карточка'));
         await frame();

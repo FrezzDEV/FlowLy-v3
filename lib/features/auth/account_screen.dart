@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/firebase/flowly_firebase.dart';
 import '../../core/version.dart';
+import '../../design_system/style.dart' as ui;
 import '../player/player_controller.dart';
 import '../profile/listening_stats.dart';
 import 'black_hole.dart';
@@ -29,6 +30,11 @@ String? googlePhoto(User user) {
   return null;
 }
 
+const settingsHeading = Padding(
+  padding: EdgeInsets.fromLTRB(21, 16, 21, 8),
+  child: Text('Настройки', style: ui.pageHeading),
+);
+
 class AccountScreen extends StatefulWidget {
   const AccountScreen({
     super.key,
@@ -36,10 +42,8 @@ class AccountScreen extends StatefulWidget {
     required this.googleCredential,
     required this.signOut,
     this.sections = const [],
-    this.onBack,
   });
   final List<Widget> sections;
-  final VoidCallback? onBack;
   final User user;
   final Future<AuthCredential> Function() googleCredential;
   final Future<void> Function() signOut;
@@ -288,37 +292,7 @@ class _AccountScreenState extends State<AccountScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        surfaceTintColor: Colors.transparent,
-        toolbarHeight: 50,
-        leadingWidth: 66,
-        titleSpacing: 0,
-        centerTitle: false,
-        leading: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 6, 10, 6),
-          child: IconButton(
-            tooltip: 'Назад',
-            padding: EdgeInsets.zero,
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xff090909),
-              side: const BorderSide(color: Colors.white24),
-            ),
-            icon: const Icon(CupertinoIcons.arrow_left, size: 20),
-            onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
-          ),
-        ),
-        title: const Text(
-          'Аккаунт FlowLy',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 20,
-            letterSpacing: -.55,
-          ),
-        ),
-      ),
       body: SafeArea(
-        top: false,
         child: Stack(
           children: [
             IgnorePointer(
@@ -327,6 +301,7 @@ class _AccountScreenState extends State<AccountScreen>
                 key: const ValueKey('settings-list'),
                 padding: const EdgeInsets.only(bottom: 22),
                 children: [
+                  settingsHeading,
                   _hero(),
                   accountGroup('Личные данные', [
                     _row(

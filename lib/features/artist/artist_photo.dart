@@ -1,3 +1,4 @@
+import '../../core/data/metadata/track_metadata.dart';
 import 'dart:io' show Platform;
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Look up artist portraits only. Album art and playback use their own sources.
 class ArtistPortraits {
+  static const deadline = Duration(seconds: 3);
   static const _channel = MethodChannel('com.frezzdev.flowly/newpipe');
   static final _cache = <String, ({DateTime until, Future<String?> request})>{};
   static Future<String?> lookup(String name) {
@@ -31,11 +33,16 @@ class ArtistPortraits {
     return request;
   }
 
+  static Future<ImageProvider?> provider(String name) async {
+    final url = await lookup(name);
+    return url == null ? null : CachedNetworkImageProvider(url);
+  }
+
   static Future<String?> _fetch(String name) async {
     try {
       final url = await _channel
           .invokeMethod<String>('artistPhoto', {'name': name})
-          .timeout(const Duration(seconds: 12));
+          .timeout(deadline);
       if (url != null && url.startsWith('https://')) return url;
     } catch (_) {
       /* Keep the existing catalogue artwork offline. */
@@ -50,6 +57,7 @@ class ArtistPhoto extends StatefulWidget {
     this.fallback, {
     super.key,
     this.size,
+    this.portraitLoader,
     this.alignment = Alignment.center,
   });
   factory ArtistPhoto.fromMap(Map<String, dynamic> item, double size) =>
@@ -59,6 +67,7 @@ class ArtistPhoto extends StatefulWidget {
             ?.toString(),
         size: size,
       );
+  final Future<ImageProvider?> Function(String name)? portraitLoader;
   final String name;
   final String? fallback;
   final double? size;
@@ -68,37 +77,83 @@ class ArtistPhoto extends StatefulWidget {
 }
 
 class _ArtistPhotoState extends State<ArtistPhoto> {
-  String? url;
-  Timer? timer;
+  ImageProvider? _portrait;
+  Timer? _deadline;
+  bool _useFallback = false;
+  bool _visible = false;
+  Future<ArtistCredit>? _catalogue;
+  String? _catalogueUrl;
+
+  void _fallback() {
+    _useFallback = true;
+    _portrait = null;
+    final name = widget.name.trim();
+    if (name.isEmpty ||
+        (widget.fallback ?? '').isNotEmpty ||
+        _catalogue != null)
+      return;
+    final request = _catalogue = TrackMetadataService.instance.resolveArtist(
+      ArtistCredit(name),
+    );
+    request.then((credit) {
+      if (mounted && request == _catalogue && credit.picture != null) {
+        setState(() => _catalogueUrl = credit.picture);
+      }
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _schedule();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (enabled == _visible) return;
+    _visible = enabled;
+    if (enabled) {
+      _start();
+    } else if (_deadline?.isActive == true) {
+      _reset();
+    }
   }
 
   @override
   void didUpdateWidget(ArtistPhoto oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.name != widget.name) {
-      url = null;
-      _schedule();
+    if (oldWidget.name != widget.name ||
+        oldWidget.portraitLoader != widget.portraitLoader) {
+      _reset();
+      _start();
     }
   }
 
-  void _schedule() {
-    timer?.cancel();
-    if (!TickerMode.valuesOf(context).enabled || url != null) return;
-    final name = widget.name;
-    timer = Timer(const Duration(milliseconds: 220), () async {
-      final result = await ArtistPortraits.lookup(name);
-      if (mounted && name == widget.name && result != null)
-        setState(() => url = result);
+  void _reset() {
+    _deadline?.cancel();
+    _deadline = null;
+    _portrait = null;
+    _useFallback = false;
+    _catalogue = null;
+    _catalogueUrl = null;
+  }
+
+  // One deadline for artist lookup, network transfer and first decoded frame.
+  // Never build a second network image as a loading placeholder.
+  void _start() {
+    if (!_visible || _deadline != null || _useFallback) return;
+    final loader = widget.portraitLoader;
+    if (widget.name.trim().isEmpty || (!Platform.isAndroid && loader == null)) {
+      _fallback();
+      return;
+    }
+    final timer = _deadline = Timer(ArtistPortraits.deadline, () {
+      setState(_fallback);
+    });
+    (loader ?? ArtistPortraits.provider)(widget.name).then((image) {
+      if (timer.isActive && image != null) setState(() => _portrait = image);
     });
   }
 
   @override
   void dispose() {
-    timer?.cancel();
+    _deadline?.cancel();
     super.dispose();
   }
 
@@ -108,28 +163,34 @@ class _ArtistPhotoState extends State<ArtistPhoto> {
       color: Color(0xff242528),
       child: Icon(Icons.person_outline, color: Colors.white60),
     );
-    final previous = widget.fallback ?? '';
-    Widget fallback() => previous.isEmpty
-        ? empty
-        : CachedNetworkImage(
-            imageUrl: previous,
-            fit: BoxFit.cover,
-            alignment: widget.alignment,
-            errorWidget: (_, _, _) => empty,
-            placeholder: (_, _) => empty,
-          );
-    return SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: url == null
-          ? fallback()
-          : CachedNetworkImage(
-              imageUrl: url!,
-              fit: BoxFit.cover,
-              alignment: widget.alignment,
-              placeholder: (_, _) => fallback(),
-              errorWidget: (_, _, _) => fallback(),
-            ),
-    );
+    final previous = (widget.fallback ?? '').isNotEmpty
+        ? widget.fallback!
+        : _catalogueUrl ?? '';
+    final primary = _portrait;
+    Widget photo = empty;
+    if (_useFallback && previous.isNotEmpty) {
+      photo = CachedNetworkImage(
+        imageUrl: previous,
+        fit: BoxFit.cover,
+        alignment: widget.alignment,
+        errorWidget: (_, _, _) => empty,
+        placeholder: (_, _) => empty,
+      );
+    } else if (primary != null) {
+      final timer = _deadline;
+      photo = Image(
+        key: ValueKey(widget.name),
+        image: primary,
+        fit: BoxFit.cover,
+        alignment: widget.alignment,
+        frameBuilder: (_, child, frame, _) {
+          if (frame == null) return empty;
+          timer?.cancel();
+          return child;
+        },
+        errorBuilder: (_, _, _) => empty,
+      );
+    }
+    return SizedBox(width: widget.size, height: widget.size, child: photo);
   }
 }

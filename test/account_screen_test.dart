@@ -85,10 +85,12 @@ void main() {
     await tester.pumpWidget(
       _page(_Profile()..displayName = 'Пользователь с длинным именем'),
     );
+    expect(find.text('Настройки').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Назад'), findsNothing);
     await tester.drag(find.byType(ListView), const Offset(0, -1000));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Управление аккаунтом'), findsOneWidget);
-    expect(find.text('Аккаунт FlowLy'), findsOneWidget);
+    expect(find.text('Настройки').hitTestable(), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

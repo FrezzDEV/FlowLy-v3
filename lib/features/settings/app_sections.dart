@@ -157,128 +157,96 @@ class _Preview extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white12),
           ),
-          child: Stack(
-            alignment: Alignment.bottomCenter,
-            children: [
-              SizedBox(
-                height: 238,
-                width: double.infinity,
-                child: empty
-                    ? Image.asset(
-                        'assets/settings/preview.png',
-                        cacheWidth: 900,
-                        fit: BoxFit.cover,
-                      )
-                    : AlbumCover(track: t, size: 340),
-              ),
-              const Positioned.fill(
-                child: DecoratedBox(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              s.floating ? 10 : 0,
+              s.floating ? 10 : 0,
+              s.floating ? 10 : 0,
+              0,
+            ),
+            child: Column(
+              children: [
+                Container(
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black87],
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: s.floating ? 10 : 0),
-                child: Column(
-                  children: [
-                    Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        borderRadius: s.floating
-                            ? BorderRadius.circular(14)
-                            : const BorderRadius.vertical(
-                                top: Radius.circular(miniPlayerRadius),
-                              ),
-                        color: empty
-                            ? const Color(0xff342634)
-                            : trackBackdropColor(t),
-                      ),
-                      child: Stack(
-                        children: [
-                          if (!empty)
-                            Positioned.fill(child: TrackBackdrop(track: t)),
-                          Column(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Row(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(5),
-                                      child: empty
-                                          ? Image.asset(
-                                              'assets/settings/preview.png',
-                                              width: 38,
-                                              height: 38,
-                                              cacheWidth: 130,
-                                              fit: BoxFit.cover,
-                                            )
-                                          : AlbumCover(track: t, size: 38),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            empty ? 'FlowLy' : t.title,
-                                            style: rowStyle.copyWith(
-                                              fontSize: 13,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          Text(
-                                            empty ? 'Мини-плеер' : t.artist,
-                                            style: subtle.copyWith(
-                                              fontSize: 11,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const Icon(
-                                      Icons.skip_previous_rounded,
-                                      size: 21,
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Icon(
-                                      p.isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      size: 22,
-                                    ),
-                                    const SizedBox(width: 9),
-                                    const Icon(
-                                      Icons.skip_next_rounded,
-                                      size: 21,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (s.joined) _icons(),
-                            ],
+                    borderRadius: s.floating
+                        ? BorderRadius.circular(14)
+                        : const BorderRadius.vertical(
+                            top: Radius.circular(miniPlayerRadius),
                           ),
+                    color: empty
+                        ? const Color(0xff342634)
+                        : trackBackdropColor(t),
+                  ),
+                  child: Stack(
+                    children: [
+                      if (!empty)
+                        Positioned.fill(child: TrackBackdrop(track: t)),
+                      Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(5),
+                                  child: empty
+                                      ? Image.asset(
+                                          'assets/settings/preview.png',
+                                          width: 38,
+                                          height: 38,
+                                          cacheWidth: 130,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : AlbumCover(track: t, size: 38),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        empty ? 'FlowLy' : t.title,
+                                        style: rowStyle.copyWith(fontSize: 13),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        empty ? 'Мини-плеер' : t.artist,
+                                        style: subtle.copyWith(fontSize: 11),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.skip_previous_rounded,
+                                  size: 21,
+                                ),
+                                const SizedBox(width: 9),
+                                Icon(
+                                  p.isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 9),
+                                const Icon(Icons.skip_next_rounded, size: 21),
+                              ],
+                            ),
+                          ),
+                          if (s.joined) _icons(),
                         ],
                       ),
-                    ),
-                    if (!s.joined)
-                      ColoredBox(
-                        color: const Color(0xff09090a),
-                        child: _icons(),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                if (!s.joined)
+                  ColoredBox(color: const Color(0xff09090a), child: _icons()),
+              ],
+            ),
           ),
         );
       },

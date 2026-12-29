@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/api/flowly_api_service.dart';
 import '../../core/data/deezer/deezer_service.dart';
-import '../../core/data/metadata/track_metadata.dart';
 
 import '../auth/auth_screen.dart';
 import '../player/player_controller.dart';
@@ -22,8 +21,7 @@ import '../auth/black_hole.dart';
 import 'playback_section.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, this.onBack});
-  final VoidCallback? onBack;
+  const SettingsScreen({super.key});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -388,32 +386,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ]),
     ];
     return AuthScreen(
-      onBack: widget.onBack,
       sections: sections,
       guest: Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          automaticallyImplyLeading: false,
-          title: const Text('Настройки', style: ui.pageHeading),
-        ),
-        body: ListView(
-          key: const ValueKey('settings-list'),
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            accountGroup('Аккаунт', [
-              accountItem(context, CupertinoIcons.person, 'Аккаунт', () {
-                Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute<void>(
-                    builder: (ctx) => AuthScreen(
-                      onAuthenticated: () => Navigator.of(ctx).pop(),
+        body: SafeArea(
+          child: ListView(
+            key: const ValueKey('settings-list'),
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              settingsHeading,
+              accountGroup('Аккаунт', [
+                accountItem(context, CupertinoIcons.person, 'Аккаунт', () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      builder: (ctx) => AuthScreen(
+                        onAuthenticated: () => Navigator.of(ctx).pop(),
+                      ),
                     ),
-                  ),
-                );
-              }, detail: 'Регистрация, вход и восстановление пароля'),
-            ], gap: 6),
-            ...sections,
-          ],
+                  );
+                }, detail: 'Регистрация, вход и восстановление пароля'),
+              ], gap: 6),
+              ...sections,
+            ],
+          ),
         ),
       ),
     );
@@ -504,27 +499,12 @@ class _ArtistPickerState extends State<ArtistPicker> {
         '${artist['name']}'.toLowerCase():
             artist['picture_medium'] ?? artist['picture'],
     };
-    final missing = <Map<String, dynamic>>[];
     for (final artist in [...chosen, ...trending]) {
       final picture = pictures['${artist['name']}'.toLowerCase()];
-      if (picture == null || picture == '') {
-        missing.add(artist);
-      } else {
-        artist['picture_medium'] = picture;
-      }
+      if (picture != null && picture != '') artist['picture_medium'] = picture;
     }
+    // ArtistPhoto looks up any missing catalogue image only after YouTube Music.
     refresh();
-    for (var i = 0; mounted && i < missing.length; i += 4) {
-      await Future.wait(
-        missing.skip(i).take(4).map((artist) async {
-          final credit = await TrackMetadataService.instance.resolveArtist(
-            ArtistCredit('${artist['name']}'),
-          );
-          artist['picture_medium'] = credit.picture;
-        }),
-      );
-      refresh();
-    }
   }
 
   void _toggle(String name) => setState(() {

@@ -15,11 +15,9 @@ class AuthScreen extends StatefulWidget {
     this.onAuthenticated,
     this.guest,
     this.sections = const [],
-    this.onBack,
   });
   final Widget? guest;
   final List<Widget> sections;
-  final VoidCallback? onBack;
 
   final VoidCallback? onAuthenticated;
 
@@ -276,7 +274,6 @@ class _AuthScreenState extends State<AuthScreen> {
         return AccountScreen(
           key: ValueKey(user.uid),
           sections: widget.sections,
-          onBack: widget.onBack,
           user: user,
           googleCredential: _googleCredential,
           signOut: () => _signOut(auth),

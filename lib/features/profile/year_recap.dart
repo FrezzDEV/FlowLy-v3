@@ -6,7 +6,6 @@ import '../player/player_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../core/data/metadata/track_metadata.dart';
 import 'listening_stats.dart';
 import 'profile_screen.dart' show listenedText, monthTitle;
 
@@ -77,18 +76,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       final artist = known
           .where((t) => t.artist == name && (t.artistImageUrl ?? '').isNotEmpty)
           .firstOrNull;
-      _preload(
-        true,
-        () async =>
-            artist?.artistImageUrl ??
-            (await TrackMetadataService.instance.resolveArtist(
-              ArtistCredit(name),
-            )).picture,
-      );
+      _portrait = artist?.artistImageUrl;
     }
     if (tracks.isNotEmpty) {
       final label = tracks.first.key;
-      _preload(false, () async {
+      _preloadCover(() async {
         final item = known
             .where(
               (t) =>
@@ -110,17 +102,10 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     }
   }
 
-  Future<void> _preload(
-    bool portrait,
-    Future<String?> Function() resolve,
-  ) async {
+  Future<void> _preloadCover(Future<String?> Function() resolve) async {
     try {
       final url = await resolve();
       if (!mounted || url == null || url.isEmpty) return;
-      if (portrait) {
-        setState(() => _portrait = url);
-        return;
-      }
       final image = NetworkImage(url);
       await precacheImage(image, context, onError: (_, __) {});
       if (mounted) setState(() => _cover = image);

@@ -206,7 +206,7 @@ class _AppShellState extends State<AppShell> {
     const HomeScreen(),
     SearchScreen(key: _searchScreenKey),
     const LibraryScreen(),
-    SettingsScreen(onBack: () => _selectTab(0)),
+    const SettingsScreen(),
   ];
 
   @override

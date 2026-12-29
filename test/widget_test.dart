@@ -286,7 +286,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(AppBar),
+        of: find.byKey(const ValueKey('settings-list')),
         matching: find.text('Настройки'),
       ),
       findsOneWidget,
@@ -315,6 +315,15 @@ void main() {
     );
     await pumpUi(tester);
     expect(find.text('Язык'), findsOneWidget);
+    expect(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('settings-list')),
+            matching: find.text('Настройки'),
+          )
+          .hitTestable(),
+      findsNothing,
+    );
     expect(find.text('Карандаш'), findsNothing);
     expect(find.text('Поделиться профилем'), findsNothing);
     expect(find.text('Редактировать'), findsNothing);
