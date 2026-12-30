@@ -3,6 +3,7 @@ import '../library/community_playlists.dart';
 import 'spotlight.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/ui/library_gradients.dart';
+import '../../core/ui/flowly_sheet.dart';
 import '../../core/ui/press_scale.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,7 +43,7 @@ class HomeScreen extends StatelessWidget {
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [if (false) const ContinueList(), _quickGrid()],
+                  children: [_quickGrid()],
                 ),
               ),
             ),
@@ -58,13 +59,10 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 28),
               sliver: SliverToBoxAdapter(child: _mixSection()),
             ),
-            if (!false)
-              SliverPadding(
-                padding: EdgeInsets.only(
-                  bottom: 28 + MainTabs.insetOf(context),
-                ),
-                sliver: SliverToBoxAdapter(child: _recentSection(context)),
-              ),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: 28 + MainTabs.insetOf(context)),
+              sliver: SliverToBoxAdapter(child: _recentSection(context)),
+            ),
           ],
         ),
       ),
@@ -107,15 +105,13 @@ class HomeScreen extends StatelessWidget {
 
   Widget _quickGrid() {
     final recentTracks = PlayerController.instance.recentlyPlayed
-        .take(false ? 0 : 7)
+        .take(7)
         .toList();
     final count = recentTracks.length + 2;
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 10.0;
-        final tile = false || (false && count == 2)
-            ? (constraints.maxWidth - spacing) / 2
-            : (constraints.maxWidth - spacing * 2) / 3;
+        final tile = (constraints.maxWidth - spacing * 2) / 3;
         Offset? tapPosition;
         return Wrap(
           spacing: spacing,
@@ -125,21 +121,11 @@ class HomeScreen extends StatelessWidget {
               SizedBox(
                 width: tile,
                 child: AspectRatio(
-                  aspectRatio: false
-                      ? 1.72
-                      : false
-                      ? 1.15
-                      : 1.06,
+                  aspectRatio: 1.06,
                   child: PressScale(
                     builder: (onHighlightChanged) => Material(
                       color: ui.surface,
-                      borderRadius: BorderRadius.circular(
-                        false
-                            ? 6
-                            : false
-                            ? 22
-                            : 14,
-                      ),
+                      borderRadius: BorderRadius.circular(14),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onHighlightChanged: onHighlightChanged,
@@ -370,6 +356,31 @@ class HomeScreen extends StatelessWidget {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => player.playTrack(track),
+                  onLongPress: () {
+                    final generation = AccountLibrary.instance.generation;
+                    showOptionsSheet(
+                      context,
+                      title: track.title,
+                      subtitle: track.artist,
+                      options: [
+                        SheetOption(
+                          'Играть следующим',
+                          onTap: () => player.playNext(track),
+                        ),
+                        SheetOption(
+                          'Не рекомендовать этот трек',
+                          description:
+                              'Скроем его в подборках и автопроигрывании. Чтобы вернуть, добавьте трек в избранное.',
+                          onTap: () {
+                            if (generation ==
+                                AccountLibrary.instance.generation) {
+                              player.dislikeTrack(track);
+                            }
+                          },
+                        ),
+                      ],
+                    );
+                  },
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -439,25 +450,13 @@ class HomeScreen extends StatelessWidget {
               return SizedBox(
                 width: 142,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(
-                    false
-                        ? 6
-                        : false
-                        ? 22
-                        : 14,
-                  ),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: () => PlayerController.instance.playTrack(song),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          false
-                              ? 6
-                              : false
-                              ? 22
-                              : 14,
-                        ),
+                        borderRadius: BorderRadius.circular(14),
                         child: song.imageUrl == null
                             ? const FlowLyArtworkSkeleton(size: 142, radius: 14)
                             : Image.network(

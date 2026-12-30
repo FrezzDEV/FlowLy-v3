@@ -65,12 +65,13 @@ class _PreviewState extends State<_Preview> {
       }
       final copy = await player.createPlaylist(name);
       await player.addTracksToPlaylist(copy.id, data.tracks);
-      if (mounted)
+      if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
             builder: (_) => PlaylistDetailScreen(playlistId: copy.id),
           ),
         );
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => saving = false);
@@ -87,7 +88,7 @@ class _PreviewState extends State<_Preview> {
     body: FutureBuilder<_Collection>(
       future: result,
       builder: (context, snapshot) {
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -101,15 +102,17 @@ class _PreviewState extends State<_Preview> {
               ],
             ),
           );
+        }
         final data = snapshot.data;
-        if (data == null)
+        if (data == null) {
           return const Center(child: CircularProgressIndicator());
+        }
         final queue = data.tracks.where(_available).toList();
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 96),
           itemCount: data.tracks.length + 1,
           itemBuilder: (context, index) {
-            if (index == 0)
+            if (index == 0) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -146,6 +149,7 @@ class _PreviewState extends State<_Preview> {
                   const SizedBox(height: 16),
                 ],
               );
+            }
             final t = data.tracks[index - 1];
             return ListTile(
               contentPadding: EdgeInsets.zero,

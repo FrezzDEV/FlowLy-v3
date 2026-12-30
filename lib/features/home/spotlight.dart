@@ -25,9 +25,9 @@ class Spotlight extends ConsumerWidget {
       player.popularTracks,
     ].firstWhere((songs) => songs.isNotEmpty, orElse: () => <PlayerTrack>[]);
     final track = mix.firstOrNull;
-    final height = bold ? 302.0 : 206.0;
+    const height = bold ? 302.0 : 206.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(bold ? 0 : 20, 0, bold ? 0 : 20, 24),
+      padding: const EdgeInsets.fromLTRB(bold ? 0 : 20, 0, bold ? 0 : 20, 24),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(bold ? 0 : 28),
         child: SizedBox(
@@ -79,13 +79,13 @@ class Spotlight extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    const Row(
                       children: [
                         Icon(Icons.graphic_eq_rounded, size: 20, color: brand),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Text(
                           bold ? 'FLOWLY  /  01' : 'ПЕРСОНАЛЬНЫЙ МИКС',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             letterSpacing: 1.4,
                             fontWeight: FontWeight.w800,
@@ -94,7 +94,7 @@ class Spotlight extends ConsumerWidget {
                       ],
                     ),
                     const Spacer(),
-                    FittedBox(
+                    const FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
                         bold ? 'ТВОЙ\nПОТОК.' : 'Твоя волна',

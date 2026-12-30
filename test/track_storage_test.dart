@@ -1,3 +1,4 @@
+import 'audio_fixture.dart';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -68,6 +69,7 @@ void main() {
       );
       var attempt = 0;
       var removals = 0;
+      var readable = true;
       messenger.setMockMethodCallHandler(channel, (call) async {
         switch (call.method) {
           case 'choose':
@@ -75,12 +77,10 @@ void main() {
           case 'save':
             expect(call.arguments['uri'], tree);
             expect(call.arguments['name'], 'Artist — A_B.m4a');
-            expect(await File(call.arguments['source']).readAsBytes(), [
-              1,
-              2,
-              3,
-              4,
-            ]);
+            expect(
+              await File(call.arguments['source']).readAsBytes(),
+              testContainer,
+            );
             attempt++;
             if (attempt == 1) throw PlatformException(code: 'FOLDER');
             if (attempt == 2) player.pendingCancellation(track)!();
@@ -89,9 +89,11 @@ void main() {
             expect(call.arguments['uri'], document);
             removals++;
             return null;
+          case 'readable':
+            return readable;
           case 'size':
             expect(call.arguments['uri'], document);
-            return 4;
+            return testContainer.length;
         }
         fail('Unexpected storage request');
       });
@@ -112,7 +114,15 @@ void main() {
           expect(await player.downloadTrack(track), document);
           expect(player.savedTracks.single.localAudioPath, document);
           await TrackFolder.internal.select();
-          expect(await player.downloadedBytes(), 4);
+          expect(await player.downloadedBytes(), testContainer.length);
+          readable = false;
+          await player.refreshDownloadAvailability();
+          expect(player.hasDownload(track), isFalse);
+          expect(player.allDownloaded([track]), isFalse);
+          readable = true;
+          await player.refreshDownloadAvailability();
+          expect(player.hasDownload(track), isTrue);
+          expect(player.allDownloaded([track]), isTrue);
           await player.removeDownload(track);
           expect(removals, 2);
           expect(player.hasDownload(track), isFalse);
@@ -125,7 +135,7 @@ void main() {
         },
         () => MockClient(
           (r) async => r.url.host == 'local.invalid'
-              ? http.Response.bytes([1, 2, 3, 4], 200)
+              ? http.Response.bytes(testContainer, 200)
               : http.Response('', 404),
         ),
       );

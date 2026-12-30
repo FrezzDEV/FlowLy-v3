@@ -1,4 +1,3 @@
-import 'package:flowly/design_system/style.dart' as ui;
 import 'package:material_ui/material_ui.dart';
 
 /// Shrinks the child a little while it is pressed. A quick tap still plays the

@@ -1,5 +1,6 @@
 import 'favorite_artists.dart';
 import 'models.dart';
+import 'radio_queue.dart';
 
 /// In-app recommendation ranking. It requires no API key, remote ranking
 /// service, or server-side user profile. External catalogs only expand candidates.
@@ -22,100 +23,90 @@ class MusicRecommendationEngine {
     'with',
   };
 
-  static String _normalize(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-zа-яёіїєґ0-9]+', caseSensitive: false), ' ')
-      .trim();
-
-  static Set<String> _tokens(String value) => _normalize(value)
-      .split(RegExp(r'\s+'))
+  static Set<String> _tokens(String normalized) => normalized
+      .split(' ')
       .where((token) => token.length > 1 && !_ignoredTokens.contains(token))
       .toSet();
 
-  static double _overlap(String first, String second) {
-    final a = _tokens(first);
-    final b = _tokens(second);
-    if (a.isEmpty || b.isEmpty) return 0;
-    final intersection = a.intersection(b).length;
-    final union = a.union(b).length;
-    return union == 0 ? 0.0 : intersection / union;
-  }
+  // Prepare each song once instead of doing regex work per candidate/seed pair.
+  static final _features = Expando<_Features>();
 
-  // Use title + artist even when only one copy has a provider ID. This
-  // prevents imported/local tracks from reappearing as "new" recommendations.
-  static String _identity(PlayerTrack track) =>
-      'text:${_normalize(track.title)}|${_normalize(track.artist)}';
+  static _Features _prepare(PlayerTrack track) =>
+      _features[track] ??= _Features(track);
+
+  static double _overlap(Set<String> a, Set<String> b) {
+    if (a.isEmpty || b.isEmpty) return 0;
+    var matches = 0;
+    for (final word in a) {
+      if (b.contains(word)) matches++;
+    }
+    return matches / (a.length + b.length - matches);
+  }
 
   static List<PlayerTrack> recommend({
     required Iterable<PlayerTrack> history,
     required Iterable<PlayerTrack> favorites,
     required Iterable<PlayerTrack> candidates,
+    Iterable<PlayerTrack> exclude = const [],
     Iterable<String> favoriteArtistNames = const <String>[],
     int limit = 24,
   }) {
-    if (limit <= 0) return const <PlayerTrack>[];
-    final historyList = history.toList(growable: false);
-    final favoriteList = favorites.toList(growable: false);
-    final preferredArtists = favoriteArtistNames
-        .map(_normalize)
-        .where((name) => name.isNotEmpty)
+    if (limit <= 0) return const [];
+    final recent = history.toList(growable: false);
+    final liked = favorites.toList(growable: false);
+    final preferred = favoriteArtistNames
+        .map(normalizeTrackText)
+        .where((s) => s.isNotEmpty)
         .toSet();
-    final heard = <String>{
-      ...historyList.map(_identity),
-      ...favoriteList.map(_identity),
-    };
-    final seeds = <({PlayerTrack track, double weight})>[];
-    for (var i = 0; i < historyList.length && i < 20; i++) {
-      seeds.add((track: historyList[i], weight: 1 / (1 + i * .16)));
-    }
-    for (final favorite in favoriteList) {
-      seeds.add((track: favorite, weight: 1.35));
-    }
+    if (recent.isEmpty && liked.isEmpty && preferred.isEmpty) return const [];
 
-    // No listening signal means there is no defensible personal recommendation.
-    // Do not disguise a generic global chart as a personalized feed.
-    if (seeds.isEmpty && preferredArtists.isEmpty) {
-      return const <PlayerTrack>[];
-    }
-
+    final seeds = [
+      for (var i = 0; i < recent.length && i < 20; i++)
+        (_prepare(recent[i]), 1 / (1 + i * .16)),
+      for (final track in liked) (_prepare(track), 1.35),
+    ];
+    // Prefer an enriched copy even if a bare chart entry came first.
+    final ordered = candidates.toList().asMap().entries.toList()
+      ..sort((a, b) {
+        final order = b.value.recommendationAffinity.compareTo(
+          a.value.recommendationAffinity,
+        );
+        return order == 0 ? a.key.compareTo(b.key) : order;
+      });
+    final pool = uniqueTracks(
+      ordered.map((entry) => entry.value),
+      exclude: [...recent, ...liked, ...exclude],
+    );
     final scored = <({PlayerTrack track, double score})>[];
-    final seen = <String>{};
-    for (final candidate in candidates) {
-      final identity = _identity(candidate);
-      if (!seen.add(identity) || heard.contains(identity)) continue;
+    for (final candidate in pool) {
+      final target = _prepare(candidate);
       var score = candidate.recommendationAffinity * 3.2;
-      if (preferredArtists.any(
-        (preferred) => creditsArtist(candidate.artist, preferred),
-      )) {
-        score += 7.0;
+      if (preferred.isNotEmpty &&
+          artistCredits(candidate.artist).any(preferred.contains)) {
+        score += 7;
       }
-      for (final seed in seeds) {
-        final source = seed.track;
-        final weight = seed.weight;
-        if (_normalize(candidate.artist) == _normalize(source.artist)) {
-          score += 5.0 * weight;
+      var durationTieBreak = 0.0;
+      for (final (source, weight) in seeds) {
+        if (target.artist.isNotEmpty && target.artist == source.artist) {
+          score += 5 * weight;
         }
-        // "Single" is the placeholder for a missing album, not a shared one.
-        final album = _normalize(candidate.album);
-        if (album.isNotEmpty &&
-            album != 'single' &&
-            album == _normalize(source.album)) {
+        if (target.album.isNotEmpty &&
+            target.album != 'single' &&
+            source.album == target.album) {
           score += 2.2 * weight;
         }
-        score += _overlap(candidate.artist, source.artist) * 2.0 * weight;
-        score += _overlap(candidate.title, source.title) * 1.1 * weight;
-        if (candidate.duration.inSeconds > 0 && source.duration.inSeconds > 0) {
-          final delta =
-              (candidate.duration.inSeconds - source.duration.inSeconds).abs();
-          score +=
-              (1 - (delta / 180).clamp(0.0, 1.0).toDouble()) * .25 * weight;
+        score += _overlap(target.artistWords, source.artistWords) * 2 * weight;
+        score += _overlap(target.titleWords, source.titleWords) * 1.1 * weight;
+        if (target.seconds > 0 && source.seconds > 0) {
+          final delta = (target.seconds - source.seconds).abs();
+          if (delta < 180) {
+            final bonus = (1 - delta / 180) * .25 * weight;
+            if (bonus > durationTieBreak) durationTieBreak = bonus;
+          }
         }
       }
-      // Duration is only a tie-breaker; it must not recommend unrelated
-      // songs by itself. Require a meaningful artist, album, title, or
-      // candidate-source similarity signal.
       if (score >= .35) {
-        scored.add((track: candidate, score: score));
+        scored.add((track: candidate, score: score + durationTieBreak));
       }
     }
 
@@ -128,7 +119,7 @@ class MusicRecommendationEngine {
       var bestScore = double.negativeInfinity;
       for (var i = 0; i < remaining.length; i++) {
         final item = remaining[i];
-        final artist = _normalize(item.track.artist);
+        final artist = _prepare(item.track).artist;
         final adjusted = item.score - (artistCounts[artist] ?? 0) * 1.15;
         if (adjusted > bestScore) {
           bestScore = adjusted;
@@ -137,9 +128,26 @@ class MusicRecommendationEngine {
       }
       final selected = remaining.removeAt(bestIndex).track;
       result.add(selected);
-      final artist = _normalize(selected.artist);
+      final artist = _prepare(selected).artist;
       artistCounts[artist] = (artistCounts[artist] ?? 0) + 1;
     }
     return List<PlayerTrack>.unmodifiable(result);
   }
+}
+
+class _Features {
+  _Features(PlayerTrack track)
+    : artist = normalizeTrackText(track.artist),
+      album = normalizeTrackText(track.album),
+      seconds = track.duration.inSeconds,
+      titleWords = MusicRecommendationEngine._tokens(
+        normalizeTrackText(track.title),
+      );
+  final String artist;
+  final String album;
+  final int seconds;
+  final Set<String> titleWords;
+  late final Set<String> artistWords = MusicRecommendationEngine._tokens(
+    artist,
+  );
 }

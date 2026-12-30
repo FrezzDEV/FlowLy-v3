@@ -69,10 +69,10 @@ jobs:
           # Build 25 starts the 1.0.x series. Keep Android's upgrade order.
           VERSION="1.0.$((GITHUB_RUN_NUMBER - 25))"
           echo "APK_VERSION=$VERSION" >> "$GITHUB_ENV"
-          flutter build apk --release --build-name "$VERSION" --dart-define="FLOWLY_VERSION=$VERSION" --build-number "$GITHUB_RUN_NUMBER" \
+          flutter build apk --release --split-per-abi --build-name "$VERSION" --dart-define="FLOWLY_VERSION=$VERSION" --build-number "$GITHUB_RUN_NUMBER" \
             --dart-define="FLOWLY_API_BASE_URL=$API" \
             --dart-define-from-file="$RUNNER_TEMP/flowly-firebase.json"
-          cp build/app/outputs/flutter-apk/app-release.apk "FlowLy.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "FlowLy.apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --verbose --print-certs FlowLy.apk | tee "$RUNNER_TEMP/certs.txt"
           echo "### Firebase Android • com.blinkk.flowly" >> "$GITHUB_STEP_SUMMARY"
@@ -91,8 +91,8 @@ jobs:
           "$tools/aapt" dump badging "FlowLy.apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.blinkk.flowly'" "$RUNNER_TEMP/badging.txt"
           grep -F "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt"
-          mv FlowLy.apk "FlowLy-$VERSION.apk"
-          sha256sum "FlowLy-$VERSION.apk" >> "$GITHUB_STEP_SUMMARY"
+          mv FlowLy.apk "FlowLy-$VERSION-arm64.apk"
+          sha256sum "FlowLy-$VERSION-arm64.apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Check Google Android OAuth registration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -113,9 +113,9 @@ jobs:
           PYTHON
       - name: Remove temporary Firebase configuration
         if: always()
-        run: rm -f "$RUNNER_TEMP/flowly-firebase.json" "$RUNNER_TEMP/flowly.jks"
+        run: rm -f android/app/google-services.json "$RUNNER_TEMP/flowly-firebase.json" "$RUNNER_TEMP/flowly.jks"
       - uses: actions/upload-artifact@v4
         with:
-          name: FlowLy-${{ env.APK_VERSION }}
-          path: FlowLy-${{ env.APK_VERSION }}.apk
+          name: FlowLy-${{ env.APK_VERSION }}-arm64
+          path: FlowLy-${{ env.APK_VERSION }}-arm64.apk
           if-no-files-found: error

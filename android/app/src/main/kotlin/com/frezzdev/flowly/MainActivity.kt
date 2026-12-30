@@ -17,6 +17,13 @@ object FlowLyExtractorExecutor {
 
 class MainActivity : AudioServiceActivity() {
 
+    private val effects = PlaybackEffects()
+
+    override fun onDestroy() {
+        effects.release()
+        super.onDestroy()
+    }
+
     private val trackStorage by lazy { TrackStorage(this) }
 
     @Suppress("DEPRECATION")
@@ -28,6 +35,40 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flowly/catalog")
+            .setMethodCallHandler { call, result ->
+                val uri = android.net.Uri.parse(call.arguments as? String ?: "")
+                val domains = setOf("soundcloud.com", "bandcamp.com", "vk.com", "music.yandex.ru")
+                if (call.method != "open" || uri.scheme != "https" || uri.host !in domains) {
+                    result.notImplemented()
+                } else {
+                    try {
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        result.success(null)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        result.error("NO_BROWSER", "No browser available", null)
+                    }
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flowly/effects")
+            .setMethodCallHandler { call, result ->
+                result.success(effects.apply(call.argument<Int>("session") ?: 0,
+                    call.argument<List<Int>>("gains") ?: listOf(0, 0, 0),
+                    call.argument<Boolean>("normalize") == true))
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flowly/player_widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "update") {
+                    result.notImplemented()
+                } else {
+                    getSharedPreferences("playerWidget", MODE_PRIVATE).edit()
+                        .putString("title", call.argument<String>("title"))
+                        .putString("artist", call.argument<String>("artist"))
+                        .putBoolean("playing", call.argument<Boolean>("playing") == true).apply()
+                    PlayerWidget.refresh(this)
+                    result.success(null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frezzdev.flowly/track-storage")
             .setMethodCallHandler(trackStorage)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.frezzdev.flowly/newpipe")

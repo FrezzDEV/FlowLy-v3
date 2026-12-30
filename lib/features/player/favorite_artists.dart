@@ -27,15 +27,19 @@ class ArtistCatalog {
 
 typedef ArtistCatalogLoader = Future<ArtistCatalog> Function(String name);
 
-/// Whether [track] credits [artist] as a whole name ("A, B" and "A feat. B").
-bool creditsArtist(String track, String artist) {
-  final wanted = normalizeTrackText(artist);
-  if (wanted.isEmpty) return false;
-  if (normalizeTrackText(track) == wanted) return true;
-  return track
-      .split(RegExp(r',|;|\s+(feat\.?|ft\.|x|&)\s+', caseSensitive: false))
-      .any((part) => normalizeTrackText(part) == wanted);
-}
+final _artistSplit = RegExp(
+  r',|;|\s+(feat\.?|ft\.?|x|&)\s+',
+  caseSensitive: false,
+);
+
+/// Index both the full credit (including band names with commas) and each name.
+Set<String> artistCredits(String credit) => {
+  normalizeTrackText(credit),
+  ...credit.split(_artistSplit).map(normalizeTrackText),
+}..remove('');
+
+bool creditsArtist(String track, String artist) =>
+    artistCredits(track).contains(normalizeTrackText(artist));
 
 class FavoriteArtistPool {
   FavoriteArtistPool({this.maxAge = const Duration(hours: 12)});
@@ -46,6 +50,8 @@ class FavoriteArtistPool {
   final Map<String, ArtistCatalog> _catalogs = <String, ArtistCatalog>{};
   List<String> _names = const <String>[];
   int _cursor = 0;
+  int _revision = 0;
+  int? _refreshing;
 
   Iterable<ArtistCatalog> get catalogs => [
     for (final name in _names)
@@ -64,7 +70,14 @@ class FavoriteArtistPool {
 
   /// Sets the selection. Removed artists lose their tracks immediately.
   void select(Iterable<String> names) {
-    _names = List<String>.unmodifiable(names);
+    final next = List<String>.unmodifiable(names);
+    if (next.length == _names.length &&
+        next.asMap().entries.every((e) => _names[e.key] == e.value)) {
+      return;
+    }
+    _names = next;
+    _revision++;
+    _cursor = 0;
     final kept = {for (final name in _names) name.toLowerCase()};
     _catalogs.removeWhere((key, _) => !kept.contains(key));
   }
@@ -77,13 +90,15 @@ class FavoriteArtistPool {
     }
   }
 
-  /// Loads new artists first, then stale ones, a few per call. A failed or
+  /// Loads new artists first, then stale ones, in bounded batches. A failed or
   /// empty answer keeps what was there before.
   Future<void> refresh(
     ArtistCatalogLoader load, {
     void Function()? onChanged,
     DateTime? now,
   }) async {
+    final revision = _revision;
+    if (_refreshing == revision) return;
     final time = now ?? DateTime.now();
     final missing = <String>[];
     final stale = <String>[];
@@ -99,26 +114,66 @@ class FavoriteArtistPool {
     if (due.isEmpty) return;
     // Rotate, so that a long list is eventually covered even with failures.
     final start = _cursor % due.length;
-    final batch = [
+    final dueNow = [
       ...due.sublist(start),
       ...due.sublist(0, start),
-    ].take(artistsPerRefresh).toList();
-    _cursor += batch.length;
+    ].take(50).toList();
+    _cursor += dueNow.length;
+    _refreshing = revision;
+    try {
+      for (
+        var i = 0;
+        i < dueNow.length && revision == _revision;
+        i += artistsPerRefresh
+      ) {
+        var changed = false;
+        await Future.wait(
+          dueNow.skip(i).take(artistsPerRefresh).map((name) async {
+            try {
+              final catalog = await load(name);
+              if (revision != _revision) return;
+              if (catalog.tracks.isEmpty && catalog.related.isEmpty) return;
+              _catalogs[name.toLowerCase()] = catalog;
+              changed = true;
+            } catch (_) {
+              // Optional source. Keep any previous result.
+            }
+          }),
+        );
+        if (changed && revision == _revision) onChanged?.call();
+      }
+    } finally {
+      if (_refreshing == revision) _refreshing = null;
+    }
+  }
+}
 
-    await Future.wait(
-      batch.map((name) async {
-        try {
-          final catalog = await load(name);
-          final key = name.toLowerCase();
-          // The artist may have been removed while loading.
-          if (!_names.any((item) => item.toLowerCase() == key)) return;
-          if (catalog.tracks.isEmpty && catalog.related.isEmpty) return;
-          _catalogs[key] = catalog;
-          onChanged?.call();
-        } catch (_) {
-          // Optional source; playback must not depend on it.
-        }
-      }),
+/// Keep followed artists out of the discovery slots even when the server
+/// ranks them first or lists one followed act as related to another.
+class DiscoveryMixer {
+  static List<PlayerTrack> mix({
+    required Set<String> preferred,
+    required List<PlayerTrack> own,
+    required List<PlayerTrack> related,
+    required List<PlayerTrack> ranked,
+    required bool hasHistory,
+  }) {
+    bool follows(PlayerTrack t) =>
+        artistCredits(t.artist).any(preferred.contains);
+    final fresh = uniqueTracks(
+      interleaveTracks([
+        related.where((t) => !follows(t)).toList(),
+        if (hasHistory) ranked.where((t) => !follows(t)).toList(),
+      ]),
+    );
+    final familiar = uniqueTracks([
+      ...own,
+      ...ranked.where(follows),
+      ...related.where(follows),
+    ]);
+    if (fresh.isEmpty && own.isEmpty && related.isEmpty) return ranked;
+    return List.unmodifiable(
+      blendFavorites(favorites: familiar, others: fresh, discoverFirst: true),
     );
   }
 }
@@ -130,6 +185,7 @@ List<PlayerTrack> blendFavorites({
   required List<PlayerTrack> others,
   int limit = 24,
   int perArtist = 3,
+  bool discoverFirst = false,
 }) {
   final own = uniqueTracks(favorites);
   final rest = uniqueTracks(others, exclude: own);
@@ -151,7 +207,9 @@ List<PlayerTrack> blendFavorites({
   while (result.length < limit) {
     // Positions 1, 2 and 4 of every five belong to favorites.
     final wantsOwn =
-        const {0, 1, 3}.contains(result.length % 5) &&
+        (discoverFirst
+            ? result.length.isEven
+            : const {0, 1, 3}.contains(result.length % 5)) &&
         ownCount < (limit * 0.6).floor();
     var next = take(wantsOwn ? own : rest);
     var isOwn = wantsOwn;
@@ -179,8 +237,9 @@ List<PlayerTrack> weaveFavorites({
   int every = 4,
 }) {
   if (favorites.isEmpty) return fresh;
+  final preferred = names.map(normalizeTrackText).toSet();
   bool isFavorite(PlayerTrack track) =>
-      names.any((name) => creditsArtist(track.artist, name));
+      artistCredits(track.artist).any(preferred.contains);
 
   var others = 0;
   for (final track in upcoming.reversed) {
@@ -240,9 +299,10 @@ bool isExcludedVersion(PlayerTrack track, Set<String> excludedTags) {
       .map((match) => match.group(1) ?? match.group(2) ?? '')
       .join(' ');
   final haystack = ' ${normalizeTrackText(parts)} ';
+  final title = normalizeTrackText(track.title);
   return excludedTags.any(
     (tag) => (_tagWords[tag] ?? const <String>[]).any(
-      (word) => haystack.contains(' $word '),
+      (word) => haystack.contains(' $word ') || title.endsWith(' $word'),
     ),
   );
 }

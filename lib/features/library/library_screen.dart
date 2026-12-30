@@ -391,20 +391,11 @@ class _FilterChip extends StatelessWidget {
     child: Chip(
       label: Text(
         label,
-        style: TextStyle(
-          fontWeight: ui.defaultStyle ? null : FontWeight.w700,
-          color: false && selected ? Colors.black : null,
-        ),
+        style: const TextStyle(fontWeight: ui.defaultStyle ? null : FontWeight.w700),
       ),
-      shape: ui.defaultStyle
-          ? null
-          : false
-          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))
-          : const StadiumBorder(),
+      shape: ui.defaultStyle ? null : const StadiumBorder(),
       backgroundColor: selected
-          ? false
-                ? ui.brand
-                : FlowLyAccent.color.withValues(alpha: .18)
+          ? FlowLyAccent.color.withValues(alpha: .18)
           : const Color(0xFF1A1C20),
       side: BorderSide(color: selected ? FlowLyAccent.color : Colors.white12),
     ),
@@ -460,13 +451,11 @@ class _LibraryRow extends StatelessWidget {
       child: ListTile(
         shape: ui.defaultStyle
             ? null
-            : RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(false ? 4 : 20),
-              ),
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         tileColor: ui.defaultStyle ? null : ui.surface,
-        contentPadding: EdgeInsets.symmetric(
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: ui.defaultStyle ? 2 : 12,
-          vertical: false ? 6 : 2,
+          vertical: 2,
         ),
         leading: Container(
           width: 52,
@@ -474,13 +463,7 @@ class _LibraryRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             gradient: gradient,
-            borderRadius: BorderRadius.circular(
-              false
-                  ? 4
-                  : false
-                  ? 20
-                  : 14,
-            ),
+            borderRadius: BorderRadius.circular(14),
           ),
           child: icon == Icons.person_rounded
               ? ClipRRect(

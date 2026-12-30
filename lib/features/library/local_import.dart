@@ -41,8 +41,9 @@ class _ImportAudioState extends State<ImportAudio> {
           'ogg',
           'opus',
           'wav',
-        ].contains(ext))
+        ].contains(ext)) {
           continue;
+        }
         final name = source.name.substring(0, dot).split(' - ');
         final file = File(
           '${directory.path}/${DateTime.now().microsecondsSinceEpoch}.$ext',
@@ -70,7 +71,7 @@ class _ImportAudioState extends State<ImportAudio> {
           if (await file.exists()) await file.delete();
         }
       }
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -80,11 +81,13 @@ class _ImportAudioState extends State<ImportAudio> {
             ),
           ),
         );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Не удалось прочитать файл')),
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

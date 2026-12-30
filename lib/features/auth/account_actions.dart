@@ -99,11 +99,12 @@ extension _AccountActions on _AccountScreenState {
                   maxHeight: 640,
                   imageQuality: 90,
                 );
-                if (ctx.mounted && result != null)
+                if (ctx.mounted && result != null) {
                   update(() {
                     chosen = result;
                     preview = File(result.path);
                   });
+                }
               } catch (_) {
                 _notice('Не удалось открыть галерею');
               }
@@ -476,6 +477,7 @@ extension _AccountActions on _AccountScreenState {
   }
 
   Future<void> _export() async {
+    final uid = user.uid;
     final included = {0, 1, 2, 3};
     const labels = [
       'Профиль',
@@ -522,6 +524,10 @@ extension _AccountActions on _AccountScreenState {
     if (ok != true || !mounted) return;
     final p = PlayerController.instance;
     if (included.contains(3)) await ListeningStats.instance.load();
+    if (!mounted || user.uid != uid || !AccountLibrary.instance.isCurrentUser(uid)) {
+      _notice('Аккаунт изменился. Откройте экспорт заново.');
+      return;
+    }
     final backup = jsonDecode(p.exportBackup()) as Map<String, dynamic>;
     final lists = (backup['playlists'] as List).whereType<Map>();
     final data = {
@@ -618,11 +624,12 @@ extension _AccountActions on _AccountScreenState {
       art: Glass.history,
     );
     if (ok != true || !mounted) return;
-    if (recent)
+    if (recent) {
       await AccountLibrary.instance.clearAccountData(
         user.uid,
         deleteAccount: false,
       );
+    }
     if (search) await p.clearSearchHistory();
     _notice('История очищена');
   }

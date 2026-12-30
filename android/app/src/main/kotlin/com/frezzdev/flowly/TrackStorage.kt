@@ -3,6 +3,8 @@ package com.frezzdev.flowly
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -46,7 +48,22 @@ class TrackStorage(private val activity: Activity) : MethodChannel.MethodCallHan
             }
             return
         }
-        if (call.method !in setOf("save", "size", "remove")) {
+        if (call.method == "audio") {
+            background(result) {
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(stagedFile(call).path)
+                    (0 until extractor.trackCount).any { index ->
+                        extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
+                            ?.startsWith("audio/") == true
+                    }
+                } finally {
+                    extractor.release()
+                }
+            }
+            return
+        }
+        if (call.method !in setOf("save", "size", "readable", "remove")) {
             result.notImplemented()
             return
         }
@@ -55,14 +72,15 @@ class TrackStorage(private val activity: Activity) : MethodChannel.MethodCallHan
             require(uri.scheme == "content")
             when (call.method) {
                 "save" -> save(uri, call)
+                "readable" -> resolver.openInputStream(uri)?.use { it.read() >= 0 } == true
                 "size" -> resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
                     if (!it.moveToFirst()) null else it.getLong(0)
                 }
                 else -> {
                     // Never remove an arbitrary document referenced by an import.
-                    if (published.contains(uri.toString()) && DocumentsContract.deleteDocument(resolver, uri)) {
-                        published.edit().remove(uri.toString()).apply()
-                    }
+                    check(published.contains(uri.toString()))
+                    check(DocumentsContract.deleteDocument(resolver, uri))
+                    published.edit().remove(uri.toString()).apply()
                     null
                 }
             }
@@ -93,10 +111,15 @@ class TrackStorage(private val activity: Activity) : MethodChannel.MethodCallHan
         return true
     }
 
-    private fun save(tree: Uri, call: MethodCall): String {
+    private fun stagedFile(call: MethodCall): File {
         val source = File(requireNotNull(call.argument<String>("source"))).canonicalFile
         require(source.parentFile == File(activity.filesDir, "FlowLy/downloads").canonicalFile &&
             source.extension == "part" && source.length() > 0)
+        return source
+    }
+
+    private fun save(tree: Uri, call: MethodCall): String {
+        val source = stagedFile(call)
         val name = requireNotNull(call.argument<String>("name"))
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val type = when (name.substringAfterLast('.')) {

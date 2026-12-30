@@ -48,7 +48,7 @@ class DraggableViewState extends State<DraggableView>
   static const double _miniRadius = ui.defaultStyle ? miniPlayerRadius : 20;
   static const double _navBarHeight =
       ui.navHeight; // высота NavigationBar в app.dart
-  Duration get _transitionDuration => ui.motion(context, false ? 360 : 260);
+  Duration get _transitionDuration => ui.motion(context, 260);
   final _controls = GlobalKey<BigPlayerContentState>();
 
   late final AnimationController _progress;
@@ -138,7 +138,7 @@ class DraggableViewState extends State<DraggableView>
     try {
       await _lyricsProgress.animateTo(
         1,
-        duration: false ? ui.motion(context, 340) : _transitionDuration,
+        duration: _transitionDuration,
         curve: Curves.easeOutCubic,
       );
     } finally {
@@ -157,7 +157,7 @@ class DraggableViewState extends State<DraggableView>
     try {
       await _lyricsProgress.animateTo(
         0,
-        duration: false ? ui.motion(context, 340) : _transitionDuration,
+        duration: _transitionDuration,
         curve: Curves.easeOutCubic,
       );
     } finally {
@@ -250,19 +250,14 @@ class DraggableViewState extends State<DraggableView>
           final lyricsT = _lyricsProgress.value;
           final available = size.height - safeTop - safeBottom;
           final compact = available < 710;
-          final topInset = false || compact ? 64.0 : 90.0;
+          final topInset = compact ? 64.0 : 90.0;
           final titleGap = compact ? 16.0 : 32.0;
           // Reserve the two control rows before sizing artwork. Short screens
           // still have a scrollable fallback for large system font sizes.
           final reserved = topInset + titleGap + 16 + (compact ? 292.0 : 338.0);
           final expandedArtSize = lerpDouble(
             40,
-            (size.width *
-                    (false
-                        ? 1
-                        : false
-                        ? .80
-                        : .72))
+            (size.width * .72)
                 .clamp(
                   80.0,
                   (available - reserved).clamp(80.0, double.infinity),
@@ -320,15 +315,7 @@ class DraggableViewState extends State<DraggableView>
                 onVerticalDragUpdate: lyricsT > 0.01 ? null : _onDragUpdate,
                 onVerticalDragEnd: lyricsT > 0.01 ? null : _onDragEnd,
                 onHorizontalDragUpdate: t > 0.01 ? null : _onSwipeUpdate,
-                onHorizontalDragEnd: t <= .01
-                    ? _onSwipeEnd
-                    : false && t >= .99 && lyricsT == 0
-                    ? (details) {
-                        final speed = details.primaryVelocity ?? 0;
-                        if (speed < -400) openLyrics();
-                        if (speed > 400) _controls.currentState?.showQueue();
-                      }
-                    : null,
+                onHorizontalDragEnd: t <= .01 ? _onSwipeEnd : null,
                 onHorizontalDragCancel: t > 0.01
                     ? null
                     : () => _swipeDistance = 0,
@@ -382,10 +369,7 @@ class DraggableViewState extends State<DraggableView>
                           child: ui.defaultStyle
                               ? _demoTintedCover(track, artSize)
                               : AnimatedSwitcher(
-                                  duration: ui.motion(
-                                    context,
-                                    false ? 420 : 280,
-                                  ),
+                                  duration: ui.motion(context, 280),
                                   child: AlbumCover(
                                     key: ValueKey((
                                       track.title,

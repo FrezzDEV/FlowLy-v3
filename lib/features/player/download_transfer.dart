@@ -1,0 +1,157 @@
+part of 'player_controller.dart';
+
+/// One transfer may be watched by several playlists. Its progress survives
+/// removal from the active map until every watcher has advanced its counter.
+class _Transfer {
+  _Transfer(this.playlistId);
+
+  final String playlistId;
+  final client = http.Client();
+  final _cancel = Completer<void>();
+  final finished = Completer<void>();
+  late final Future<String> result;
+  StreamIterator<List<int>>? body;
+  double? progress;
+  bool unknownLength = false;
+  String stage = 'Поиск источника';
+
+  bool get cancelled => _cancel.isCompleted;
+
+  void stop() {
+    if (cancelled) return;
+    _cancel.complete();
+    unawaited(body?.cancel());
+    client.close();
+  }
+
+  void check() {
+    if (cancelled) throw const DownloadCancelled();
+  }
+
+  // Shared source lookups may continue for playback. Release this consumer
+  // immediately, without aborting another listener's lookup.
+  Future<T> untilStopped<T>(Future<T> work) => Future.any([
+    work,
+    _cancel.future.then<T>((_) => throw const DownloadCancelled()),
+  ]);
+}
+
+class _DownloadBatch {
+  _DownloadBatch(this.total);
+  final int total;
+  int done = 0;
+  _Transfer? current;
+  bool cancelled = false;
+  late final Future<List<String>> result;
+
+  double? get fraction {
+    final transfer = current;
+    if (transfer?.unknownLength == true) return null;
+    return (done + (transfer?.progress ?? 0)) / total;
+  }
+}
+
+class _OfflineJob {
+  _Transfer? current;
+}
+
+/// A successful HTTP response can still be an HTML error or an empty body.
+/// Match the container promised by the resolver before publishing the file.
+bool _audioHeader(List<int> prefix, String extension) {
+  bool magic(int offset, String word) =>
+      prefix.length >= offset + word.length &&
+      String.fromCharCodes(prefix, offset, offset + word.length) == word;
+  if (prefix.length < 16) return false;
+  switch (extension) {
+    case 'm4a':
+      return magic(4, 'ftyp') || magic(4, 'styp');
+    case 'webm':
+      return prefix[0] == 0x1a &&
+          prefix[1] == 0x45 &&
+          prefix[2] == 0xdf &&
+          prefix[3] == 0xa3;
+    case 'mp3':
+      return magic(0, 'ID3') || (prefix[0] == 0xff && prefix[1] & 0xe0 == 0xe0);
+    case 'ogg':
+      return magic(0, 'OggS');
+    default:
+      return false;
+  }
+}
+
+Future<void> _writeAudio(
+  http.StreamedResponse response,
+  File staged,
+  String extension, {
+  _Transfer? transfer,
+  int? maxBytes,
+  required Duration idleTimeout,
+  required void Function(int received, int? total) onProgress,
+}) async {
+  final mime = response.headers['content-type']
+      ?.split(';')
+      .first
+      .trim()
+      .toLowerCase();
+  if (mime != null &&
+      !mime.startsWith('audio/') &&
+      !const {
+        'application/octet-stream',
+        'binary/octet-stream',
+        'application/ogg',
+        'application/mp4',
+        'video/mp4',
+        'video/webm',
+      }.contains(mime)) {
+    throw const FormatException('Источник вернул неподходящий тип файла.');
+  }
+  final total = response.contentLength;
+  final prefix = <int>[];
+  var received = 0;
+  final file = await staged.open(mode: FileMode.write);
+  final body = StreamIterator<List<int>>(response.stream.timeout(idleTimeout));
+  transfer?.body = body;
+  try {
+    transfer?.check();
+    while (await body.moveNext()) {
+      transfer?.check();
+      final chunk = body.current;
+      if (chunk.isEmpty) continue;
+      received += chunk.length;
+      if ((maxBytes != null && received > maxBytes) ||
+          (total != null && received > total)) {
+        throw const HttpException('Размер загрузки превышает лимит.');
+      }
+      if (prefix.length < 16) {
+        prefix.addAll(chunk.take(16 - prefix.length));
+        if (prefix.length == 16 && !_audioHeader(prefix, extension)) {
+          throw const FormatException(
+            'Источник вернул повреждённый аудиофайл.',
+          );
+        }
+      }
+      await file.writeFrom(chunk);
+      transfer?.check();
+      onProgress(received, total);
+    }
+    transfer?.check();
+    if (received == 0 || (total != null && received != total)) {
+      throw HttpException(
+        'Загрузка аудио завершилась не полностью ($received из ${total ?? 0} байт).',
+      );
+    }
+    if (!_audioHeader(prefix, extension)) {
+      throw const FormatException('Неполный заголовок аудиофайла.');
+    }
+    await file.flush();
+  } finally {
+    transfer?.body = null;
+    try {
+      await body.cancel();
+    } finally {
+      await file.close();
+    }
+  }
+  transfer?.check();
+  if (transfer != null) await TrackFolder.validateAudio(staged);
+}

@@ -222,8 +222,9 @@ class _AppShellState extends State<AppShell> {
       _pending = link;
       _scheduleLink();
     });
-    if (_openingPicker)
+    if (_openingPicker) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _pickArtists());
+    }
   }
 
   StreamSubscription<Uri>? _subscription;

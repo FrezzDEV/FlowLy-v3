@@ -26,7 +26,11 @@ class FlowLyApiService {
   final Map<int, DateTime> _similarFetchedAt = {};
   String? _accessToken;
   Future<void>? _authFuture;
+  Future<void>? _firebaseExchange;
   Future<void>? _flushFuture;
+  bool _flushAgain = false;
+  String? _erasingUid;
+  DateTime? _streamRetryAt;
   Future<void> _eventQueueWrite = Future<void>.value();
 
   bool get isConfigured => baseUrl.trim().isNotEmpty;
@@ -61,13 +65,15 @@ class FlowLyApiService {
   /// Creates or restores a stable anonymous profile for this installation.
   /// The device secret stays local; only its SHA-256 digest is stored by API.
   Future<void> initializeAnonymous() async {
+    if (_erasingUid != null) return;
     if (!isConfigured || isAuthenticated) return;
     final accountMode = await _secureStorage.read(key: _accountModeKey);
     if (accountMode == 'account') {
       final uid = FlowLyFirebase.auth?.currentUser?.uid;
       if (uid == null ||
-          uid != await _secureStorage.read(key: 'flowly.api.uid'))
+          uid != await _secureStorage.read(key: 'flowly.api.uid')) {
         return;
+      }
       _scope = uid;
       // An authenticated account uses its persisted JWT. If it expires, the
       // user can sign in again; never silently switch them to a guest profile.
@@ -154,9 +160,13 @@ class FlowLyApiService {
   }
 
   Future<void> connectAccount() async {
+    final uid = FlowLyFirebase.auth?.currentUser?.uid;
+    if (uid == null) throw const FlowLyApiException('Sign in required');
     await flushEvents();
-    final guestKey = _pendingEventsKey;
+    if (uid != FlowLyFirebase.auth?.currentUser?.uid) return;
+    const guestKey = 'flowly.api.events.guest';
     await _exchangeFirebase();
+    if (_scope != uid || uid != FlowLyFirebase.auth?.currentUser?.uid) return;
     await _secureStorage.write(key: _accountModeKey, value: 'account');
     final preferences = await SharedPreferences.getInstance();
     final deviceId = preferences.getString(_deviceIdKey);
@@ -176,7 +186,7 @@ class FlowLyApiService {
       throw FlowLyApiException('Guest merge HTTP ${response.statusCode}');
     }
     await _serializeEventQueue(() async {
-      if (guestKey == _pendingEventsKey) return;
+      if (_scope != uid || uid != FlowLyFirebase.auth?.currentUser?.uid) return;
       final queued = _readPendingEvents(preferences.getString(guestKey));
       final own = _readPendingEvents(preferences.getString(_pendingEventsKey));
       final events = [...queued, ...own];
@@ -196,8 +206,31 @@ class FlowLyApiService {
   Future<void> _exchangeFirebase() async {
     final account = FlowLyFirebase.auth?.currentUser;
     if (account == null) throw const FlowLyApiException('Sign in required');
-    final token = await account.getIdToken();
-    if (token == null) throw const FlowLyApiException('Sign in required');
+    final uid = account.uid;
+    final pending = _firebaseExchange;
+    if (pending != null) {
+      await pending;
+      if (uid == _scope && uid == FlowLyFirebase.auth?.currentUser?.uid) return;
+    }
+    if (_erasingUid != null) {
+      throw const FlowLyApiException('Account deletion in progress');
+    }
+    final exchange = _exchangeToken(uid, account.getIdToken());
+    _firebaseExchange = exchange;
+    try {
+      await exchange;
+    } finally {
+      if (identical(exchange, _firebaseExchange)) _firebaseExchange = null;
+    }
+  }
+
+  Future<void> _exchangeToken(String uid, Future<String?> pendingToken) async {
+    bool stale() =>
+        _erasingUid != null || FlowLyFirebase.auth?.currentUser?.uid != uid;
+    final token = await pendingToken;
+    if (token == null || stale()) {
+      throw const FlowLyApiException('Sign in required');
+    }
     final response = await http
         .post(
           _uri('/auth/firebase'),
@@ -213,10 +246,57 @@ class FlowLyApiService {
         decoded['access_token'] is! String) {
       throw const FlowLyApiException('Invalid FlowLy login response');
     }
-    _scope = account.uid;
+    if (stale()) throw const FlowLyApiException('Sign in required');
+    _scope = uid;
     _accessToken = decoded['access_token'] as String;
     await _secureStorage.write(key: 'flowly.api.uid', value: _scope);
     await _secureStorage.write(key: _accessTokenKey, value: _accessToken!);
+  }
+
+  /// Do not exchange the ID token for a session here. An exchange would
+  /// recreate the server profile on a retry after a partial deletion.
+  Future<void> eraseProfile(String uid, String token) async {
+    if (!isConfigured) return;
+    if (FlowLyFirebase.auth?.currentUser?.uid != uid) {
+      throw const FormatException('Войдите в аккаунт заново.');
+    }
+    _erasingUid = uid;
+    try {
+      // A previous token exchange can create the record. Let it settle
+      // before issuing the final delete, even if that exchange failed.
+      await _firebaseExchange?.catchError((Object _) {});
+      await _flushFuture;
+      if (FlowLyFirebase.auth?.currentUser?.uid != uid) {
+        throw const FormatException('Войдите в аккаунт заново.');
+      }
+      final request = http.Request('DELETE', _uri('/auth/firebase'))
+        ..followRedirects = false
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode({'id_token': token});
+      final client = http.Client();
+      try {
+        final response = await client
+            .send(request)
+            .timeout(const Duration(seconds: 30));
+        if (response.statusCode != 204) {
+          throw FlowLyApiException('Delete HTTP ${response.statusCode}');
+        }
+      } finally {
+        client.close();
+      }
+      _accessToken = null;
+      await _secureStorage.delete(key: _accessTokenKey);
+      await _serializeEventQueue(() async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('flowly.api.events.$uid');
+      });
+    } catch (_) {
+      throw const FormatException(
+        'Сервер рекомендаций не подтвердил удаление. Повторите попытку.',
+      );
+    } finally {
+      _erasingUid = null;
+    }
   }
 
   Future<void> resetToAnonymous() async {
@@ -282,7 +362,7 @@ class FlowLyApiService {
     int durationMs = 0,
     String? source,
   }) async {
-    if (!isConfigured || deezerId <= 0) return;
+    if (!isConfigured || deezerId <= 0 || _erasingUid != null) return;
     final queueKey = _pendingEventsKey;
     final event = <String, dynamic>{
       'event_id': _newUuid(),
@@ -330,10 +410,23 @@ class FlowLyApiService {
   }
 
   Future<void> flushEvents() {
-    if (!isConfigured) return Future<void>.value();
-    return _flushFuture ??= _flushPendingEvents().whenComplete(() {
+    if (!isConfigured || _erasingUid != null) return Future<void>.value();
+    if (_flushFuture != null) {
+      _flushAgain = true;
+      return _flushFuture!;
+    }
+    return _flushFuture = _drainEvents();
+  }
+
+  Future<void> _drainEvents() async {
+    try {
+      do {
+        _flushAgain = false;
+        await _flushPendingEvents();
+      } while (_flushAgain && _erasingUid == null);
+    } finally {
       _flushFuture = null;
-    });
+    }
   }
 
   Future<void> _flushPendingEvents() async {
@@ -366,6 +459,7 @@ class FlowLyApiService {
       if (response.statusCode == 401) {
         try {
           await _renewAnonymousToken();
+          if (queueKey != _pendingEventsKey || _erasingUid != null) return;
           response = await http
               .post(
                 _uri('/events/batch'),
@@ -682,11 +776,21 @@ class FlowLyApiService {
   ]) async {
     if (isConfigured) {
       await initializeAnonymous();
-      return _sendRoom(method, path, body, null);
+      final scope = _scope;
+      try {
+        return await _sendRoom(method, path, body, null);
+      } on FlowLyApiException catch (error) {
+        if (error.statusCode != 401 || _scope != scope || _erasingUid != null) {
+          rethrow;
+        }
+        await _renewAnonymousToken();
+        if (_scope != scope || !isAuthenticated) rethrow;
+        return _sendRoom(method, path, body, null);
+      }
     }
     for (var attempt = 0; ; attempt++) {
       final session = _roomSession ??= _guestToken(
-        Uri.parse('$_roomsBase/auth/anonymous'),
+        Uri.parse('$communityBase/auth/anonymous'),
         'flowly.rooms.device_id.v1',
         'flowly.rooms.device_secret.v1',
       );
@@ -700,14 +804,20 @@ class FlowLyApiService {
       try {
         return await _sendRoom(method, path, body, token);
       } on FlowLyApiException catch (e) {
-        if (e.message != 'Room HTTP 401') rethrow;
+        if (e.statusCode != 401) rethrow;
         if (identical(_roomSession, session)) _roomSession = null;
         if (attempt != 0) rethrow;
       }
     }
   }
 
-  static const _roomsBase = 'https://flowly-api-ibmc.onrender.com/api/v1';
+  static const _legacyOrigin = String.fromEnvironment(
+    'FLOWLY_LEGACY_ORIGIN',
+    defaultValue: 'https://flowly-api-ibmc.onrender.com',
+  );
+  static String get communityBase => baseUrl.trim().isNotEmpty
+      ? '${baseUrl.trim().replaceFirst(RegExp(r'/+$'), '')}/api/v2'
+      : '${_legacyOrigin.replaceFirst(RegExp(r'/+$'), '')}/api/v1';
   Future<String>? _roomSession;
 
   Future<Map<String, dynamic>> _sendRoom(
@@ -718,7 +828,7 @@ class FlowLyApiService {
   ) async {
     final uri = guest == null
         ? _uri('/rooms$path')
-        : Uri.parse('$_roomsBase/rooms$path');
+        : Uri.parse('$communityBase/rooms$path');
     final request = http.Request(method, uri)..followRedirects = false;
     request.headers.addAll(
       guest == null
@@ -735,7 +845,11 @@ class FlowLyApiService {
         await client.send(request).timeout(const Duration(seconds: 20)),
       ).timeout(const Duration(seconds: 20));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw FlowLyApiException('Room HTTP ${response.statusCode}');
+        throw FlowLyApiException(
+          'Room HTTP ${response.statusCode}',
+          statusCode: response.statusCode,
+          retryAfter: _retryAfter(response),
+        );
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map<String, dynamic>) {
@@ -809,11 +923,25 @@ class FlowLyApiService {
     }
   }
 
+  Duration? _retryAfter(http.Response response) {
+    if (response.statusCode != 429) return null;
+    final seconds = int.tryParse(response.headers['retry-after'] ?? '') ?? 5;
+    return Duration(seconds: seconds.clamp(1, 3600));
+  }
+
   Future<String> _resolveYouTubeVideoIdWithRetry(
     int deezerId, {
     required bool refresh,
   }) async {
     for (var attempt = 0; attempt < 3; attempt++) {
+      final remaining = _streamRetryAt?.difference(DateTime.now());
+      if (remaining != null && remaining > Duration.zero) {
+        throw FlowLyApiException(
+          'FlowLy API HTTP 429',
+          statusCode: 429,
+          retryAfter: remaining,
+        );
+      }
       final response = await http
           .get(
             _uri(
@@ -838,6 +966,8 @@ class FlowLyApiService {
         return videoId;
       }
 
+      final delay = _retryAfter(response);
+      if (delay != null) _streamRetryAt = DateTime.now().add(delay);
       final transient =
           response.statusCode == 502 ||
           response.statusCode == 503 ||
@@ -848,15 +978,21 @@ class FlowLyApiService {
         await Future.delayed(Duration(milliseconds: 400 * (attempt + 1)));
         continue;
       }
-      throw FlowLyApiException('FlowLy API HTTP ${response.statusCode}');
+      throw FlowLyApiException(
+        'FlowLy API HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
+        retryAfter: delay,
+      );
     }
     throw const FlowLyApiException('Stream lookup failed after retries');
   }
 }
 
 class FlowLyApiException implements Exception {
-  const FlowLyApiException(this.message);
+  const FlowLyApiException(this.message, {this.statusCode, this.retryAfter});
   final String message;
+  final int? statusCode;
+  final Duration? retryAfter;
   @override
   String toString() => message;
 }

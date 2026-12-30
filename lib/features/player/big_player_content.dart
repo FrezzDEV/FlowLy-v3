@@ -117,10 +117,16 @@ class BigPlayerContentState extends State<BigPlayerContent>
   double get _durationSeconds =>
       math.max(1.0, _player.currentPlaybackDuration.inMilliseconds / 1000.0);
 
+  String _recordingId(PlayerTrack source) {
+    if (source.deezerId != null) return 'd${source.deezerId}';
+    if (source.videoId != null) return 'v${source.videoId}';
+    return '${source.title}|${source.artist}';
+  }
+
   Track _trackFor(PlayerTrack source) => Track(
     source.title,
     source.artist,
-    id: source.deezerId?.toString() ?? '${source.title}|${source.artist}',
+    id: _recordingId(source),
     playerTrack: source,
   );
 
@@ -167,13 +173,13 @@ class BigPlayerContentState extends State<BigPlayerContent>
     );
 
     _player.addListener(_handlePlayerChanged);
+    _player.positionTick.addListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(widget.active);
     _player.downloadRevision.addListener(_downloadChanged);
     for (final item
         in _player.playlistById(PlayerController.favoritesPlaylistId)?.tracks ??
             const <PlayerTrack>[]) {
-      _likes[item.deezerId?.toString() ?? '${item.title}|${item.artist}'] =
-          true;
+      _likes[_recordingId(item)] = true;
     }
 
     _ticker = createTicker(_onTick);
@@ -327,10 +333,11 @@ class BigPlayerContentState extends State<BigPlayerContent>
     } on DownloadCancelled {
       return;
     } on TrackFolderException catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -364,13 +371,27 @@ class BigPlayerContentState extends State<BigPlayerContent>
         break;
       case DlState.done:
         final target = _track;
+        if (!await _player.verifyDownload(target.playerTrack)) {
+          if (mounted && target.id == _track.id) await _startDownload();
+          return;
+        }
+        if (!mounted || target.id != _track.id) return;
         final ok = await showDeleteDialog(
           context,
           target.playerTrack,
           disableAnimations: _reduceMotion,
         );
         if (ok != true || !mounted) return;
-        await _player.removeDownload(target.playerTrack);
+        try {
+          await _player.removeDownload(target.playerTrack);
+        } on TrackFolderException {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Не удалось удалить файл. Проверьте доступ к папке.')),
+            );
+          }
+          return;
+        }
         if (!mounted) return;
         if (_track.id == target.id) {
           setState(() => _dl = DlState.deleting);
@@ -452,6 +473,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
   void dispose() {
     _player.downloadRevision.removeListener(_downloadChanged);
     _player.removeListener(_handlePlayerChanged);
+    _player.positionTick.removeListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(false);
     _ticker.dispose();
     _shownPosition.dispose();
@@ -465,9 +487,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
   Future<void> showQueue() async {
     const queueColor = Color(0xFF202020);
     await showModalBottomSheet<void>(
-      sheetAnimationStyle: false
-          ? AnimationStyle(duration: ui.motion(context, 320))
-          : null,
       context: context,
       isScrollControlled: true,
       backgroundColor: queueColor,
@@ -810,6 +829,21 @@ class BigPlayerContentState extends State<BigPlayerContent>
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
+                      if (_dl == DlState.busy)
+                        Flexible(
+                          child: ValueListenableBuilder<int>(
+                            valueListenable: _player.downloadRevision,
+                            builder: (context, _, _) => Text(
+                              _player.downloadStageOf(_track.playerTrack) ?? '',
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
                       Text(
                         _formatSeconds(duration),
                         style: const TextStyle(
@@ -845,12 +879,11 @@ class BigPlayerContentState extends State<BigPlayerContent>
                   behavior: HitTestBehavior.opaque,
                   onTap: _player.togglePlay,
                   child: Container(
-                    width: false ? 76 : 68,
+                    width: 68,
                     height: 68,
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       color: ui.defaultStyle ? Colors.white : ui.brand,
-                      shape: false ? BoxShape.rectangle : BoxShape.circle,
-                      borderRadius: false ? BorderRadius.circular(18) : null,
+                      shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
                     child: Icon(

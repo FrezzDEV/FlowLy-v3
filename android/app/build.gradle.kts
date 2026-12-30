@@ -3,6 +3,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 val edition = file("../../lib/design_system/edition.dart").readText().substringAfter("'").substringBefore("'")
 require(edition == "default")
 android {

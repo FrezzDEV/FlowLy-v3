@@ -17,6 +17,7 @@ class DeezerTrackData {
     required this.albumTrackCount,
     required this.previewUrl,
     required this.link,
+    this.videoId,
   });
 
   final int id;
@@ -31,6 +32,12 @@ class DeezerTrackData {
   final int? albumTrackCount;
   final String previewUrl;
   final String link;
+  final String? videoId;
+
+  static String? catalogVideoId(Object? value) =>
+      value is String && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(value)
+          ? value
+          : null;
 }
 
 class DeezerService {
@@ -152,25 +159,58 @@ class DeezerService {
     String query, {
     int limit = 25,
     int offset = 0,
+  }) async => (await searchPage(query, limit: limit, offset: offset)).items;
+
+  Future<({List<DeezerTrackData> items, String query, String? cursor, bool hasMore})>
+  searchPage(
+    String query, {
+    int limit = 25,
+    int offset = 0,
+    String? cursor,
   }) async {
     final cleanQuery = query.trim();
-    if (cleanQuery.isEmpty) return const [];
+    if (cleanQuery.isEmpty) {
+      return (items: const <DeezerTrackData>[], query: cleanQuery, cursor: null, hasMore: false);
+    }
     final combined = <DeezerTrackData>[];
     final seen = <int>{};
     for (final variant in _trackQueryVariants(cleanQuery)) {
-      final body = await _fetchBody(
-        '/search',
-        '/search',
-        {'q': variant, 'limit': '$limit', 'index': '$offset', 'provider': 'all'},
-      );
-      for (final track in _parseTrackList(body)) {
+      final body = await _fetchBody('/search', '/search', {
+        'q': variant,
+        'limit': '$limit',
+        if (cursor == null) 'index': '$offset' else 'cursor': cursor,
+        'provider': 'all',
+      });
+      final response = jsonDecode(body);
+      final page = _trackItems(response);
+      for (final track in page) {
         if (seen.add(track.id)) combined.add(track);
       }
-      if (combined.length >= limit) break;
+      // Cursors belong to one exact query. Never combine a second spelling
+      // with a page whose provider offsets are tracked by the server.
+      if (response['has_more'] is bool) {
+        if (cursor == null && page.isEmpty && response['has_more'] == false) {
+          continue;
+        }
+        final next = response['next_cursor'];
+        final more = response['has_more'] == true &&
+            next is String && next.isNotEmpty && next != cursor;
+        return (
+          items: combined,
+          query: variant,
+          cursor: more ? next : null,
+          hasMore: more,
+        );
+      }
+      if (combined.length >= limit || cursor != null) break;
     }
-    return combined.take(limit).toList(growable: false);
+    return (
+      items: combined.take(limit).toList(growable: false),
+      query: cleanQuery,
+      cursor: null,
+      hasMore: combined.length >= limit && cursor == null,
+    );
   }
-
 
   Future<List<Map<String, dynamic>>> _fetchCatalogItems(
     String directPath,
@@ -313,8 +353,9 @@ class DeezerService {
     return _parseTrackList(jsonEncode({'data': rows}));
   }
 
-  List<DeezerTrackData> _parseTrackList(String body) {
-    final decoded = jsonDecode(body);
+  List<DeezerTrackData> _parseTrackList(String body) => _trackItems(jsonDecode(body));
+
+  List<DeezerTrackData> _trackItems(dynamic decoded) {
     if (decoded is! Map<String, dynamic>) {
       throw const DeezerApiException('Invalid Deezer response');
     }
@@ -366,6 +407,7 @@ class DeezerService {
 
       return DeezerTrackData(
         id: id,
+        videoId: DeezerTrackData.catalogVideoId(item['videoId']),
         title: title,
         artist: artistName,
         album: albumName,

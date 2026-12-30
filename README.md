@@ -12,7 +12,7 @@
 
 ## Как попробовать
 
-1. Скачайте APK и установите FlowLy. Пакет приложения — com.frezzdev.flowly.
+1. Скачайте APK и установите FlowLy. Пакет приложения — com.blinkk.flowly.
 2. На первом запуске выберите любимых артистов или нажмите «Готово» без выбора. Нажмите значок импорта в библиотеке и выберите свои аудиофайлы. В двух новых вариантах кнопка есть и на главной.
 3. Откройте «Скачанные», запустите трек. Потяните мини-плеер вверх и проверьте перемотку, избранное, очередь и таймер.
 4. Для проверки фонового воспроизведения сверните приложение. Дайте Android разрешение показывать уведомления, если система запросит его.
@@ -29,12 +29,12 @@ Flutter 3.50.4, JDK 21 и Android SDK. В корне проекта выполн
 flutter pub get
 flutter analyze --fatal-infos
 flutter test --reporter expanded
-flutter build apk --release
+flutter build apk --release --split-per-abi
 ```
 
-Для сетевой сборки добавьте к последней команде `--dart-define=FLOWLY_API_BASE_URL=https://ваш-домен` без /api/v2. В GitHub Actions укажите переменную репозитория FLOWLY_API_BASE_URL или адрес при ручном запуске Android на каждой ветке. HTTPS-сервис должен отвечать на /health. API v1 к этим пакетам не подключайте.
+Для сетевой сборки добавьте к последней команде `--dart-define=FLOWLY_API_BASE_URL=https://ваш-домен` без /api/v2. В GitHub Actions укажите переменную репозитория FLOWLY_API_BASE_URL или адрес при ручном запуске Android на каждой ветке. HTTPS-сервис должен отвечать на /health. При наличии адреса v2 библиотека, публичные плейлисты и комнаты используют этот сервер. Перед переключением перенесите данные и примените миграции Alembic. Без адреса v2 эти три функции продолжают работать через действующий сервер совместимости (FLOWLY_LEGACY_ORIGIN).
 
-Для Firebase зарегистрируйте Android-приложение com.frezzdev.flowly. В CI значения хранятся в FLOWLY_FIREBASE_API_KEY, FLOWLY_FIREBASE_APP_ID, FLOWLY_FIREBASE_MESSAGING_SENDER_ID и FLOWLY_FIREBASE_PROJECT_ID. Для постоянной подписи предусмотрены KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS и KEY_PASSWORD. Не добавляйте файлы ключей в Git.
+Для Firebase зарегистрируйте Android-приложение com.blinkk.flowly. В CI значения хранятся в FLOWLY_FIREBASE_API_KEY, FLOWLY_FIREBASE_APP_ID, FLOWLY_FIREBASE_MESSAGING_SENDER_ID и FLOWLY_FIREBASE_PROJECT_ID. Для постоянной подписи предусмотрены KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS и KEY_PASSWORD. Не добавляйте файлы ключей в Git.
 
 ## Что изменилось
 

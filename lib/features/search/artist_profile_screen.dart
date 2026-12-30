@@ -125,34 +125,46 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
   String _formatFans(dynamic value) {
     final count = value is num ? value.toInt() : int.tryParse('$value') ?? 0;
     if (count <= 0) return 'Исполнитель';
-    if (count >= 1000000)
+    if (count >= 1000000) {
       return '${(count / 1000000).toStringAsFixed(1).replaceAll('.0', '')} млн слушателей';
-    if (count >= 1000)
+    }
+    if (count >= 1000) {
       return '${(count / 1000).toStringAsFixed(1).replaceAll('.0', '')} тыс. слушателей';
+    }
     return '$count слушателей';
   }
 
   Future<void> _toggleFollowing() async {
+    final generation = AccountLibrary.instance.generation;
     final next = !_following;
     final favorites = List<String>.from(
       PlayerController.instance.favoriteArtists,
     );
     favorites.removeWhere((item) => item.toLowerCase() == _name.toLowerCase());
+    if (next && favorites.length >= PlayerController.maxFavoriteArtists) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Достигнут лимит подписок. Сначала отпишитесь от другого исполнителя.',
+          ),
+        ),
+      );
+      return;
+    }
     if (next && _name.trim().isNotEmpty) favorites.insert(0, _name.trim());
 
     setState(() => _following = next);
     await PlayerController.instance.setFavoriteArtists(favorites);
 
     final api = FlowLyApiService.instance;
-    if (!api.isConfigured) return;
+    if (!api.isConfigured || generation != AccountLibrary.instance.generation) {
+      return;
+    }
     try {
-      final preferences = await api.fetchDiscoveryPreferences();
-      final excluded = (preferences['excluded_tags'] as List? ?? const [])
-          .whereType<String>()
-          .toList(growable: false);
+      final player = PlayerController.instance;
       await api.saveDiscoveryPreferences(
-        preferredArtists: favorites,
-        excludedTags: excluded,
+        preferredArtists: player.discoveryArtists,
+        excludedTags: player.excludedTags.toList(),
       );
     } catch (_) {
       if (mounted) {
@@ -183,8 +195,9 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
   );
 
   Widget _albumRow() {
-    if (_albums.isEmpty)
+    if (_albums.isEmpty) {
       return const _EmptySection(label: 'Альбомы не найдены');
+    }
     return SizedBox(
       height: 150 + 48 * _textScale,
       child: ListView.separated(
@@ -259,8 +272,9 @@ class _ArtistProfileScreenState extends State<ArtistProfileScreen> {
       (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
 
   Widget _similarArtists() {
-    if (_similar.isEmpty)
+    if (_similar.isEmpty) {
       return const _EmptySection(label: 'Похожие исполнители не найдены');
+    }
     return SizedBox(
       height: 104 + 40 * _textScale,
       child: ListView.separated(

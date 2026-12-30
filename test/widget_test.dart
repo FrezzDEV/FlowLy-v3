@@ -50,6 +50,8 @@ class _FrameStore extends LibraryStore {
 
   @override
   String? getString(String key) => values[key];
+  @override
+  Future<void> saveTracks(String key, Iterable<TrackRow> records) async {}
 }
 
 void main() {

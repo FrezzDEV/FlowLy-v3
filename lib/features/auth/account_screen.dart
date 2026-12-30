@@ -26,8 +26,9 @@ String? googlePhoto(User user) {
     final url = profile.photoURL?.trim();
     if (profile.providerId == 'google.com' &&
         url != null &&
-        url.startsWith('https://'))
+        url.startsWith('https://')) {
       return url;
+    }
   }
   return null;
 }
@@ -137,8 +138,9 @@ class _AccountScreenState extends State<AccountScreen>
         _ => 'Не удалось обновить аккаунт. Попробуйте ещё раз.',
       });
     } on GoogleSignInException catch (e) {
-      if (e.code != GoogleSignInExceptionCode.canceled)
+      if (e.code != GoogleSignInExceptionCode.canceled) {
         _notice('Google не подтвердил вход.');
+      }
     } catch (_) {
       _notice('Не удалось выполнить действие. Попробуйте ещё раз.');
     } finally {

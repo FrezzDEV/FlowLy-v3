@@ -20,6 +20,25 @@ ArtistCatalog catalog(String name, List<PlayerTrack> tracks) => ArtistCatalog(
 );
 
 void main() {
+  test(
+    'related artists get discovery slots even with a full feed of subscriptions',
+    () {
+      final mix = DiscoveryMixer.mix(
+        preferred: {for (var i = 0; i < 10; i++) 'fav$i'},
+        own: [for (var i = 0; i < 30; i++) track(i, 'Fav${i % 10}')],
+        ranked: [for (var i = 40; i < 70; i++) track(i, 'Fav${i % 10}')],
+        related: [
+          track(100, 'Fav1'),
+          for (var i = 101; i < 115; i++) track(i, 'Discovery $i'),
+        ],
+        hasHistory: false,
+      );
+      expect(
+        mix.take(10).where((t) => t.artist.startsWith('Discovery')),
+        hasLength(5),
+      );
+    },
+  );
   test('artists are matched by whole name', () {
     expect(creditsArtist('Queen, David Bowie', 'Queen'), isTrue);
     expect(creditsArtist('Queens of the Stone Age', 'Queen'), isFalse);

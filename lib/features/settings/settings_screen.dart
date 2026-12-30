@@ -57,6 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _saving = false;
   bool _saveAgain = false;
   bool _edited = false;
+  int _generation = AccountLibrary.instance.generation;
   String? _loadError;
 
   @override
@@ -75,6 +76,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Artists can be followed from a profile or on the first launch.
   void _syncArtists() {
+    if (_generation != AccountLibrary.instance.generation) {
+      _generation = AccountLibrary.instance.generation;
+      _edited = false;
+      _saveAgain = false;
+      setState(() => _loading = true);
+      unawaited(_loadPreferences());
+      return;
+    }
     if (!mounted || listEquals(_preferredArtists, _player.favoriteArtists)) {
       return;
     }
@@ -86,6 +95,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadPreferences() async {
+    final generation = _generation;
     _preferredArtists
       ..clear()
       ..addAll(_player.favoriteArtists);
@@ -93,31 +103,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..clear()
       ..addAll(_player.excludedTags);
     if (!_api.isConfigured) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _loadError = 'Настройки рекомендаций хранятся на устройстве.';
         });
+      }
       return;
     }
     try {
       final data = await _api.fetchDiscoveryPreferences();
-      if (!mounted) return;
-      if (_edited) {
+      if (!mounted || generation != AccountLibrary.instance.generation) return;
+      // v2 returns a sample for discovery, never the account's subscriptions.
+      // Even an empty local exclusion list can be an explicit reset.
+      if (_edited || _player.hasLocalExclusions) {
         setState(() => _loading = false);
         return;
       }
-      final remoteArtists = (data['preferred_artists'] as List? ?? const [])
-          .whereType<String>()
-          .toList(growable: false);
-      final artists =
-          remoteArtists.isEmpty && _player.favoriteArtists.isNotEmpty
-          ? _player.favoriteArtists
-          : remoteArtists;
       setState(() {
-        _preferredArtists
-          ..clear()
-          ..addAll(artists);
         _excludedTags
           ..clear()
           ..addAll(
@@ -126,10 +129,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _loading = false;
         _loadError = null;
       });
-      unawaited(_player.setFavoriteArtists(artists));
       unawaited(_player.setExcludedTags(_excludedTags));
     } catch (_) {
-      if (mounted)
+      if (mounted && generation == AccountLibrary.instance.generation) {
         setState(() {
           _loading = false;
           _preferredArtists
@@ -138,6 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _loadError =
               'Не удалось синхронизировать рекомендации. Локальный список сохранён.';
         });
+      }
     }
   }
 
@@ -164,23 +167,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       do {
         _saveAgain = false;
-        final artists = List.of(_preferredArtists);
+        final generation = _generation;
         final tags = _excludedTags.toList();
-        await _player.setFavoriteArtists(artists);
-        await _player.setExcludedTags(tags);
         if (_api.isConfigured) {
           try {
             await _api.saveDiscoveryPreferences(
-              preferredArtists: artists,
+              preferredArtists: _player.discoveryArtists,
               excludedTags: tags,
             );
-            if (mounted) setState(() => _loadError = null);
+            if (mounted && generation == _generation) {
+              setState(() => _loadError = null);
+            }
           } catch (_) {
-            if (mounted)
+            if (mounted && generation == _generation) {
               setState(
                 () => _loadError =
                     'Настройки рекомендаций сохранены на устройстве. Синхронизация пока недоступна.',
               );
+            }
           }
         }
       } while (_saveAgain && mounted);
@@ -190,17 +194,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _chooseArtists() async {
+    final generation = _generation;
     final selected = await ArtistPicker.open(context, _preferredArtists);
-    if (selected == null || !mounted) return;
-    setState(() {
-      _preferredArtists
-        ..clear()
-        ..addAll(selected);
-    });
+    if (selected == null ||
+        !mounted ||
+        generation != AccountLibrary.instance.generation) {
+      return;
+    }
+    await _player.setFavoriteArtists(selected);
+    if (!mounted || generation != AccountLibrary.instance.generation) return;
     unawaited(_savePreferences());
   }
 
   Future<void> _exclusions() async {
+    final generation = _generation;
     final draft = {..._excludedTags};
     final result = await openDetail<bool>(
       context,
@@ -243,12 +250,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ], art: Glass.exclude),
       ),
     );
-    if (result != true || !mounted) return;
+    if (result != true ||
+        !mounted ||
+        generation != AccountLibrary.instance.generation) {
+      return;
+    }
     setState(() {
       _excludedTags
         ..clear()
         ..addAll(draft);
     });
+    await _player.setExcludedTags(draft);
+    if (!mounted || generation != AccountLibrary.instance.generation) return;
     await _savePreferences();
   }
 
@@ -419,14 +432,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 class ArtistPicker extends StatefulWidget {
   static Future<List<String>?> open(
     BuildContext context,
-    List<String> initial,
-  ) => openDetail<List<String>>(
+    List<String> initial, {
+    int limit = PlayerController.maxFavoriteArtists,
+  }) => openDetail<List<String>>(
     context,
     Builder(
       builder: (ctx) => Scaffold(
         backgroundColor: Colors.black,
         appBar: detailHeader(ctx, 'Рекомендации'),
-        body: ArtistPicker(initial: initial),
+        body: ArtistPicker(initial: initial, limit: limit),
       ),
     ),
   );
@@ -435,8 +449,10 @@ class ArtistPicker extends StatefulWidget {
     super.key,
     required this.initial,
     this.title = 'Любимые исполнители',
+    this.limit = PlayerController.maxFavoriteArtists,
   });
   final List<String> initial;
+  final int limit;
   final String title;
 
   @override
@@ -509,7 +525,9 @@ class _ArtistPickerState extends State<ArtistPicker> {
   }
 
   void _toggle(String name) => setState(() {
-    if (!_selected.remove(name) && name.isNotEmpty && _selected.length < 50) {
+    if (!_selected.remove(name) &&
+        name.isNotEmpty &&
+        _selected.length < widget.limit) {
       _selected.add(name);
       if (_controller.text.trim().isNotEmpty) {
         unawaited(_api.recordArtistSelection(name));
@@ -572,7 +590,10 @@ class _ArtistPickerState extends State<ArtistPicker> {
             if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
               Text(widget.title, style: heading),
               smallGap,
-              Text('Выбрано ${_selected.length} из 50', style: subtle),
+              Text(
+                'Выбрано ${_selected.length} из ${widget.limit}',
+                style: subtle,
+              ),
               gap,
             ],
             TextField(

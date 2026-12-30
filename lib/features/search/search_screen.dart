@@ -39,6 +39,7 @@ class SearchScreenState extends State<SearchScreen> {
   int _request = 0;
   static const int _pageSize = 25;
   int _offset = 0;
+  String? _cursor;
   bool _hasMore = false;
   bool _loadingMore = false;
   String _activeQuery = '';
@@ -71,6 +72,7 @@ class SearchScreenState extends State<SearchScreen> {
         _openedAlbum = null;
         _activeQuery = '';
         _offset = 0;
+        _cursor = null;
         _hasMore = false;
         _loadingMore = false;
         _loading = false;
@@ -82,6 +84,7 @@ class SearchScreenState extends State<SearchScreen> {
     _debounce = Timer(const Duration(milliseconds: 350), () async {
       _activeQuery = query;
       _offset = 0;
+      _cursor = null;
       _hasMore = _searchMode == _SearchMode.tracks;
       setState(() {
         _results = const [];
@@ -152,16 +155,17 @@ class SearchScreenState extends State<SearchScreen> {
             _loading = false;
           });
         } else {
-          final results = await DeezerService.instance.searchTracks(
+          final page = await DeezerService.instance.searchPage(
             query,
             limit: _pageSize,
-            offset: 0,
           );
           if (!mounted || requestId != _request) return;
           setState(() {
-            _results = results;
-            _offset = results.length;
-            _hasMore = results.length == _pageSize;
+            _results = page.items;
+            _activeQuery = page.query;
+            _offset = page.items.length;
+            _cursor = page.cursor;
+            _hasMore = page.hasMore;
             _loading = false;
           });
           WidgetsBinding.instance.addPostFrameCallback(
@@ -265,6 +269,7 @@ class SearchScreenState extends State<SearchScreen> {
       _albumResults = const [];
       _activeQuery = '';
       _offset = 0;
+      _cursor = null;
       _hasMore = false;
       _loadingMore = false;
       _loading = false;
@@ -329,25 +334,31 @@ class SearchScreenState extends State<SearchScreen> {
         _loading ||
         _loadingMore ||
         !_hasMore ||
-        _activeQuery.isEmpty)
+        _activeQuery.isEmpty) {
       return;
+    }
     final query = _activeQuery;
     final requestId = _request;
     final offset = _offset;
     setState(() => _loadingMore = true);
     try {
-      final page = await DeezerService.instance.searchTracks(
+      final page = await DeezerService.instance.searchPage(
         query,
         limit: _pageSize,
         offset: offset,
+        cursor: _cursor,
       );
       if (!mounted || requestId != _request) return;
       final knownIds = _results.map((item) => item.id).toSet();
-      final additions = page.where((item) => knownIds.add(item.id)).toList();
+      final additions = page.items
+          .where((item) => knownIds.add(item.id))
+          .toList();
       setState(() {
         _results = [..._results, ...additions];
-        _offset = offset + page.length;
-        _hasMore = page.length == _pageSize;
+        _offset = offset + page.items.length;
+        _cursor = page.cursor;
+        _hasMore =
+            page.hasMore && (page.cursor != null || additions.isNotEmpty);
         _loadingMore = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _onResultsScroll());
@@ -397,22 +408,8 @@ class SearchScreenState extends State<SearchScreen> {
     _search(completion);
   }
 
-  PlayerTrack _toPlayerTrack(DeezerTrackData item) => PlayerTrack(
-    title: item.title,
-    artist: item.artist,
-    album: item.album,
-    color: const Color(0xFF343943),
-    icon: Icons.music_note_rounded,
-    duration: Duration(seconds: item.durationSeconds),
-    imageUrl: item.albumCoverUrl.isEmpty ? null : item.albumCoverUrl,
-    deezerId: item.id,
-    previewUrl: item.previewUrl.isEmpty ? null : item.previewUrl,
-    deezerLink: item.link,
-    artistImageUrl: item.artistImageUrl.isEmpty ? null : item.artistImageUrl,
-    deezerArtistId: item.artistId,
-    deezerAlbumId: item.albumId,
-    albumTrackCount: item.albumTrackCount,
-  );
+  PlayerTrack _toPlayerTrack(DeezerTrackData item) =>
+      _player.trackFromDeezer(item);
 
   Widget _trackTile(
     PlayerTrack track, {
@@ -545,12 +542,12 @@ class SearchScreenState extends State<SearchScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (!ui.defaultStyle)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 14),
                             child: Text(
-                              false ? 'НАЙТИ.' : 'Поиск',
+                              'Поиск',
                               style: TextStyle(
-                                fontSize: false ? 38 : 28,
+                                fontSize: 28,
                                 letterSpacing: -1.2,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -582,13 +579,7 @@ class SearchScreenState extends State<SearchScreen> {
                                 ? const Color(0xFF191B1F)
                                 : ui.surface,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                false
-                                    ? 6
-                                    : false
-                                    ? 30
-                                    : 16,
-                              ),
+                              borderRadius: BorderRadius.circular(16),
                               borderSide: BorderSide.none,
                             ),
                           ),

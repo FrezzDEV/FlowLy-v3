@@ -41,9 +41,7 @@ class CatalogCollectionScreen extends StatelessWidget {
         : screenSize.height * .42;
     final coverSize = min(min(screenSize.width - 64, 390.0), coverHeightLimit);
     String formatDuration(int seconds) =>
-        (seconds ~/ 60).toString() +
-        ':' +
-        (seconds % 60).toString().padLeft(2, '0');
+        '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
     return AnimatedBuilder(
       animation: controller,
@@ -187,12 +185,9 @@ class CatalogCollectionScreen extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             Text(
-              'Альбом  •  ' +
-                  (trackCount ?? tracks.length).toString() +
-                  ' треков  •  ' +
-                  (totalDuration == 0
+              'Альбом  •  ${trackCount ?? tracks.length} треков  •  ${totalDuration == 0
                       ? '—'
-                      : (totalDuration ~/ 60).toString() + ' мин'),
+                      : '${totalDuration ~/ 60} мин'}',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white60, fontSize: 16),
             ),
@@ -255,9 +250,7 @@ class CatalogCollectionScreen extends StatelessWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Не удалось скачать: ' +
-                                    failures.length.toString() +
-                                    ' трек(ов).',
+                                'Не удалось скачать: ${failures.length} трек(ов).',
                               ),
                             ),
                           );

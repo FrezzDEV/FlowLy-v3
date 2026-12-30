@@ -1,3 +1,4 @@
+import 'audio_fixture.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:drift/native.dart';
@@ -14,10 +15,15 @@ class _Transfer extends http.BaseClient {
   final started = Completer<void>();
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request.url.host != 'local.invalid')
+    if (request.url.host != 'local.invalid') {
       return http.StreamedResponse(const Stream.empty(), 404);
+    }
     started.complete();
-    return http.StreamedResponse(data.stream, 200, contentLength: 8);
+    return http.StreamedResponse(
+      data.stream,
+      200,
+      contentLength: testContainer.length,
+    );
   }
 
   @override
@@ -66,12 +72,13 @@ void main() {
       await first.started.future.timeout(const Duration(seconds: 3));
       final progressed = Completer<void>();
       void check() {
-        if (player.downloadProgressOf(track) == .25 && !progressed.isCompleted)
+        if (player.downloadProgressOf(track) == .25 && !progressed.isCompleted) {
           progressed.complete();
+        }
       }
 
       player.downloadRevision.addListener(check);
-      first.data.add([1, 2]);
+      first.data.add(testContainer.sublist(0, 4));
       await progressed.future.timeout(const Duration(seconds: 3));
       player.downloadRevision.removeListener(check);
       final stop = player.pendingCancellation(track)!;
@@ -82,10 +89,10 @@ void main() {
       await result;
       stop();
       expect(player.isDownloadInProgress(track), isTrue);
-      second.data.add([3, 4, 5, 6, 7, 8, 9, 10]);
+      second.data.add(testContainer);
       await second.data.close();
       final file = File(await retry);
-      expect(await file.readAsBytes(), [3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(await file.readAsBytes(), testContainer);
       expect(player.hasDownload(track), isTrue);
       expect(player.pendingCancellation(track), isNull);
       expect(

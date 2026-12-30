@@ -143,8 +143,9 @@ void main() {
         'Изменить фото',
         'Фото и никнейм',
         'Выйти из аккаунта',
-      ].contains(label))
+      ].contains(label)) {
         expect(find.byType(BlackHole), findsNothing);
+      }
       if (label == 'Статистика' || label == 'О приложении') {
         final bounds = tester.getRect(find.byType(BlackHole));
         expect(bounds.left, 0);
@@ -171,14 +172,15 @@ void main() {
           await tester.ensureVisible(find.text(tab));
           await tester.tap(find.text(tab));
           await frame();
-          if (tab != 'Пароль')
+          if (tab != 'Пароль') {
             expect(find.text(title), findsOneWidget);
-          else
+          } else {
             expect(
               find.text('Пароль аккаунта').evaluate().isNotEmpty ||
                   find.text('Сброс пароля').evaluate().isNotEmpty,
               isTrue,
             );
+          }
         }
       }
       if (label == 'Внешний вид') {

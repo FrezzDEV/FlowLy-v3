@@ -56,7 +56,7 @@ class PublicationDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '«${title}»',
+                  '«$title»',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -67,7 +67,7 @@ class PublicationDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Автор — ${author}',
+                  'Автор — $author',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 14),

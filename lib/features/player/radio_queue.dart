@@ -21,7 +21,7 @@ final RegExp _decoration = RegExp(
   r'[\(\[][^\)\]]*(official|video|audio|lyric|клип|премьера)[^\)\]]*[\)\]]',
   caseSensitive: false,
 );
-final RegExp _separators = RegExp(r'[^a-zа-яёіїєґ0-9]+');
+final RegExp _separators = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 
 String normalizeTrackText(String value) => value
     .toLowerCase()
@@ -50,18 +50,25 @@ List<PlayerTrack> uniqueTracks(
   Iterable<PlayerTrack> exclude = const <PlayerTrack>[],
 }) {
   final ids = <int>{};
+  final videos = <String>{};
   final texts = <String>{};
   for (final track in exclude) {
     final id = track.deezerId;
     if (id != null) ids.add(id);
+    if (track.videoId != null) videos.add(track.videoId!);
     texts.add(trackTextKey(track));
   }
   final result = <PlayerTrack>[];
   for (final track in candidates) {
     final id = track.deezerId;
     final text = trackTextKey(track);
-    if (texts.contains(text) || (id != null && ids.contains(id))) continue;
+    if (texts.contains(text) ||
+        (id != null && ids.contains(id)) ||
+        (track.videoId != null && videos.contains(track.videoId))) {
+      continue;
+    }
     if (id != null) ids.add(id);
+    if (track.videoId != null) videos.add(track.videoId!);
     texts.add(text);
     result.add(track);
   }

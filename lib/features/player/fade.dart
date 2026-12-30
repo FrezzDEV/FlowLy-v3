@@ -1,5 +1,5 @@
 /// Volume near the edges of a track: rises over the first [fade] and falls over
-/// the last one. There is a single player, so tracks do not overlap.
+/// the last one. The outgoing deck handles its remaining fade during overlap.
 double fadeVolume(Duration position, Duration? duration, Duration fade) {
   if (fade <= Duration.zero || duration == null || duration <= fade * 3) {
     return 1;

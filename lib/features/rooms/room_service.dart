@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/data/api/flowly_api_service.dart';
 import '../../core/firebase/flowly_firebase.dart';
 import '../player/player_controller.dart';
+import '../player/queue_controller.dart' show sameRecording;
 import '../player/radio_queue.dart';
 
 /// What the server says about a room.
@@ -54,8 +55,12 @@ class RoomState {
   final List<Map<String, dynamic>> requests;
 
   /// Where the host's playback is now.
-  Duration get expectedPosition =>
-      Duration(milliseconds: positionMs + (playing ? ageMs : 0));
+  Duration get expectedPosition {
+    final target = positionMs + (playing ? ageMs : 0);
+    final seconds = track?['duration'];
+    final end = seconds is int && seconds > 0 ? seconds * 1000 : null;
+    return Duration(milliseconds: end != null && end < target ? end : target);
+  }
 }
 
 /// A member follows the host only when they drift noticeably.
@@ -73,6 +78,8 @@ class RoomService extends ChangeNotifier {
   RoomState? _state;
   Timer? _timer;
   bool _busy = false;
+  int _session = 0;
+  DateTime? _retryAt;
   String? _message;
   final Set<int> _accepted = <int>{};
 
@@ -93,8 +100,9 @@ class RoomService extends ChangeNotifier {
     _pausedHere = !_pausedHere;
     notifyListeners();
     if (_pausedHere) {
-      if (player.isPlaying || player.isResolvingTrack)
+      if (player.isPlaying || player.isResolvingTrack) {
         await player.togglePlay();
+      }
     } else {
       await sync();
     }
@@ -113,6 +121,9 @@ class RoomService extends ChangeNotifier {
       _enter('/${Uri.encodeComponent(code.trim().toUpperCase())}/join');
 
   Future<void> _enter(String path) async {
+    final session = ++_session;
+    _busy = true;
+    _retryAt = null;
     // Use the current profile at the moment of joining. Never reuse a name
     // stored by a different account or expose a login address in a room.
     final user = FlowLyFirebase.auth?.currentUser;
@@ -129,23 +140,31 @@ class RoomService extends ChangeNotifier {
         path,
         body,
       );
+      if (session != _session) return;
       _message = null;
       _accepted.clear();
       _credits.clear();
       _pausedHere = false;
       _state = RoomState.fromJson(json);
     } on FlowLyApiException catch (error) {
+      if (session != _session) return;
+      if (error.statusCode == 409) {
+        throw const FlowLyApiException('В комнате нет свободных мест.');
+      }
       throw FlowLyApiException(
-        error.message.contains('404')
+        error.statusCode == 404
             ? path.isEmpty
                   ? 'Сервер FlowLy ещё не обновлён для комнат.'
                   : 'Комната с таким кодом не найдена.'
             : 'Не удалось связаться с сервером. Попробуйте ещё раз.',
       );
     } catch (_) {
+      if (session != _session) return;
       throw const FlowLyApiException(
         'Не удалось связаться с сервером. Попробуйте ещё раз.',
       );
+    } finally {
+      if (session == _session) _busy = false;
     }
     _timer?.cancel();
     _timer = Timer.periodic(_interval, (_) => sync());
@@ -181,6 +200,8 @@ class RoomService extends ChangeNotifier {
   Future<void> sync() async {
     final current = _state;
     if (current == null || _busy) return;
+    if (_retryAt?.isAfter(DateTime.now()) ?? false) return;
+    final session = _session;
     _busy = true;
     try {
       final api = FlowLyApiService.instance;
@@ -190,33 +211,51 @@ class RoomService extends ChangeNotifier {
           '/${current.code}/state',
           _hostState(),
         );
-        if (_state?.code != current.code) return;
+        if (session != _session) return;
         _state = RoomState.fromJson(json);
-        await _takeRequests(_state!);
+        await _takeRequests(_state!, session);
       } else {
         final json = await api.roomRequest('GET', '/${current.code}');
-        if (_state?.code != current.code) return;
+        if (session != _session) return;
         _state = RoomState.fromJson(json);
         await _follow(_state!);
+        if (session != _session) return;
+        if (json['host_online'] == false) {
+          _message = 'Ведущий не в сети. Ждём подключения.';
+          notifyListeners();
+          return;
+        }
       }
+      if (session != _session) return;
       _message = null;
       notifyListeners();
     } on FlowLyApiException catch (error) {
-      if (error.message.contains('404')) {
+      if (session != _session) return;
+      if (error.statusCode == 404) {
         _close('Комната закрыта.');
+      } else if (error.statusCode == 403) {
+        _close('Сеанс завершён. Войдите в комнату заново.');
       } else {
+        if (error.retryAfter != null) {
+          _retryAt = DateTime.now().add(error.retryAfter!);
+        }
         _message = 'Нет связи с комнатой, пробуем снова.';
         notifyListeners();
       }
     } catch (_) {
+      if (session != _session) return;
       _message = 'Нет связи с комнатой, пробуем снова.';
       notifyListeners();
     } finally {
-      _busy = false;
+      if (session == _session) _busy = false;
     }
   }
 
   void _close(String? message) {
+    _session++;
+    _busy = false;
+    _retryAt = null;
+    _accepted.clear();
     _timer?.cancel();
     _timer = null;
     _state = null;
@@ -247,11 +286,11 @@ class RoomService extends ChangeNotifier {
       ],
       'position_ms': player.position.inMilliseconds,
       'playing': player.isPlaying,
-      'accepted': _accepted.toList(),
+      'accepted': _accepted.take(50).toList(),
     };
   }
 
-  Future<void> _takeRequests(RoomState state) async {
+  Future<void> _takeRequests(RoomState state, int session) async {
     final waiting = <int>{};
     for (final request in state.requests) {
       final id = (request['id'] as num?)?.toInt();
@@ -261,10 +300,11 @@ class RoomService extends ChangeNotifier {
       final track = PlayerController.instance.trackFromShared(request['track']);
       if (track != null) {
         final by = request['by'];
-        if (by is String && by.trim().isNotEmpty)
+        if (by is String && by.trim().isNotEmpty) {
           _credits[trackTextKey(track)] = by;
+        }
         await PlayerController.instance.addToQueue(track);
-        if (_state?.code != state.code) return;
+        if (session != _session) return;
       }
     }
     // The server has dropped the rest.
@@ -276,12 +316,13 @@ class RoomService extends ChangeNotifier {
     if (_pausedHere) return;
     final track = player.trackFromShared(state.track);
     if (track == null) {
-      if (player.isPlaying || player.isResolvingTrack)
+      if (player.isPlaying || player.isResolvingTrack) {
         await player.togglePlay();
+      }
       return;
     }
     final current = player.currentTrack;
-    if (current.title != track.title || current.artist != track.artist) {
+    if (!sameRecording(current, track)) {
       if (!state.playing) {
         if (player.isPlaying) await player.togglePlay();
         return;
@@ -295,6 +336,7 @@ class RoomService extends ChangeNotifier {
     }
     if (player.isResolvingTrack) return;
     if (state.playing != player.isPlaying) await player.togglePlay();
+    if (!identical(_state, state) || _pausedHere) return;
     if (state.playing && needsSeek(player.position, state.expectedPosition)) {
       player.seekTo(state.expectedPosition);
     }

@@ -49,17 +49,19 @@ class _RoomPickerState extends State<RoomPicker> {
     timer = Timer(const Duration(milliseconds: 350), () async {
       try {
         final rows = await DeezerService.instance.searchTracks(value);
-        if (mounted && revision == token)
+        if (mounted && revision == token) {
           setState(() {
             remote = rows.map(player.trackFromDeezer).toList();
             loading = false;
           });
+        }
       } catch (_) {
-        if (mounted && revision == token)
+        if (mounted && revision == token) {
           setState(() {
             failed = true;
             loading = false;
           });
+        }
       }
     });
   }
@@ -106,13 +108,15 @@ class _RoomPickerState extends State<RoomPicker> {
                 itemCount: results.length + 1,
                 itemBuilder: (context, i) {
                   if (i == results.length) {
-                    if (failed)
+                    if (failed) {
                       return TextButton(
                         onPressed: () => search(query),
                         child: const Text('Ошибка поиска. Повторить'),
                       );
-                    if (loading || results.isNotEmpty)
+                    }
+                    if (loading || results.isNotEmpty) {
                       return const SizedBox.shrink();
+                    }
                     return Center(
                       child: Text(
                         query.isEmpty

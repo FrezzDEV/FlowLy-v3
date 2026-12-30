@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:audio_service/audio_service.dart';
 
 import 'player_controller.dart';
@@ -30,10 +32,78 @@ Future<void> initFlowLyAudioService() async {
 class FlowLyAudioHandler extends BaseAudioHandler with SeekHandler {
   FlowLyAudioHandler(this._controller) {
     _controller.addListener(_syncFromController);
+    _controller.positionTick.addListener(_syncFromController);
     _syncFromController();
   }
 
   final PlayerController _controller;
+  static const _widget = MethodChannel('flowly/player_widget');
+  Future<void> _updateWidget(PlayerTrack track, bool playing) async {
+    try {
+      await _widget.invokeMethod<void>('update', {
+        'title': track.title,
+        'artist': track.artist,
+        'playing': playing,
+      });
+    } on PlatformException {
+      // Playback is independent of the launcher.
+    } on MissingPluginException {
+      // Not running in an Android activity.
+    }
+  }
+
+  @override
+  Future<List<MediaItem>> getChildren(
+    String parentMediaId, [
+    Map<String, dynamic>? options,
+  ]) async {
+    if (parentMediaId == AudioService.browsableRootId) {
+      return [
+        for (final p in _controller.playlists)
+          if (p.tracks.isNotEmpty)
+            MediaItem(
+              id: 'list/${Uri.encodeComponent(p.id)}',
+              title: p.name,
+              playable: false,
+            ),
+      ];
+    }
+    final parts = parentMediaId.split('/');
+    if (parts.length != 2 || parts.first != 'list') return [];
+    final playlist = _controller.playlistById(Uri.decodeComponent(parts.last));
+    if (playlist == null) return [];
+    return [
+      for (final t in playlist.tracks.take(200))
+        MediaItem(
+          id: '$parentMediaId/${Uri.encodeComponent(_trackId(t))}',
+          title: t.title,
+          artist: t.artist,
+          duration: t.duration,
+          artUri: t.imageUrl == null ? null : Uri.tryParse(t.imageUrl!),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> playFromMediaId(
+    String mediaId, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    final parts = mediaId.split('/');
+    if (parts.length != 3 || parts.first != 'list') return;
+    final p = _controller.playlistById(Uri.decodeComponent(parts[1]));
+    if (p == null) return;
+    final track = p.tracks
+        .where((t) => Uri.encodeComponent(_trackId(t)) == parts[2])
+        .firstOrNull;
+    if (track == null) return;
+    if (_controller.currentTrack == track) {
+      await play();
+      return;
+    }
+    await _controller.playTrack(track, queue: p.tracks);
+  }
+
   String? _lastMediaId;
   bool? _lastIsPlaying;
   bool? _lastIsFavorite;
@@ -47,13 +117,16 @@ class FlowLyAudioHandler extends BaseAudioHandler with SeekHandler {
     final track = _controller.currentTrack;
     if (track.title.isEmpty) {
       if (_lastMediaId != null || _lastIsPlaying != false) {
+        unawaited(_updateWidget(track, false));
         _lastMediaId = null;
         mediaItem.add(null);
-        playbackState.add(PlaybackState(
-          controls: <MediaControl>[],
-          processingState: AudioProcessingState.idle,
-          playing: false,
-        ));
+        playbackState.add(
+          PlaybackState(
+            controls: <MediaControl>[],
+            processingState: AudioProcessingState.idle,
+            playing: false,
+          ),
+        );
         _lastIsPlaying = false;
         _lastIsFavorite = false;
         _lastPositionSeconds = 0;
@@ -69,28 +142,34 @@ class FlowLyAudioHandler extends BaseAudioHandler with SeekHandler {
     final favorite = _controller.isFavorite;
 
     final mediaChanged = _lastMediaId != id;
+    if (mediaChanged || playing != _lastIsPlaying) {
+      unawaited(_updateWidget(track, playing));
+    }
     if (mediaChanged || _lastDurationSeconds != duration.inSeconds) {
       _lastMediaId = id;
       _lastDurationSeconds = duration.inSeconds;
       final localArtwork = track.localArtworkPath;
       final artwork = track.imageUrl;
-      mediaItem.add(MediaItem(
-        id: id,
-        title: track.title,
-        artist: track.artist,
-        album: track.album.isNotEmpty ? track.album : 'FlowLy',
-        duration: duration > Duration.zero ? duration : null,
-        artUri: localArtwork != null && localArtwork.isNotEmpty
-            ? Uri.file(localArtwork)
-            : artwork == null || artwork.isEmpty
-                ? null
-                : Uri.tryParse(artwork),
-        extras: <String, dynamic>{'isFavorite': favorite},
-      ));
+      mediaItem.add(
+        MediaItem(
+          id: id,
+          title: track.title,
+          artist: track.artist,
+          album: track.album.isNotEmpty ? track.album : 'FlowLy',
+          duration: duration > Duration.zero ? duration : null,
+          artUri: localArtwork != null && localArtwork.isNotEmpty
+              ? Uri.file(localArtwork)
+              : artwork == null || artwork.isEmpty
+              ? null
+              : Uri.tryParse(artwork),
+          extras: <String, dynamic>{'isFavorite': favorite},
+        ),
+      );
     }
 
     final positionSeconds = position.inSeconds;
-    final stateChanged = _lastIsPlaying != playing ||
+    final stateChanged =
+        _lastIsPlaying != playing ||
         _lastIsFavorite != favorite ||
         (_lastPositionSeconds - positionSeconds).abs() >= 1 ||
         mediaChanged;
@@ -99,54 +178,58 @@ class FlowLyAudioHandler extends BaseAudioHandler with SeekHandler {
     _lastIsFavorite = favorite;
     _lastPositionSeconds = positionSeconds;
 
-    playbackState.add(PlaybackState(
-      controls: <MediaControl>[
-        const MediaControl(
-          androidIcon: 'drawable/ic_flowly_previous',
-          label: 'Предыдущий трек',
-          action: MediaAction.skipToPrevious,
-        ),
-        MediaControl(
-          androidIcon: playing ? 'drawable/ic_flowly_pause' : 'drawable/ic_flowly_play',
-          label: playing ? 'Пауза' : 'Воспроизвести',
-          action: playing ? MediaAction.pause : MediaAction.play,
-        ),
-        const MediaControl(
-          androidIcon: 'drawable/ic_flowly_next',
-          label: 'Следующий трек',
-          action: MediaAction.skipToNext,
-        ),
-        // audio_service не выводит custom actions в уведомление (только в
-        // PlaybackState для Android 13+), поэтому «сердце» занимает слот
-        // fastForward: он виден и на Android 10, и на 13+.
-        MediaControl(
-          androidIcon: favorite
-              ? 'drawable/ic_flowly_favorite'
-              : 'drawable/ic_flowly_favorite_border',
-          label: favorite ? 'Убрать из избранного' : 'Нравится',
-          action: MediaAction.fastForward,
-        ),
-      ],
-      systemActions: const <MediaAction>{
-        MediaAction.play,
-        MediaAction.pause,
-        MediaAction.playPause,
-        MediaAction.skipToPrevious,
-        MediaAction.skipToNext,
-        MediaAction.seek,
-        MediaAction.seekForward,
-        MediaAction.seekBackward,
-        MediaAction.stop,
-      },
-      androidCompactActionIndices: const <int>[0, 1, 2],
-      processingState: AudioProcessingState.ready,
-      playing: playing,
-      updatePosition: position > duration && duration > Duration.zero
-          ? duration
-          : position,
-      bufferedPosition: duration,
-      speed: playing ? 1.0 : 0.0,
-    ));
+    playbackState.add(
+      PlaybackState(
+        controls: <MediaControl>[
+          const MediaControl(
+            androidIcon: 'drawable/ic_flowly_previous',
+            label: 'Предыдущий трек',
+            action: MediaAction.skipToPrevious,
+          ),
+          MediaControl(
+            androidIcon: playing
+                ? 'drawable/ic_flowly_pause'
+                : 'drawable/ic_flowly_play',
+            label: playing ? 'Пауза' : 'Воспроизвести',
+            action: playing ? MediaAction.pause : MediaAction.play,
+          ),
+          const MediaControl(
+            androidIcon: 'drawable/ic_flowly_next',
+            label: 'Следующий трек',
+            action: MediaAction.skipToNext,
+          ),
+          // audio_service не выводит custom actions в уведомление (только в
+          // PlaybackState для Android 13+), поэтому «сердце» занимает слот
+          // fastForward: он виден и на Android 10, и на 13+.
+          MediaControl(
+            androidIcon: favorite
+                ? 'drawable/ic_flowly_favorite'
+                : 'drawable/ic_flowly_favorite_border',
+            label: favorite ? 'Убрать из избранного' : 'Нравится',
+            action: MediaAction.fastForward,
+          ),
+        ],
+        systemActions: const <MediaAction>{
+          MediaAction.play,
+          MediaAction.pause,
+          MediaAction.playPause,
+          MediaAction.skipToPrevious,
+          MediaAction.skipToNext,
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+          MediaAction.stop,
+        },
+        androidCompactActionIndices: const <int>[0, 1, 2],
+        processingState: AudioProcessingState.ready,
+        playing: playing,
+        updatePosition: position > duration && duration > Duration.zero
+            ? duration
+            : position,
+        bufferedPosition: duration,
+        speed: playing ? 1.0 : 0.0,
+      ),
+    );
   }
 
   @override
@@ -211,5 +294,6 @@ class FlowLyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   void dispose() {
     _controller.removeListener(_syncFromController);
+    _controller.positionTick.removeListener(_syncFromController);
   }
 }

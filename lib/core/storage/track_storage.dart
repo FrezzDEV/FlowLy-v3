@@ -40,6 +40,28 @@ class TrackFolder {
 
   static bool isDocument(String path) => path.startsWith('content://');
 
+  static Future<bool> readable(String path) async {
+    try {
+      if (isDocument(path)) {
+        return await _channel.invokeMethod<bool>('readable', {'uri': path}) ??
+            false;
+      }
+      return await File(path).length() > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> validateAudio(File staged) async {
+    if (!Platform.isAndroid) return;
+    final audio = await _channel.invokeMethod<bool>('audio', {
+      'source': staged.path,
+    });
+    if (audio != true) {
+      throw const FormatException('Аудиодорожка не найдена.');
+    }
+  }
+
   static Future<int?> size(String path) async {
     try {
       if (isDocument(path)) {

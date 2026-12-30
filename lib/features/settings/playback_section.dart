@@ -1,3 +1,4 @@
+import '../../core/settings/audio_effects.dart';
 import '../../core/storage/track_storage.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,47 @@ class PlaybackSection extends StatelessWidget {
               note: 'Снижать качество в мобильной сети',
             ),
           ]),
+          section('Эквалайзер'),
+          ListenableBuilder(
+            listenable: AudioEffects.instance,
+            builder: (_, _) {
+              final effects = AudioEffects.instance;
+              const names = ['Бас', 'Средние', 'Высокие'];
+              return panel([
+                for (final (i, db) in effects.gains.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 80,
+                          child: Text(names[i], style: subtle),
+                        ),
+                        Expanded(
+                          child: Slider(
+                            value: db.toDouble(),
+                            min: -9,
+                            max: 9,
+                            divisions: 18,
+                            activeColor: Colors.white,
+                            onChanged: (v) => effects.change(i, v.round()),
+                          ),
+                        ),
+                        Text('$db дБ', style: subtle),
+                      ],
+                    ),
+                  ),
+                toggle(
+                  'Выравнивание громкости',
+                  effects.normalize,
+                  effects.setNormalize,
+                  note: effects.unsupported
+                      ? 'Аудиоэффект недоступен на этом устройстве'
+                      : 'Снижать перепады громкости на Android 9 и новее',
+                ),
+              ]);
+            },
+          ),
           section('Переход между треками'),
           panel([
             Padding(
@@ -71,7 +113,7 @@ class PlaybackSection extends StatelessWidget {
           ]),
           gap,
           const Text(
-            'Текущий трек плавно затихает, следующий набирает громкость.',
+            'Если следующий трек подготовлен, он начнётся до окончания текущего. При 0 сек треки идут без паузы.',
             style: subtle,
           ),
         ],
@@ -97,8 +139,9 @@ class _OfflineState extends State<OfflineSection> {
       context,
       _StoragePage(current),
     );
-    if (selected != null && mounted)
+    if (selected != null && mounted) {
       setState(() => folder = Future.value(selected));
+    }
   }
 
   late Set<String> files = _files();
@@ -150,10 +193,11 @@ class _OfflineState extends State<OfflineSection> {
       try {
         await player.removeAllDownloads(offlineOnly: offlineOnly);
       } catch (_) {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Не удалось очистить загрузки')),
           );
+        }
       }
     }
   }
@@ -258,10 +302,11 @@ class _StoragePageState extends State<_StoragePage> {
       await selected.select();
       if (mounted) Navigator.pop(context, selected);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => error = 'Нет доступа к папке. Попробуйте выбрать другую.',
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

@@ -59,8 +59,9 @@ void main() {
       for (int y = 1; y < 431; y++) {
         for (int x = 1; x < 679; x++) {
           final i = y * stride + 4 * x;
-          if (x < 200 && first[i] != next[i])
+          if (x < 200 && first[i] != next[i]) {
             fail('The left edge moved at ($x, $y)');
+          }
           if (x < 300) continue;
           shortDelta += (first[i] - adjacent[i]).abs();
           longDelta += (first[i] - next[i]).abs();
@@ -75,8 +76,9 @@ void main() {
             if (first[i + 4] > 10 ||
                 first[i - 4] > 10 ||
                 first[i - stride] > 10 ||
-                first[i + stride] > 10)
+                first[i + stride] > 10) {
               softEdges++;
+            }
           }
         }
       }

@@ -26,8 +26,9 @@ class FlowLink {
         url.userInfo.isNotEmpty ||
         url.port != 443 ||
         !{host, 'flowly-751a7.firebaseapp.com'}.contains(url.host) ||
-        url.toString().length > _maxLength)
+        url.toString().length > _maxLength) {
       return null;
+    }
     final parts = url.pathSegments;
     if (parts.length != 2) return null;
     final id = parts.last;
@@ -42,34 +43,42 @@ class FlowLink {
             : null;
       case 'track':
         if (numeric) return FlowLink(LinkKind.track, id);
-        if (id == 'shared' && data.isNotEmpty)
+        if (id == 'shared' && data.isNotEmpty) {
           return FlowLink(LinkKind.track, id, data);
+        }
       case 'playlist':
         if (numeric) return FlowLink(LinkKind.playlist, id);
-        if (id == 'shared' && data.isNotEmpty)
+        if (id == 'shared' && data.isNotEmpty) {
           return FlowLink(LinkKind.playlist, id, data);
+        }
     }
     return null;
   }
 
   static Uri? track(PlayerTrack t) {
-    if ((t.deezerId ?? 0) > 0)
-      return FlowLink(LinkKind.track, '${t.deezerId}').uri;
+    // FlowLy uses 19-digit local IDs for YouTube Music entries. Only
+    // genuine Deezer IDs can be resolved from a numeric /track/ link.
+    final id = t.deezerId;
+    if (id != null && id > 0 && id.toString().length <= 18) {
+      return FlowLink(LinkKind.track, '$id').uri;
+    }
     return snapshot(LinkKind.track, t.title, [t]);
   }
 
   // A fragment stays on the receiving device. Only include public catalog
   // fields, never local paths, audio URLs or arbitrary remote artwork URLs.
   static Uri? snapshot(LinkKind kind, String name, List<PlayerTrack> tracks) {
-    if (tracks.length > 500 || name.trim().isEmpty || name.length > 512)
+    if (tracks.length > 500 || name.trim().isEmpty || name.length > 512) {
       return null;
+    }
     final rows = <List<Object?>>[];
     for (final t in tracks) {
       if (t.title.trim().isEmpty ||
           t.title.length > 512 ||
           t.artist.trim().isEmpty ||
-          t.artist.length > 512)
+          t.artist.length > 512) {
         return null;
+      }
       final cover = RegExp(
         r'/cover/([a-fA-F0-9]{32})/',
       ).firstMatch(t.imageUrl ?? '')?.group(1);
@@ -92,8 +101,9 @@ class FlowLink {
   Future<({String name, List<PlayerTrack> tracks})> unpack() async {
     const invalid = FormatException('Ссылка повреждена или устарела.');
     if (payload.length > _maxLength ||
-        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(payload))
+        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(payload)) {
       throw invalid;
+    }
     final bytes = <int>[];
     await for (final part in Stream<List<int>>.value(
       base64Url.decode(base64Url.normalize(payload)),
@@ -102,16 +112,18 @@ class FlowLink {
       bytes.addAll(part);
     }
     final data = jsonDecode(utf8.decode(bytes));
-    if (data is! List || data.length != 3 || data[0] != 1 || data[2] is! List)
+    if (data is! List || data.length != 3 || data[0] != 1 || data[2] is! List) {
       throw invalid;
+    }
     String checked(dynamic v) {
       if (v is! String || v.trim().isEmpty || v.length > 512) throw invalid;
       return v.trim();
     }
 
     final rows = data[2] as List;
-    if (rows.length > 500 || (kind == LinkKind.track && rows.length != 1))
+    if (rows.length > 500 || (kind == LinkKind.track && rows.length != 1)) {
       throw invalid;
+    }
     final tracks = <PlayerTrack>[];
     for (final row in rows) {
       if (row is! List ||
@@ -122,8 +134,9 @@ class FlowLink {
           (row[3] != null && (row[3] is! int || row[3] <= 0)) ||
           (row[4] != null && !_video.hasMatch(checked(row[4]))) ||
           (row[5] != null &&
-              !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(checked(row[5]))))
+              !RegExp(r'^[a-fA-F0-9]{32}$').hasMatch(checked(row[5])))) {
         throw invalid;
+      }
       tracks.add(
         PlayerTrack(
           title: checked(row[0]),

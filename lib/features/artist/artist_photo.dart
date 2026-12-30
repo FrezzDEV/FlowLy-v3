@@ -102,8 +102,9 @@ class _ArtistPhotoState extends State<ArtistPhoto> {
     final name = widget.name.trim();
     if (name.isEmpty ||
         (widget.fallback ?? '').isNotEmpty ||
-        _catalogue != null)
+        _catalogue != null) {
       return;
+    }
     final request = _catalogue = TrackMetadataService.instance.resolveArtist(
       ArtistCredit(name),
     );

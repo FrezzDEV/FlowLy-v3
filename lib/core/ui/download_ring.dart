@@ -73,7 +73,7 @@ class _ArcPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     canvas.drawOval(bounds, paint..color = color.withValues(alpha: .18));
-    if (value > 0)
+    if (value > 0) {
       canvas.drawArc(
         bounds,
         -math.pi / 2,
@@ -81,6 +81,7 @@ class _ArcPainter extends CustomPainter {
         false,
         paint..color = color,
       );
+    }
   }
 
   @override

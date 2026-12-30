@@ -21,9 +21,11 @@ Future<bool> needsArtistOnboarding() async {
 }
 
 Future<void> showArtistOnboarding(BuildContext context) async {
+  final generation = AccountLibrary.instance.generation;
   final selected = await ArtistPicker.open(
     context,
-    PlayerController.instance.favoriteArtists,
+    PlayerController.instance.discoveryArtists,
+    limit: PlayerController.maxDiscoveryArtists,
   );
   if (selected == null) return;
   try {
@@ -31,14 +33,18 @@ Future<void> showArtistOnboarding(BuildContext context) async {
   } catch (_) {
     // It will be asked again next time.
   }
-  if (selected.isEmpty) return;
+  if (selected.isEmpty || generation != AccountLibrary.instance.generation) {
+    return;
+  }
   final player = PlayerController.instance;
   await player.setFavoriteArtists([...player.favoriteArtists, ...selected]);
   final api = FlowLyApiService.instance;
-  if (!api.isConfigured) return;
+  if (!api.isConfigured || generation != AccountLibrary.instance.generation) {
+    return;
+  }
   try {
     await api.saveDiscoveryPreferences(
-      preferredArtists: selected,
+      preferredArtists: player.discoveryArtists,
       excludedTags: player.excludedTags.toList(),
     );
   } catch (_) {

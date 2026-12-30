@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_open" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center_vertical" android:background="@drawable/widget_background" android:padding="10dp">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="FlowLy" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:textSize="15sp"/>
+        <TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#BBFFFFFF" android:maxLines="1" android:ellipsize="end" android:textSize="12sp"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/widget_prev" android:contentDescription="Назад" android:layout_width="44dp" android:layout_height="48dp" android:src="@drawable/ic_flowly_previous"/>
+    <ImageView android:id="@+id/widget_play" android:contentDescription="Воспроизведение" android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_flowly_play"/>
+    <ImageView android:id="@+id/widget_next" android:contentDescription="Далее" android:layout_width="44dp" android:layout_height="48dp" android:src="@drawable/ic_flowly_next"/>
+</LinearLayout>

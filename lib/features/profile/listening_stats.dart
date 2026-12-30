@@ -118,7 +118,45 @@ class ListeningStats extends ChangeNotifier {
   ListeningStats._();
   static final instance = ListeningStats._();
 
-  static const _key = 'flowly.stats.months.v1';
+  static const _legacyKey = 'flowly.stats.months.v1';
+  String _key = '$_legacyKey.guest';
+  int _generation = 0;
+  bool _initialized = false;
+
+  static String _keyFor(String? uid) =>
+      uid == null || uid.isEmpty ? '$_legacyKey.guest' : '$_legacyKey.uid.$uid';
+
+  Future<void> selectOwner(String? uid, {required String previousOwner}) async {
+    final next = _keyFor(uid);
+    if (_initialized && _key == next) return;
+    if (_unsaved > 0) await save();
+    if (!_initialized) {
+      // Migrate once, to the profile recorded on disk before auth changed.
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        final old = _keyFor(previousOwner);
+        final legacy = preferences.getString(_legacyKey);
+        if (legacy != null && !preferences.containsKey(old)) {
+          await preferences.setString(old, legacy);
+        }
+        if (legacy != null) await preferences.remove(_legacyKey);
+      } catch (_) {
+        // The current session can still use in-memory counters.
+      }
+      _initialized = true;
+    }
+    _generation++;
+    _key = next;
+    _months.clear();
+    _restored = null;
+    await load();
+    notifyListeners();
+  }
+
+  Future<void> erase(String uid) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_keyFor(uid));
+  }
 
   final Map<String, MonthStats> _months = {};
   Future<void>? _restored;
@@ -136,7 +174,9 @@ class ListeningStats extends ChangeNotifier {
 
   Future<void> recordPlay(String artist, String track) async {
     final month = monthKey(DateTime.now());
+    final generation = _generation;
     await load();
+    if (generation != _generation) return;
     _months.putIfAbsent(month, MonthStats.new).play(artist, track);
     notifyListeners();
     await save();
@@ -149,7 +189,9 @@ class ListeningStats extends ChangeNotifier {
     Iterable<String> genres = const [],
     DateTime? now,
   }) async {
+    final generation = _generation;
     await load();
+    if (generation != _generation) return;
     final time = now ?? DateTime.now();
     _months
         .putIfAbsent(monthKey(time), MonthStats.new)
@@ -166,9 +208,11 @@ class ListeningStats extends ChangeNotifier {
   }
 
   Future<void> save() async {
+    final generation = _generation;
     _unsaved = 0;
     try {
       final preferences = await SharedPreferences.getInstance();
+      if (generation != _generation) return;
       await preferences.setString(
         _key,
         jsonEncode({
@@ -181,8 +225,10 @@ class ListeningStats extends ChangeNotifier {
   }
 
   Future<void> _restore() async {
+    final generation = _generation;
     try {
       final preferences = await SharedPreferences.getInstance();
+      if (generation != _generation) return;
       final decoded = jsonDecode(preferences.getString(_key) ?? '{}');
       if (decoded is! Map) return;
       for (final entry in decoded.entries) {

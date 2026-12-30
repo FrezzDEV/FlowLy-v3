@@ -1,4 +1,3 @@
-import '../../design_system/style.dart' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/flowly_accent.dart';

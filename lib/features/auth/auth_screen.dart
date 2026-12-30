@@ -151,8 +151,9 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<AuthCredential> _googleCredential() async {
-    if (_webId.isEmpty)
+    if (_webId.isEmpty) {
       throw const FormatException('Google недоступен в этой сборке.');
+    }
     final google = GoogleSignIn.instance;
     await (_googleReady ??= google.initialize(serverClientId: _webId));
     final account = await google.authenticate();
@@ -225,12 +226,13 @@ class _AuthScreenState extends State<AuthScreen> {
         }
       }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _busy = false;
           _notice = null;
           _error = null;
         });
+      }
     }
   }
 
@@ -261,9 +263,10 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = FlowLyFirebase.auth;
-    if (auth == null)
+    if (auth == null) {
       return widget.guest ??
           Scaffold(appBar: AppBar(), body: _buildFirebaseSetupNotice());
+    }
     if (widget.onAuthenticated != null) return _entry(auth);
     return StreamBuilder<User?>(
       stream: auth.userChanges(),
@@ -283,7 +286,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _entry(FirebaseAuth auth) {
-    if (!_emailMode)
+    if (!_emailMode) {
       return Stack(
         children: [
           Welcome(
@@ -305,6 +308,7 @@ class _AuthScreenState extends State<AuthScreen> {
             _back(() => Navigator.of(context).pop()),
         ],
       );
+    }
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {

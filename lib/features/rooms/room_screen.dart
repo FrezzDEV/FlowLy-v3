@@ -44,12 +44,13 @@ class _RoomScreenState extends State<RoomScreen> {
       listenable: rooms,
       builder: (context, _) {
         final state = rooms.state;
-        if (state != null)
+        if (state != null) {
           return RoomStage(
             key: ValueKey(state.code),
             room: state,
             invite: widget.inviteCode,
           );
+        }
         return Scaffold(
           backgroundColor: const Color(0xFF08090B),
           appBar: AppBar(

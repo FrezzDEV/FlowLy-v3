@@ -77,6 +77,18 @@ if __name__ == "__main__":
     output = Path(os.environ["RUNNER_TEMP"]) / "flowly-firebase.json"
     output.write_text(json.dumps(config), encoding="utf-8")
     output.chmod(0o600)
+    # Derive only the Android client fields the Gradle plugins require.
+    if config and os.getenv("GITHUB_ACTIONS") == "true":
+        native = Path("android/app/google-services.json")
+        native.write_text(json.dumps({
+            "project_info": {"project_number": config["FLOWLY_FIREBASE_MESSAGING_SENDER_ID"],
+                             "project_id": config["FLOWLY_FIREBASE_PROJECT_ID"]},
+            "client": [{"client_info": {"mobilesdk_app_id": config["FLOWLY_FIREBASE_APP_ID"],
+                                        "android_client_info": {"package_name": PACKAGE}},
+                        "api_key": [{"current_key": config["FLOWLY_FIREBASE_API_KEY"]}]}],
+            "configuration_version": "1",
+        }), encoding="utf-8")
+        native.chmod(0o600)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
         print("Google web client: " + ("present" if "FLOWLY_GOOGLE_WEB_CLIENT_ID" in config else "absent"))
         print("Google web client: " + ("present" if "FLOWLY_GOOGLE_WEB_CLIENT_ID" in config else "absent"), file=report)

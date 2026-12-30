@@ -86,6 +86,7 @@ class _RoomStageState extends State<RoomStage> {
     final count = list.length;
     final single = count % 10 == 1 && count % 100 != 11;
     return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Flexible(
           child: FittedBox(
@@ -135,7 +136,6 @@ class _RoomStageState extends State<RoomStage> {
           label: const Text('Позвать'),
         ),
       ],
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
     );
   }
 
@@ -302,7 +302,7 @@ class _RoomStageState extends State<RoomStage> {
               if (player.trackFromShared(entry) case final t?)
                 (track: t, by: entry['roomAddedBy']?.toString() ?? hostName),
           ];
-    if (tracks.isEmpty)
+    if (tracks.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 26),
         child: Text(
@@ -310,6 +310,7 @@ class _RoomStageState extends State<RoomStage> {
           style: TextStyle(color: Colors.white60),
         ),
       );
+    }
     return Column(
       children: [
         for (final row in tracks)
@@ -484,7 +485,7 @@ class _RoomPlayer extends StatelessWidget {
     final player = PlayerController.instance;
     final rooms = RoomService.instance;
     return ListenableBuilder(
-      listenable: player,
+      listenable: Listenable.merge([player, player.positionTick]),
       builder: (context, _) {
         final track = room.isHost
             ? player.currentTrack

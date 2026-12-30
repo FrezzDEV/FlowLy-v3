@@ -52,7 +52,7 @@ class NotificationsSection extends StatelessWidget {
                 try {
                   await s.openNotificationSettings();
                 } catch (_) {
-                  if (context.mounted)
+                  if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
@@ -60,6 +60,7 @@ class NotificationsSection extends StatelessWidget {
                         ),
                       ),
                     );
+                  }
                 }
               },
             ),

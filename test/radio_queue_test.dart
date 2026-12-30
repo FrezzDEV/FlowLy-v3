@@ -296,6 +296,18 @@ void main() {
       expect(ids(), [9201, 9202, 9203, 9204]);
     });
 
+    for (final code in [429, 503]) {
+      test('HTTP $code does not mark the next track unavailable', () async {
+        final start = 100000 + code;
+        player.debugStartPlayback = (item) async =>
+            item.deezerId == start + 1 ? 'FlowLy API HTTP $code' : null;
+        await player.playTrack(track(start), queue: tracks(start, 4));
+        await player.handleTrackCompleted();
+        expect(current(), start + 1);
+        expect(ids(), containsAllInOrder([start + 1, start + 2, start + 3]));
+      });
+    }
+
     test('the queue is full before the radio answers', () async {
       final radio = Completer<List<PlayerTrack>>();
       player.debugRadioSources = (_) => only(() => radio.future);

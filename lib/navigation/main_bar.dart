@@ -46,7 +46,7 @@ Widget mainBar(
         size: 24,
         color: selected == 0 ? Colors.white : const Color(0xFF8E8E8E),
       ),
-      selectedIcon: Icon(
+      selectedIcon: const Icon(
         Icons.home_rounded,
         size: 26,
         color: ui.defaultStyle ? Colors.white : ui.brand,
@@ -59,21 +59,21 @@ Widget mainBar(
         size: 24,
         color: selected == 1 ? Colors.white : const Color(0xFF8E8E8E),
       ),
-      selectedIcon: Icon(
+      selectedIcon: const Icon(
         Icons.search_rounded,
         size: 26,
         color: ui.defaultStyle ? Colors.white : ui.brand,
       ),
       label: 'Поиск',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: LibraryNavIcon(color: Color(0xFF8E8E8E)),
       selectedIcon: LibraryNavIcon(
         color: ui.defaultStyle ? Colors.white : ui.brand,
       ),
       label: 'Библиотека',
     ),
-    NavigationDestination(
+    const NavigationDestination(
       icon: Icon(Icons.settings_rounded, size: 24, color: Color(0xFF8E8E8E)),
       selectedIcon: Icon(Icons.settings_rounded, size: 26, color: Colors.white),
       label: 'Настройки',
@@ -83,7 +83,7 @@ Widget mainBar(
 
 /// Custom "Your Library" waveform-like glyph from the original FlowLy app.
 class LibraryNavIcon extends StatelessWidget {
-  const LibraryNavIcon({required this.color});
+  const LibraryNavIcon({super.key, required this.color});
 
   final Color color;
 
@@ -109,11 +109,11 @@ class _LibraryNavPainter extends CustomPainter {
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    final centerY = 12.0;
-    canvas.drawLine(Offset(3, centerY - 7), Offset(3, centerY + 7), paint);
-    canvas.drawLine(Offset(9, centerY - 9), Offset(9, centerY + 8), paint);
-    canvas.drawLine(Offset(15, centerY - 6), Offset(15, centerY + 8), paint);
-    canvas.drawLine(Offset(20, centerY - 8), Offset(22, centerY + 7), paint);
+    const centerY = 12.0;
+    canvas.drawLine(const Offset(3, centerY - 7), const Offset(3, centerY + 7), paint);
+    canvas.drawLine(const Offset(9, centerY - 9), const Offset(9, centerY + 8), paint);
+    canvas.drawLine(const Offset(15, centerY - 6), const Offset(15, centerY + 8), paint);
+    canvas.drawLine(const Offset(20, centerY - 8), const Offset(22, centerY + 7), paint);
     canvas.restore();
   }
 

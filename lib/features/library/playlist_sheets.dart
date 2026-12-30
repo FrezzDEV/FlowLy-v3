@@ -1,3 +1,4 @@
+import '../player/external_catalogs.dart';
 import '../../core/ui/library_gradients.dart';
 import '../player/track_versions.dart';
 import '../rooms/room_service.dart';
@@ -390,6 +391,12 @@ Future<void> showSaveTrackToPlaylistSheet(
                 leading: const Icon(Icons.layers_rounded, color: Colors.white),
                 title: const Text('Версии трека'),
                 onTap: () => showVersionsSheet(sheetContext, track),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.open_in_new_rounded,color:Colors.white),
+                title: const Text('Найти в другом сервисе'),
+                onTap: () => showCatalogs(sheetContext, track),
               ),
               if (RoomService.instance.isGuest)
                 ListTile(

@@ -1,4 +1,3 @@
-import '../../core/storage/track_storage.dart';
 import '../../navigation/main_bar.dart';
 import 'community_playlists.dart';
 import '../links/flow_link.dart';
@@ -49,9 +48,8 @@ class PlaylistDetailScreen extends StatelessWidget {
       );
     }
     final text =
-        'Плейлист «${playlist.name}» в FlowLy\n' +
-        (link?.toString() ??
-            playlist.tracks.map((t) => '${t.title} — ${t.artist}').join('\n'));
+        'Плейлист «${playlist.name}» в FlowLy\n${link?.toString() ??
+            playlist.tracks.map((t) => '${t.title} — ${t.artist}').join('\n')}';
     await SharePlus.instance.share(
       ShareParams(title: playlist.name, text: text),
     );
@@ -99,21 +97,6 @@ class PlaylistDetailScreen extends StatelessWidget {
             !playlist.published &&
             !playlist.isSystem &&
             !playlist.id.startsWith('saved_album_');
-        final downloadsPlaylist = controller.playlistById(
-          PlayerController.downloadsPlaylistId,
-        )!;
-        final allTracksDownloaded =
-            playlist.tracks.isNotEmpty &&
-            playlist.tracks.every(
-              (track) => downloadsPlaylist.tracks.any(
-                (downloaded) =>
-                    downloaded.title == track.title &&
-                    downloaded.artist == track.artist &&
-                    downloaded.localAudioPath != null &&
-                    (TrackFolder.isDocument(downloaded.localAudioPath!) ||
-                        File(downloaded.localAudioPath!).existsSync()),
-              ),
-            );
         final bannerColor = isFavorites
             ? const Color(0xFF8E54E9)
             : isOffline
@@ -359,8 +342,9 @@ class PlaylistDetailScreen extends StatelessWidget {
                                     );
                                     return;
                                   }
-                                  if (publication == null && saved != null)
+                                  if (publication == null && saved != null) {
                                     Navigator.of(context).pop();
+                                  }
                                   controller.togglePublishedBookmark(playlist);
                                 },
                                 icon: Icon(
@@ -392,7 +376,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                                   final progress = controller.batchProgressOf(
                                     playlistId,
                                   );
-                                  if (progress != null) {
+                                  if (controller.isBatchInProgress(playlistId)) {
                                     return SizedBox(
                                       width: 48,
                                       height: 48,
@@ -404,6 +388,8 @@ class PlaylistDetailScreen extends StatelessWidget {
                                       ),
                                     );
                                   }
+                                  final allTracksDownloaded =
+                                      controller.allDownloaded(playlist.tracks);
                                   return IconButton(
                                     tooltip: allTracksDownloaded
                                         ? 'Все треки уже загружены'
@@ -419,8 +405,9 @@ class PlaylistDetailScreen extends StatelessWidget {
                                                   batchId: playlistId,
                                                 );
                                             if (!context.mounted ||
-                                                failures.isEmpty)
+                                                failures.isEmpty) {
                                               return;
+                                            }
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(

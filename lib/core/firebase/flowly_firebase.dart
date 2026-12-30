@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -25,6 +27,17 @@ class FlowLyFirebase {
     try {
       await Firebase.initializeApp(options: options);
       initializationError = null;
+      if (kReleaseMode && defaultTargetPlatform == TargetPlatform.android) {
+        final crashes = FirebaseCrashlytics.instance;
+        FlutterError.onError = (details) {
+          FlutterError.presentError(details);
+          unawaited(crashes.recordFlutterFatalError(details));
+        };
+        PlatformDispatcher.instance.onError = (error, stack) {
+          unawaited(crashes.recordError(error, stack, fatal: true));
+          return true;
+        };
+      }
     } catch (error) {
       initializationError = error.toString();
     }

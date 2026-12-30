@@ -1,3 +1,4 @@
+import '../../core/data/api/flowly_api_service.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'dart:async';
 import 'dart:convert';
@@ -11,8 +12,7 @@ import 'publication_dialog.dart';
 import '../player/models.dart';
 
 class Community {
-  static const base =
-      'https://flowly-api-ibmc.onrender.com/api/v1/public-playlists';
+  static final base = '${FlowLyApiService.communityBase}/public-playlists';
   static final revision = ValueNotifier(0);
   static bool get signedIn =>
       FlowLyFirebase.auth?.currentUser?.isAnonymous == false;
@@ -26,11 +26,13 @@ class Community {
       ..followRedirects = false;
     if (path.startsWith('/mine/')) {
       final user = FlowLyFirebase.auth?.currentUser;
-      if (user == null || user.isAnonymous)
+      if (user == null || user.isAnonymous) {
         throw const FormatException('Войдите в аккаунт FlowLy в настройках.');
+      }
       final token = await user.getIdToken(payload != null);
-      if (token == null)
+      if (token == null) {
         throw const FormatException('Войдите в аккаунт заново.');
+      }
       req.headers['Authorization'] = 'Bearer $token';
     }
     if (payload != null) {
@@ -40,12 +42,14 @@ class Community {
     final response = await http.Response.fromStream(
       await req.send().timeout(const Duration(seconds: 60)),
     ).timeout(const Duration(seconds: 15));
-    if (response.statusCode == 401 || response.statusCode == 403)
+    if (response.statusCode == 401 || response.statusCode == 403) {
       throw const FormatException('Войдите в аккаунт FlowLy в настройках.');
-    if (response.statusCode < 200 || response.statusCode >= 300)
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       throw const FormatException(
         'Не удалось выполнить запрос. Повторите позже.',
       );
+    }
     if (method != 'GET') revision.value++;
     return response.statusCode == 204
         ? null
@@ -53,23 +57,26 @@ class Community {
   }
 
   static String snapshot(MusicPlaylist playlist) {
-    if (playlist.tracks.isEmpty)
+    if (playlist.tracks.isEmpty) {
       throw const FormatException('Сначала добавьте треки.');
+    }
     if (playlist.tracks.any(
       (t) => (t.deezerId ?? 0) <= 0 && (t.videoId ?? '').isEmpty,
-    ))
+    )) {
       throw const FormatException(
         'Для публикации выберите плейлист без локальных файлов.',
       );
+    }
     final link = FlowLink.snapshot(
       LinkKind.playlist,
       playlist.name,
       playlist.tracks,
     );
-    if (link == null)
+    if (link == null) {
       throw const FormatException(
         'Слишком большой плейлист. Попробуйте сократить список.',
       );
+    }
     return link.fragment;
   }
 
@@ -79,10 +86,11 @@ class Community {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      if (!signedIn)
+      if (!signedIn) {
         throw const FormatException(
           'Для публикации войдите в аккаунт в настройках.',
         );
+      }
       final payload = snapshot(playlist);
       final name = FlowLyFirebase.auth?.currentUser?.displayName?.trim() ?? '';
       final source = context
@@ -104,7 +112,7 @@ class Community {
         '/mine/${Uri.encodeComponent(playlist.id)}',
         payload: payload,
       );
-      if (messenger.mounted)
+      if (messenger.mounted) {
         messenger.showSnackBar(
           const SnackBar(
             content: Text(
@@ -112,8 +120,9 @@ class Community {
             ),
           ),
         );
+      }
     } catch (e) {
-      if (messenger.mounted)
+      if (messenger.mounted) {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
@@ -123,6 +132,7 @@ class Community {
             ),
           ),
         );
+      }
     }
   }
 }
@@ -197,12 +207,13 @@ class _CommunitySectionState extends State<CommunitySection>
         ),
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Плейлист недоступен. Обновите список.'),
           ),
         );
+      }
     }
   }
 
@@ -230,12 +241,13 @@ class _CommunitySectionState extends State<CommunitySection>
     try {
       await Community.request('DELETE', '/mine/${item["local_id"]}');
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Не удалось снять плейлист с публикации.'),
           ),
         );
+      }
     }
   }
 
@@ -271,15 +283,17 @@ class _CommunitySectionState extends State<CommunitySection>
           FutureBuilder<dynamic>(
             future: feed,
             builder: (context, state) {
-              if (state.connectionState != ConnectionState.done)
+              if (state.connectionState != ConnectionState.done) {
                 return const LinearProgressIndicator(minHeight: 2);
-              if (state.hasError)
+              }
+              if (state.hasError) {
                 return TextButton(
                   onPressed: _refresh,
                   child: const Text('Повторить загрузку'),
                 );
+              }
               final rows = state.data as List;
-              if (rows.isEmpty)
+              if (rows.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Text(
@@ -289,6 +303,7 @@ class _CommunitySectionState extends State<CommunitySection>
                     style: ui.rowSubtitle,
                   ),
                 );
+              }
               return SizedBox(
                 height: 226,
                 child: ListView.separated(
