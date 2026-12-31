@@ -31,11 +31,14 @@ class DownloadRing extends StatelessWidget {
                   ? CircularProgressIndicator(
                       color: color,
                       strokeWidth: 2,
-                      backgroundColor: color.withValues(alpha: .16),
+                      strokeAlign: -1,
+                      padding: const EdgeInsets.all(.5),
+                      strokeCap: StrokeCap.round,
+                      backgroundColor: color.withValues(alpha: .18),
                     )
                   : TweenAnimationBuilder<double>(
                       tween: Tween(end: fraction ?? 0),
-                      duration: still
+                      duration: still || fraction == 1
                           ? Duration.zero
                           : const Duration(milliseconds: 100),
                       builder: (_, value, _) =>
@@ -43,13 +46,21 @@ class DownloadRing extends StatelessWidget {
                     ),
             ),
             if (label != null)
-              Text(
-                label,
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  color: color,
-                  fontSize: size * .26,
-                  fontWeight: FontWeight.w700,
+              SizedBox(
+                width: size * .78,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: size * .28,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ),
               )
             else

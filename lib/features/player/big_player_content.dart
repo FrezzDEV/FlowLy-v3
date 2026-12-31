@@ -3,7 +3,7 @@ import '../../core/storage/track_storage.dart';
 import '../links/flow_link.dart';
 import 'package:flowly/design_system/style.dart' as ui;
 import '../../core/data/metadata/ai_labels.dart';
-import '../../core/ui/download_ring.dart';
+import 'player_icons.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -35,10 +35,6 @@ class Track {
   final PlayerTrack playerTrack;
 }
 
-enum DlState { idle, busy, done, deleting }
-
-/// Старый макет большого плеера с отдельными, независимыми анимациями лайка
-/// и скачивания/удаления. Воспроизведение остаётся демо-режимом без аудиодвижка.
 class BigPlayerContent extends StatefulWidget {
   const BigPlayerContent({
     super.key,
@@ -64,12 +60,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
   double _t = 0;
   double _shown = 0;
   final ValueNotifier<double> _shownPosition = ValueNotifier<double>(0);
-
-  late final AnimationController _pop;
-  late final Animation<double> _popAnim;
-  late final AnimationController _arrowController;
-  late final AnimationController _doneController;
-  late final AnimationController _del;
 
   late Track _track;
   final Map<String, bool> _likes = <String, bool>{};
@@ -139,44 +129,10 @@ class BigPlayerContentState extends State<BigPlayerContent>
     _shown = _t;
     _shownPosition.value = _shown;
 
-    _pop = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 380),
-    );
-    _popAnim = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.0,
-          end: 1.3,
-        ).chain(CurveTween(curve: const Cubic(.3, 1.6, .5, 1))),
-        weight: 45,
-      ),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.3,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 55,
-      ),
-    ]).animate(_pop);
-
-    _arrowController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-    _doneController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    );
-    _del = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1250),
-    );
-
     _player.addListener(_handlePlayerChanged);
     _player.positionTick.addListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(widget.active);
-    _player.downloadRevision.addListener(_downloadChanged);
+    _player.downloadRevision.addListener(_refreshDownload);
     for (final item
         in _player.playlistById(PlayerController.favoritesPlaylistId)?.tracks ??
             const <PlayerTrack>[]) {
@@ -185,22 +141,14 @@ class BigPlayerContentState extends State<BigPlayerContent>
 
     _ticker = createTicker(_onTick);
     if (widget.active) _ticker.start();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _refreshDownload(animate: false);
-    });
+    _observedDownloads = _downloadLists;
+    _dl = _downloadState();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce == _reduceMotion) return;
-    _reduceMotion = reduce;
-    final short = reduce ? Duration.zero : const Duration(milliseconds: 200);
-    _pop.duration = reduce ? Duration.zero : const Duration(milliseconds: 380);
-    _arrowController.duration = short;
-    _doneController.duration = short;
-    _del.duration = reduce ? Duration.zero : const Duration(milliseconds: 1250);
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
   }
 
   @override
@@ -240,11 +188,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
   void _handlePlayerChanged() {
     final next = _trackFor(_player.currentTrack);
     if (next.id != _track.id) {
-      // Если во время анимации удаления переключили песню, отменяем только её.
-      if (_dl == DlState.deleting) {
-        _del.stop();
-        _del.value = 0;
-      }
       _track = next;
       _t = (_player.progress * _durationSeconds)
           .clamp(0.0, _durationSeconds)
@@ -262,7 +205,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
       setState(() => _likes[_track.id] = favorite);
     }
     // Position updates should not rescan the entire offline library.
-    if (_downloadLists != _observedDownloads) _downloadChanged();
+    if (_downloadLists != _observedDownloads) _refreshDownload();
   }
 
   bool _isFavorite(Track track) => _player.isTrackFavorite(track.playerTrack);
@@ -276,7 +219,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
   void _onLikeTap() {
     final liked = !(_likes[_track.id] ?? _isFavorite(_track));
     setState(() => _likes[_track.id] = liked);
-    _pop.forward(from: 0);
     if (liked) {
       unawaited(
         _player.addTrackToPlaylist(
@@ -294,36 +236,17 @@ class BigPlayerContentState extends State<BigPlayerContent>
     }
   }
 
-  void _downloadChanged() {
-    if (_dl != DlState.deleting) _refreshDownload();
+  DlState _downloadState() {
+    final item = _track.playerTrack;
+    if (_player.isDownloadInProgress(item)) return DlState.busy;
+    return _player.hasDownload(item) ? DlState.done : DlState.idle;
   }
 
-  void _refreshDownload({bool animate = true}) {
+  void _refreshDownload() {
     if (!mounted) return;
-    final item = _track.playerTrack;
     _observedDownloads = _downloadLists;
-    final next = _player.isDownloadInProgress(item)
-        ? DlState.busy
-        : _player.hasDownload(item)
-        ? DlState.done
-        : DlState.idle;
-    if (_dl == next) return;
-    setState(() => _dl = next);
-    if (animate) {
-      if (next == DlState.idle) {
-        _arrowController.reverse();
-      } else {
-        _arrowController.forward();
-      }
-      if (next == DlState.done) {
-        _doneController.forward();
-      } else {
-        _doneController.reverse();
-      }
-    } else {
-      _arrowController.value = next == DlState.idle ? 0 : 1;
-      _doneController.value = next == DlState.done ? 1 : 0;
-    }
+    final next = _downloadState();
+    if (_dl != next) setState(() => _dl = next);
   }
 
   Future<void> _startDownload() async {
@@ -397,24 +320,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
           }
           return;
         }
-        if (!mounted) return;
-        if (_track.id == target.id) {
-          setState(() => _dl = DlState.deleting);
-          try {
-            await _del.forward(from: 0).orCancel;
-          } on TickerCanceled {
-            return;
-          }
-          if (mounted && _dl == DlState.deleting) {
-            setState(() => _dl = DlState.idle);
-            _arrowController.reverse();
-            _doneController.reverse();
-          }
-        } else {
-          _refreshDownload();
-        }
-        break;
-      case DlState.deleting:
+        _refreshDownload();
         break;
     }
   }
@@ -476,16 +382,12 @@ class BigPlayerContentState extends State<BigPlayerContent>
 
   @override
   void dispose() {
-    _player.downloadRevision.removeListener(_downloadChanged);
+    _player.downloadRevision.removeListener(_refreshDownload);
     _player.removeListener(_handlePlayerChanged);
     _player.positionTick.removeListener(_handlePlayerChanged);
     _player.setExternalPlaybackClock(false);
     _ticker.dispose();
     _shownPosition.dispose();
-    _pop.dispose();
-    _arrowController.dispose();
-    _doneController.dispose();
-    _del.dispose();
     super.dispose();
   }
 
@@ -628,7 +530,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
                             ),
                           ),
                           trailing: isCurrent
-                              ? _NowPlayingBars(isPlaying: _player.isPlaying)
+                              ? PlayingBarsIcon(isPlaying: _player.isPlaying)
                               : Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -782,10 +684,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
               const SizedBox(width: 4),
               _LikeAction(
                 liked: _likes[_track.id] ?? _isFavorite(_track),
-                pop: _popAnim,
-                duration: _reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
+                key: ValueKey('favorite-${_track.id}'),
                 ink: ink,
                 onTap: _onLikeTap,
               ),
@@ -900,13 +799,8 @@ class BigPlayerContentState extends State<BigPlayerContent>
                 revision: _player.downloadRevision,
                 progress: () => _player.downloadProgressOf(_track.playerTrack),
                 ink: ink,
-                arrowController: _arrowController,
-                doneController: _doneController,
-                deleting: _del,
-                reduceMotion: _reduceMotion,
-                onTap: _dl == DlState.deleting
-                    ? null
-                    : () => unawaited(_onDownloadTap()),
+                key: ValueKey('download-${_track.id}'),
+                onTap: () => unawaited(_onDownloadTap()),
               ),
             ],
           ),
@@ -991,15 +885,12 @@ class _RoundAction extends StatelessWidget {
 class _LikeAction extends StatelessWidget {
   const _LikeAction({
     required this.liked,
-    required this.pop,
-    required this.duration,
+    super.key,
     required this.ink,
     required this.onTap,
   });
 
   final bool liked;
-  final Animation<double> pop;
-  final Duration duration;
   final Color ink;
   final VoidCallback onTap;
 
@@ -1015,24 +906,7 @@ class _LikeAction extends StatelessWidget {
         width: 44,
         height: 44,
         child: Center(
-          child: AnimatedBuilder(
-            animation: pop,
-            builder: (context, child) =>
-                Transform.scale(scale: pop.value, child: child),
-            child: AnimatedSwitcher(
-              duration: duration,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(scale: animation, child: child),
-              ),
-              child: Icon(
-                liked ? Icons.favorite : Icons.favorite_border,
-                key: ValueKey<bool>(liked),
-                color: liked ? const Color(0xFFE0313F) : ink,
-                size: 24,
-              ),
-            ),
-          ),
+          child: FavoriteIcon(liked: liked, ink: ink),
         ),
       ),
     ),
@@ -1041,15 +915,11 @@ class _LikeAction extends StatelessWidget {
 
 class _DownloadAction extends StatelessWidget {
   const _DownloadAction({
+    super.key,
     required this.state,
     required this.revision,
     required this.progress,
     required this.ink,
-
-    required this.arrowController,
-    required this.doneController,
-    required this.deleting,
-    required this.reduceMotion,
     required this.onTap,
   });
 
@@ -1057,253 +927,34 @@ class _DownloadAction extends StatelessWidget {
   final ValueListenable<int> revision;
   final double? Function() progress;
   final Color ink;
-  final AnimationController arrowController;
-  final AnimationController doneController;
-  final AnimationController deleting;
-  final bool reduceMotion;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: state == DlState.deleting
-        ? 'Удаление загрузки'
-        : state == DlState.done
-        ? 'Удалить из загрузок'
-        : state == DlState.busy
-        ? 'Отменить загрузку'
-        : 'Скачать трек',
+    label: switch (state) {
+      DlState.done => 'Удалить из загрузок',
+      DlState.busy => 'Отменить загрузку',
+      DlState.idle => 'Скачать трек',
+    },
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: SizedBox(
-        width: 44,
-        height: 44,
+      child: SizedBox.square(
+        dimension: 44,
         child: Center(
-          child: state == DlState.busy
-              ? ValueListenableBuilder<int>(
-                  valueListenable: revision,
-                  builder: (context, _, __) =>
-                      DownloadRing(progress: progress(), color: ink),
-                )
-              : AnimatedBuilder(
-                  animation: Listenable.merge([
-                    arrowController,
-                    doneController,
-                    deleting,
-                  ]),
-                  builder: (context, _) => AnimatedScale(
-                    scale: 1,
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 150),
-                    child: CustomPaint(
-                      size: const Size(24, 24),
-                      painter: DownloadPainter(
-                        state: state,
-                        ink: ink,
-                        ring: state == DlState.done ? 1 : 0,
-                        arrowScale: 1 - .45 * arrowController.value,
-                        arrowAlpha: 1 - doneController.value,
-                        checkAlpha: doneController.value,
-                        del: deleting.value,
-                      ),
-                    ),
-                  ),
-                ),
+          child: ValueListenableBuilder<int>(
+            valueListenable: revision,
+            builder: (context, _, _) => PlayerDownloadIcon(
+              state: state,
+              ink: ink,
+              progress: state == DlState.busy ? progress() : null,
+            ),
+          ),
         ),
       ),
     ),
   );
-}
-
-class DownloadPainter extends CustomPainter {
-  const DownloadPainter({
-    required this.state,
-    required this.ink,
-    required this.ring,
-    required this.arrowScale,
-    required this.arrowAlpha,
-    required this.checkAlpha,
-    required this.del,
-  });
-
-  final DlState state;
-  final Color ink;
-  final double ring;
-  final double arrowScale;
-  final double arrowAlpha;
-  final double checkAlpha;
-  final double del;
-
-  Paint _stroke([double alpha = 1]) => Paint()
-    ..color = ink.withValues(alpha: alpha.clamp(0.0, 1.0).toDouble())
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1.8
-    ..strokeCap = StrokeCap.round
-    ..strokeJoin = StrokeJoin.round
-    ..isAntiAlias = true;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width == 0 || size.height == 0) return;
-    canvas.save();
-    canvas.scale(size.width / 24, size.height / 24);
-
-    if (state == DlState.deleting) {
-      _paintDeleting(canvas);
-      canvas.restore();
-      return;
-    }
-    if (state == DlState.busy || state == DlState.done) {
-      canvas.drawArc(
-        Rect.fromCircle(center: const Offset(12, 12), radius: 9),
-        -math.pi / 2,
-        2 * math.pi * ring.clamp(0.0, 1.0).toDouble(),
-        false,
-        _stroke(),
-      );
-    }
-    if (arrowAlpha > 0) {
-      canvas.save();
-      canvas.translate(12, 12);
-      canvas.scale(arrowScale);
-      canvas.translate(-12, -12);
-      final paint = _stroke(arrowAlpha);
-      final path = Path()
-        ..moveTo(12, 4)
-        ..lineTo(12, 15)
-        ..moveTo(7.5, 10.5)
-        ..lineTo(12, 15)
-        ..lineTo(16.5, 10.5);
-      canvas.drawPath(path, paint);
-      if (state == DlState.idle || state == DlState.busy) {
-        canvas.drawLine(const Offset(5, 20), const Offset(19, 20), paint);
-      }
-      canvas.restore();
-    }
-    if (checkAlpha > 0) {
-      final check = Path()
-        ..moveTo(7.5, 12.5)
-        ..lineTo(10.5, 15.5)
-        ..lineTo(16.5, 9);
-      canvas.drawPath(check, _stroke(checkAlpha));
-    }
-    canvas.restore();
-  }
-
-  void _paintDeleting(Canvas canvas) {
-    final ms = del.clamp(0.0, 1.0).toDouble() * 1250;
-    final u = del.clamp(0.0, 1.0).toDouble();
-    final q = ((ms - 1000) / 250).clamp(0.0, 1.0).toDouble();
-
-    canvas.save();
-    canvas.translate(12, 20.5);
-    canvas.scale(1 - .4 * q);
-    canvas.translate(-12, -20.5);
-    canvas.saveLayer(
-      const Rect.fromLTWH(0, 0, 24, 24),
-      Paint()..color = ink.withValues(alpha: 1 - q),
-    );
-
-    final circle = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(3, 3, 18, 18),
-      const Radius.circular(9),
-    );
-    final bin = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(6.5, 9, 11, 11.5),
-      const Radius.circular(2.4),
-    );
-    final morph = Curves.easeInOutCubic.transform(
-      (ms / 420).clamp(0.0, 1.0).toDouble(),
-    );
-    canvas.drawRRect(RRect.lerp(circle, bin, morph)!, _stroke());
-
-    final lidAlpha = _keys(u, const [(0, 0), (.22, 0), (.34, 1), (1, 1)]);
-    final dy = _keys(u, const [(0, -5), (.22, -5), (.34, 0), (1, 0)]);
-    final angle = _keys(u, const [
-      (0, 0),
-      (.34, 0),
-      (.46, 26),
-      (.62, 26),
-      (.74, 0),
-      (1, 0),
-    ]);
-    final lid = Path()
-      ..moveTo(4.5, 6.5)
-      ..lineTo(19.5, 6.5)
-      ..moveTo(9.5, 6.5)
-      ..lineTo(9.5, 5)
-      ..cubicTo(9.5, 4.3, 10, 3.8, 10.7, 3.8)
-      ..lineTo(13.3, 3.8)
-      ..cubicTo(14, 3.8, 14.5, 4.3, 14.5, 5)
-      ..lineTo(14.5, 6.5);
-    canvas.save();
-    canvas.translate(0, dy);
-    canvas.translate(19.5, 6.5);
-    canvas.rotate(angle * math.pi / 180);
-    canvas.translate(-19.5, -6.5);
-    canvas.drawPath(lid, _stroke(lidAlpha));
-    canvas.restore();
-
-    final interiorAlpha = _keys(u, const [
-      (0, 0),
-      (.28, 0),
-      (.40, 1),
-      (.84, 1),
-      (1, 1),
-    ]);
-    final interior = _stroke(interiorAlpha);
-    canvas.drawLine(
-      const Offset(10.2, 12.2),
-      const Offset(10.2, 17.5),
-      interior,
-    );
-    canvas.drawLine(
-      const Offset(13.8, 12.2),
-      const Offset(13.8, 17.5),
-      interior,
-    );
-
-    final ck = Curves.easeIn.transform(
-      ((ms - 300) / 500).clamp(0.0, 1.0).toDouble(),
-    );
-    canvas.save();
-    canvas.translate(12, 12.25 + 6 * ck);
-    canvas.scale(1 - .65 * ck);
-    canvas.translate(-12, -12.25);
-    final check = Path()
-      ..moveTo(7.5, 12.5)
-      ..lineTo(10.5, 15.5)
-      ..lineTo(16.5, 9);
-    canvas.drawPath(check, _stroke(1 - ck));
-    canvas.restore();
-
-    canvas.restore();
-    canvas.restore();
-  }
-
-  static double _keys(double u, List<(double, double)> k) {
-    if (u <= k.first.$1) return k.first.$2;
-    for (var i = 1; i < k.length; i++) {
-      if (u <= k[i].$1) {
-        final a = k[i - 1];
-        final b = k[i];
-        return a.$2 + (b.$2 - a.$2) * ((u - a.$1) / (b.$1 - a.$1));
-      }
-    }
-    return k.last.$2;
-  }
-
-  @override
-  bool shouldRepaint(covariant DownloadPainter oldDelegate) =>
-      oldDelegate.state != state ||
-      oldDelegate.ink != ink ||
-      oldDelegate.ring != ring ||
-      oldDelegate.arrowScale != arrowScale ||
-      oldDelegate.arrowAlpha != arrowAlpha ||
-      oldDelegate.checkAlpha != checkAlpha ||
-      oldDelegate.del != del;
 }
 
 Future<bool?> showDeleteDialog(
@@ -1473,92 +1124,4 @@ class _LyricsLetterButton extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Three moving level bars used only for the active queue row.
-class _NowPlayingBars extends StatefulWidget {
-  const _NowPlayingBars({required this.isPlaying});
-
-  final bool isPlaying;
-
-  @override
-  State<_NowPlayingBars> createState() => _NowPlayingBarsState();
-}
-
-class _NowPlayingBarsState extends State<_NowPlayingBars>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animation;
-  bool _reduceMotion = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _animation = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 860),
-    );
-    if (widget.isPlaying) _animation.repeat();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _syncAnimation();
-  }
-
-  @override
-  void didUpdateWidget(covariant _NowPlayingBars oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isPlaying != widget.isPlaying) _syncAnimation();
-  }
-
-  void _syncAnimation() {
-    if (widget.isPlaying && !_reduceMotion) {
-      if (!_animation.isAnimating) _animation.repeat();
-    } else {
-      _animation.stop();
-      _animation.value = .25;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      key: const ValueKey('queue_now_playing_bars'),
-      width: 22,
-      height: 24,
-      child: AnimatedBuilder(
-        animation: _animation,
-        builder: (context, _) {
-          final phase = _animation.value * math.pi * 2;
-          const pausedHeights = <double>[8, 16, 11];
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: List<Widget>.generate(3, (index) {
-              final height = widget.isPlaying && !_reduceMotion
-                  ? 5 + (math.sin(phase + index * 2.05) + 1) * 6.5
-                  : pausedHeights[index];
-              return Container(
-                width: 3.5,
-                height: height,
-                margin: const EdgeInsets.symmetric(horizontal: 1.15),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              );
-            }),
-          );
-        },
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    super.dispose();
-  }
 }

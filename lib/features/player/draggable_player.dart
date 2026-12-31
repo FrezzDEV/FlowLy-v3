@@ -6,6 +6,7 @@ import 'animated_music_player.dart' show AlbumCover;
 import 'big_player_content.dart';
 import 'lyrics_overlay.dart';
 import 'player_controller.dart';
+import 'player_icons.dart';
 import 'track_backdrop.dart';
 import '../library/playlist_sheets.dart';
 import '../../core/settings/playback_settings.dart';
@@ -452,7 +453,9 @@ class DraggableViewState extends State<DraggableView>
                           child: IgnorePointer(
                             ignoring: t > 0.3,
                             child: _ActionButton(
-                              icon: _player.isPlaying || _player.isRecoveringStream
+                              icon:
+                                  _player.isPlaying ||
+                                      _player.isRecoveringStream
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               onTap: _player.togglePlay,
@@ -570,8 +573,7 @@ class DraggableViewState extends State<DraggableView>
                                     );
                                   }
                                 },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
+                                child: Container(
                                   width: 48,
                                   height: 48,
                                   decoration: BoxDecoration(
@@ -580,26 +582,16 @@ class DraggableViewState extends State<DraggableView>
                                     ),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      Opacity(
-                                        opacity: 1 - lyricsT,
-                                        child: const Icon(
-                                          Icons.playlist_add_rounded,
-                                          color: Colors.white,
-                                          size: 23,
-                                        ),
+                                  child: Semantics(
+                                    button: true,
+                                    label: lyricsT > .5
+                                        ? 'Закрыть текст песни'
+                                        : 'Добавить в плейлист',
+                                    child: Center(
+                                      child: PlaylistLyricsIcon(
+                                        progress: lyricsT,
                                       ),
-                                      Opacity(
-                                        opacity: lyricsT,
-                                        child: const Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: Colors.white,
-                                          size: 27,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
