@@ -479,8 +479,6 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Keep the player gradient moving continuously behind the lyrics.
-            const Positioned.fill(child: ColoredBox(color: Color(0x33000000))),
             Positioned(
               top: top + 14,
               left: 82,
