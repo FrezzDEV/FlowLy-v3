@@ -15,6 +15,7 @@ import '../../core/data/deezer/deezer_service.dart';
 import '../auth/auth_screen.dart';
 import '../player/player_controller.dart';
 import 'artist_grid.dart';
+import 'exclusion_choice.dart';
 import 'backup_section.dart';
 import 'detail.dart';
 import 'app_sections.dart';
@@ -221,24 +222,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           gap,
           panel([
             for (final e in _tagLabels.entries)
-              choice(
-                e.value,
-                draft.contains(e.key),
-                () => update(() {
+              ExclusionChoice(
+                tag: e.key,
+                title: e.value,
+                selected: draft.contains(e.key),
+                onTap: () => update(() {
                   if (!draft.remove(e.key)) draft.add(e.key);
                 }),
-                icon: switch (e.key) {
-                  'ai' => CupertinoIcons.sparkles,
-                  'slowed' => CupertinoIcons.tortoise,
-                  'speed_up' => CupertinoIcons.hare,
-                  'nightcore' => CupertinoIcons.moon,
-                  'remix' || 'mashup' => CupertinoIcons.shuffle,
-                  'cover' || 'live' => CupertinoIcons.mic,
-                  'parody' => CupertinoIcons.smiley,
-                  'instrumental' || 'acoustic' => CupertinoIcons.music_note,
-                  'reverb' => CupertinoIcons.speaker_3,
-                  _ => CupertinoIcons.waveform,
-                },
               ),
           ]),
           gap,

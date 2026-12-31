@@ -55,12 +55,21 @@ class _BlackHoleState extends State<BlackHole>
     duration: const Duration(seconds: 16),
   );
 
-  late final _streams = _Streams(_orbit);
+  // Share one clock for the disk, the ring and the falling dust. Avoid
+  // rebuilding the filament mesh at the full refresh rate of 120 Hz phones.
+  final _frame = ValueNotifier<double>(0);
+  late final _streams = _Streams(_frame);
+
+  void _sample() {
+    const frames = 16 * 60;
+    _frame.value = (_orbit.value * frames).floor() / frames;
+  }
 
   bool _still = false;
   @override
   void initState() {
     super.initState();
+    _orbit.addListener(_sample);
     PlaybackSettings.instance.addListener(_motionChanged);
   }
 
@@ -90,6 +99,7 @@ class _BlackHoleState extends State<BlackHole>
   void dispose() {
     PlaybackSettings.instance.removeListener(_motionChanged);
     _orbit.dispose();
+    _frame.dispose();
     super.dispose();
   }
 
@@ -327,25 +337,111 @@ class _Streams extends CustomPainter {
     }
   }
 
-  final Animation<double> phase;
+  final ValueNotifier<double> phase;
   final _threads = <_Thread>[];
   late final Float32List _points;
   late final Int32List _colors;
   late final Uint16List _indices;
   final _paint = Paint()..blendMode = BlendMode.plus;
 
+  static const _turn = 2 * math.pi;
+  final _dust = Paint()..strokeCap = StrokeCap.round;
+  final _light = Paint()..blendMode = BlendMode.plus;
+  final _rim = Paint()
+    ..blendMode = BlendMode.plus
+    ..style = PaintingStyle.stroke
+    ..shader = ui.Gradient.sweep(
+      Offset.zero,
+      const [
+        Color(0x00ffffff),
+        Color(0xd0ffffff),
+        Color(0x28ffffff),
+        Color(0x00ffffff),
+      ],
+      const [0, .05, .36, 1],
+      TileMode.clamp,
+      0,
+      1.25,
+    );
+  final _halo = ui.Gradient.radial(
+    Offset.zero,
+    1,
+    const [
+      Color(0xd0ffffff),
+      Color(0x44ffffff),
+      Color(0x0cffffff),
+      Color(0x00ffffff),
+    ],
+    const [0, .12, .52, 1],
+  );
+
+  // Match the ellipse of the shadow in the 720-unit artwork. Dust spirals
+  // faster as it approaches the photon ring and fades before crossing it.
+  void _infall(Canvas canvas, double time) {
+    canvas.save();
+    canvas.translate(359, 382);
+    canvas.scale(1, 1.035);
+    for (var i = 0; i < 108; i++) {
+      final u = (time * (2 + i % 3) + i * .618034) % 1;
+      final r = 170 + (1 - u) * (235 + i % 9 * 10);
+      final angle = i * 2.4 - u * (1.2 + 2.8 * u * u);
+      final envelope = math.sin(math.pi * u);
+      final size = i % 7 == 0 ? 2.4 : 1.3;
+      final energy = envelope * (.45 + .24 * math.cos(12 * angle + i));
+      final head = Offset.fromDirection(angle, r);
+      final tail = Offset.fromDirection(angle + .003 + u * u * .046, r + 1.4);
+      _dust
+        ..strokeWidth = size
+        ..color = Colors.white.withValues(alpha: energy);
+      canvas.drawLine(tail, head, _dust);
+    }
+
+    // Stagger the short arcs. The slower outer rim catches a broad glow,
+    // while the inner filaments briefly line up at the bright right fold.
+    _light.shader = _halo;
+    for (var i = 0; i < 5; i++) {
+      final r = 163.0 + i * 3.4;
+      final angle = i * 2.47 - _turn * time * (6 - i);
+      final strength = .52 + .32 * math.cos(angle + .55);
+      canvas.save();
+      canvas.rotate(angle);
+      _rim
+        ..strokeWidth = i.isEven ? 1.8 : .85
+        ..color = Colors.white.withValues(alpha: strength);
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset.zero, radius: r),
+        0,
+        1.25,
+        false,
+        _rim,
+      );
+      canvas.translate(r, 0);
+      canvas.scale(13 + i * 2.0, 32 + i * 6.0);
+      _light.color = Colors.white.withValues(alpha: strength);
+      canvas.drawCircle(Offset.zero, 1, _light);
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    final time = phase.value;
+    final surge = _turn * time * 3;
     var k = 0;
     for (final f in _threads) {
       final orbit = f.orbit;
       final samples = orbit.samples;
-      final t = (phase.value * f.cycles + f.offset) % 1;
+      final t = (time * f.cycles + f.offset) % 1;
       // Travel an extra tail length so the last particle disappears before
       // wrapping. All speeds complete whole passes per animation period.
       final head = t * (orbit.length + f.extent);
       final angle = t * 2 * math.pi + f.seed;
-      final brightness = f.alpha * (.76 + .24 * math.sin(angle * 4));
+      // A broad pulse travels along neighbouring lanes together, distinct
+      // from the high-frequency glints of individual particles.
+      final wave = .5 + .5 * math.cos(_turn * t - surge + f.lane * .018);
+      final brightness =
+          f.alpha * (.64 + .24 * math.sin(angle * 4) + .68 * wave * wave);
       final lane = f.lane + math.sin(angle * 3) * (1.5 + f.lane.abs() * .13);
       for (var j = 0; j <= f.steps; ++j) {
         final u = j / f.steps;
@@ -385,6 +481,7 @@ class _Streams extends CustomPainter {
     );
     canvas.save();
     canvas.scale(size.width / 720);
+    _infall(canvas, time);
     canvas.drawVertices(mesh, BlendMode.dst, _paint);
     canvas.restore();
     mesh.dispose();

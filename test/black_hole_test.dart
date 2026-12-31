@@ -48,6 +48,24 @@ void main() {
     final end = await frame(15580);
     expect(listEquals(start, end), isTrue);
 
+    // On a 125 Hz display the shared clock should only repaint at 60 Hz.
+    final painter = tester
+        .widget<CustomPaint>(
+          find.descendant(
+            of: find.byType(BlackHole),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .painter!;
+    var repaints = 0;
+    void count() => repaints++;
+    painter.addListener(count);
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    painter.removeListener(count);
+    expect(repaints, inInclusiveRange(11, 12));
+
     // Probe patches around the top, bottom, front, bends and outer wisps.
     for (final (x, y) in [
       (180, 90),

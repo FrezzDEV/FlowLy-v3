@@ -204,28 +204,52 @@ class _Scene {
       [_white(0), _white(.8), _white(1), _white(.8), _white(0)],
       [0, .2, .5, .8, 1],
     );
+    // Two moving crests alternately spread and gather the filaments.
+    final swell = .5 + .5 * sin(3 * t);
     for (int i = 0; i < 26; i++) {
       final p = Path();
       final k = i * 2.4;
       final speed = 1 + i % 2;
-      for (double x = -170; x <= 170; x += 4) {
-        final y =
-            sin(.024 * x - t * speed + sin(k) * .38) * 19 +
-            cos(.033 * x + 2 * t + k) * 9 +
-            sin(k) * 7 -
+      final lane = sin(k);
+      double height(double x) {
+        final envelope = .5 + .5 * cos(.022 * x - 3 * t);
+        return sin(.024 * x - t * speed + lane * .38) * (16 + 9 * swell) +
+            cos(.033 * x + 2 * t + k) * (6 + 9 * envelope) +
+            lane * (4 + 10 * envelope) -
             .14 * x;
-        if (x == -170) {
-          p.moveTo(x, y);
-        } else {
-          p.lineTo(x, y);
-        }
       }
+
+      p.moveTo(-170, height(-170));
+      for (double x = -166; x < 170; x += 4) {
+        p.lineTo(x, height(x));
+      }
+      p.lineTo(170, height(170));
       if (i == 0) {
-        line(p, 8, .48, blur: 5, shader: fade);
+        line(p, 7 + 3 * swell, .44, blur: 5, shader: fade);
         line(p, 1.5, .95, shader: fade);
       } else {
-        line(p, .72, .22, shader: fade);
+        line(p, .72, .18 + .08 * sin(k + 2 * t), shader: fade);
       }
+
+      // Follow the exact curve rather than moving a glow in a straight line.
+      if (i % 5 != 0) continue;
+      final u = (t / _turn * (2 + i % 3) + i * .135) % 1;
+      final x = (i.isEven ? 1 : -1) * (340 * u - 170);
+      final strength = sin(pi * u);
+      final center = Offset(x, height(x));
+      final radius = i == 0 ? 13.0 : 7.0;
+      c.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            center,
+            radius,
+            [_white(strength), _white(.28 * strength), _white(0)],
+            [0, .18, 1],
+          ),
+      );
+      c.drawCircle(center, 1.25, Paint()..color = _white(strength));
     }
   }
 
@@ -296,7 +320,18 @@ class _Scene {
           bevel: 10,
         );
         glass(Path()..addOval(const Rect.fromLTRB(-55, 25, 55, 47)), bevel: 4);
-        glass(_circle(12, 0, 48), bevel: 5);
+        glass(_circle(12, -7 * sin(4 * t - .6), 48), bevel: 5);
+        for (final side in [-1, 1]) {
+          final beat = (4 * t / _turn + (side < 0 ? .5 : 0)) % 1;
+          final ripple = Path()
+            ..arcTo(
+              Rect.fromCircle(center: Offset.zero, radius: 65 + 22 * beat),
+              (side < 0 ? pi : 0) - .42,
+              .84,
+              true,
+            );
+          line(ripple, 1.6, .68 * sin(beat * pi));
+        }
       case Glass.globe:
         globe();
       case Glass.box:
@@ -395,6 +430,15 @@ class _Scene {
         break;
       case Glass.history:
         glass(_circle(63));
+        final hand = Offset.fromDirection(2 * t - pi / 2, 51);
+        line(
+          Path()
+            ..moveTo(0, 0)
+            ..lineTo(hand.dx, hand.dy),
+          1,
+          .76,
+        );
+        c.drawCircle(hand, 2.6, Paint()..color = Colors.white);
         etch(
           Path()
             ..moveTo(0, -40)

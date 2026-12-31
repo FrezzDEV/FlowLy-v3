@@ -166,6 +166,7 @@ Widget panel(List<Widget> rows) => Material(
 Widget line(
   String title, {
   IconData? icon,
+  Widget? leading,
   String? note,
   Widget? end,
   VoidCallback? tap,
@@ -176,8 +177,8 @@ Widget line(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     child: Row(
       children: [
-        if (icon != null) ...[
-          Icon(icon, color: Colors.white70, size: 21),
+        if (leading != null || icon != null) ...[
+          leading ?? Icon(icon, color: Colors.white70, size: 21),
           const SizedBox(width: 12),
         ],
         Expanded(
