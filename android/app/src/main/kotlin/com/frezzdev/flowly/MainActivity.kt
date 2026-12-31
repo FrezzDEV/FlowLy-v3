@@ -116,6 +116,25 @@ class MainActivity : AudioServiceActivity() {
                     }
                     return@setMethodCallHandler
                 }
+                if (call.method == "searchCatalog" || call.method == "resolveCatalog") {
+                    val provider = call.argument<String>("provider").orEmpty()
+                    val query = call.argument<String>("query").orEmpty()
+                    val id = call.argument<String>("id").orEmpty()
+                    val quality = call.argument<String>("quality") ?: "high"
+                    FlowLyExtractorExecutor.executor.execute {
+                        try {
+                            val data = if (call.method == "searchCatalog")
+                                FlowLyNewPipe.searchCatalog(provider, query)
+                            else FlowLyNewPipe.resolveCatalog(provider, id, quality)
+                            Handler(Looper.getMainLooper()).post { result.success(data) }
+                        } catch (_: Exception) {
+                            Handler(Looper.getMainLooper()).post {
+                                result.error("CATALOG_UNAVAILABLE", "Full track unavailable", null)
+                            }
+                        }
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method == "searchMusic") {
                     val query = call.argument<String>("query") ?: ""
                     FlowLyExtractorExecutor.executor.execute {

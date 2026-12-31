@@ -36,7 +36,7 @@ private class FlowLyNewPipeDownloader : Downloader() {
         val code = connection.responseCode
         if (code == 429) {
             connection.disconnect()
-            throw ReCaptchaException("YouTube requested a reCAPTCHA challenge", request.url())
+            throw ReCaptchaException("The service requested a reCAPTCHA challenge", request.url())
         }
         val stream = if (code >= 400) connection.errorStream else connection.inputStream
         val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
@@ -111,12 +111,66 @@ object FlowLyNewPipe {
         }
     }
 
+    private fun catalog(provider: String) = when (provider) {
+        "soundcloud" -> ServiceList.SoundCloud
+        "bandcamp" -> ServiceList.Bandcamp
+        else -> error("Unknown catalog")
+    }
+
+    private val soundcloudId = Regex("[A-Za-z0-9_-]+/[A-Za-z0-9_-]+")
+    private val bandcampId = Regex("[a-z0-9-]+/track/[A-Za-z0-9_-]+")
+
+    // Pass only public page slugs to the matcher. Rebuild URLs from a fixed host.
+    private fun catalogPage(provider: String, id: String): String {
+        require(id.length in 1..300)
+        return when {
+            provider == "soundcloud" && soundcloudId.matches(id) -> "https://soundcloud.com/$id"
+            provider == "bandcamp" && bandcampId.matches(id) ->
+                "https://${id.substringBefore('/')}.bandcamp.com/${id.substringAfter('/')}"
+            else -> error("Invalid track ID")
+        }
+    }
+
+    fun searchCatalog(provider: String, query: String): List<Map<String, Any>> {
+        require(query.length in 1..300)
+        initialize()
+        val service = catalog(provider)
+        val filters = if (provider == "soundcloud") listOf("tracks") else emptyList()
+        val handler = service.searchQHFactory.fromQuery(query, filters, "")
+        return SearchInfo.getInfo(service, handler).relatedItems
+            .filterIsInstance<StreamInfoItem>().take(20).mapNotNull {
+                val page = runCatching { URL(it.url) }.getOrNull() ?: return@mapNotNull null
+                val id = when {
+                    provider == "soundcloud" && page.host == "soundcloud.com" -> page.path.trim('/')
+                    provider == "bandcamp" && page.host.endsWith(".bandcamp.com") ->
+                        page.host.removeSuffix(".bandcamp.com") + page.path.trimEnd('/')
+                    else -> return@mapNotNull null
+                }
+                if (runCatching { catalogPage(provider, id) }.isFailure) return@mapNotNull null
+                mapOf("provider_id" to id, "title" to it.name, "artist" to (it.uploaderName ?: ""),
+                    "duration_sec" to it.duration.coerceAtLeast(0))
+            }
+    }
+
+    fun resolveCatalog(provider: String, id: String, quality: String): Map<String, Any> {
+        initialize()
+        val info = StreamInfo.getInfo(catalog(provider), catalogPage(provider, id))
+        require(info.duration > 0)
+        return selectAudio(info, quality, allowHls = true)
+    }
+
     fun resolveAudioStream(videoId: String, quality: String): Map<String, Any> {
         require(Regex("^[A-Za-z0-9_-]{11}$").matches(videoId)) { "Invalid YouTube video ID" }
         initialize()
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
+        return selectAudio(info, quality, allowHls = false)
+    }
+
+    private fun selectAudio(info: StreamInfo, quality: String, allowHls: Boolean): Map<String, Any> {
         val usable = info.audioStreams
-            .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl && it.content.startsWith("https://") && it.format != null }
+            .filter { (it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP ||
+                (allowHls && it.deliveryMethod == DeliveryMethod.HLS)) &&
+                it.isUrl && it.content.startsWith("https://") && it.format != null }
         val preferred = usable.sortedWith(compareBy<org.schabi.newpipe.extractor.stream.AudioStream> {
                 if (it.format == MediaFormat.M4A) 0 else 1
             }.thenByDescending { it.averageBitrate })
@@ -125,6 +179,7 @@ object FlowLyNewPipe {
             else usable.filter { it.averageBitrate in 1..cap }.maxByOrNull { it.averageBitrate }
                 ?: usable.minByOrNull { it.averageBitrate })
             ?: throw IllegalStateException("No direct audio stream was extracted")
-        return mapOf("url" to stream.content, "format" to (stream.format?.suffix ?: "unknown"), "bitrate" to stream.averageBitrate)
+        return mapOf("url" to stream.content, "hls" to (stream.deliveryMethod == DeliveryMethod.HLS),
+            "duration_sec" to info.duration, "format" to (stream.format?.suffix ?: "unknown"), "bitrate" to stream.averageBitrate)
     }
 }

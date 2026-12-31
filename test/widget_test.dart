@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flowly/app.dart';
@@ -908,6 +909,7 @@ void main() {
   testWidgets('catalog IDs reach Android lookup without API configuration', (
     tester,
   ) async {
+    FlutterSecureStorage.setMockInitialValues({});
     const channel = MethodChannel('com.frezzdev.flowly/newpipe');
     final messenger = tester.binding.defaultBinaryMessenger;
     var searched = false;

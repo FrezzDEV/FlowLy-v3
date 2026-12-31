@@ -15,6 +15,7 @@ import '../../core/data/api/flowly_api_service.dart';
 import '../../core/data/metadata/track_metadata.dart';
 import '../../core/ui/flowly_sheet.dart';
 import 'artist_tap.dart';
+import 'external_catalogs.dart';
 import 'sleep_timer_sheet.dart';
 import 'player_controller.dart';
 import 'vertical_track_label.dart';
@@ -767,21 +768,36 @@ class BigPlayerContentState extends State<BigPlayerContent>
                 ),
               ),
               const SizedBox(width: 8),
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
-                  child: IconButton(
-                    tooltip: 'Пожаловаться',
-                    padding: EdgeInsets.zero,
-                    iconSize: 22,
-                    icon: const Icon(
-                      Icons.report_outlined,
-                      color: Colors.white70,
+              Column(
+                children: [
+                  SizedBox.square(
+                    dimension: 44,
+                    child: IconButton(
+                      tooltip: 'Источник воспроизведения',
+                      padding: EdgeInsets.zero,
+                      iconSize: 22,
+                      color: _player.playingCatalog == null
+                          ? Colors.white70
+                          : Colors.white,
+                      icon: const Icon(Icons.graphic_eq_rounded),
+                      onPressed: () =>
+                          showCatalogs(context, _track.playerTrack),
                     ),
-                    onPressed: () => unawaited(_reportCurrentTrackAsAi()),
                   ),
-                ),
+                  SizedBox.square(
+                    dimension: 44,
+                    child: IconButton(
+                      tooltip: 'Пожаловаться',
+                      padding: EdgeInsets.zero,
+                      iconSize: 22,
+                      icon: const Icon(
+                        Icons.report_outlined,
+                        color: Colors.white70,
+                      ),
+                      onPressed: () => unawaited(_reportCurrentTrackAsAi()),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(width: 4),
               _LikeAction(

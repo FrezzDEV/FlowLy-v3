@@ -394,8 +394,8 @@ Future<void> showSaveTrackToPlaylistSheet(
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.open_in_new_rounded,color:Colors.white),
-                title: const Text('Найти в другом сервисе'),
+                leading: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+                title: const Text('Источник воспроизведения'),
                 onTap: () => showCatalogs(sheetContext, track),
               ),
               if (RoomService.instance.isGuest)

@@ -14,3 +14,7 @@ NewPipe Extractor is a free software library. Distribution of FlowLy builds cont
 
 Bundled Manrope and Onest variable fonts are distributed under the SIL Open Font License 1.1.
 See [Manrope](assets/fonts/Manrope-OFL.txt) and [Onest](assets/fonts/Onest-OFL.txt).
+
+## Yandex Music client
+
+FlowLy uses [yandex_music 1.2.2](https://pub.dev/packages/yandex_music/versions/1.2.2) by zenar56 for authorized Yandex Music playback. See the [upstream project](https://github.com/z3nsh0w/yandex_music_flutter) and [GNU GPL v3 license](https://pub.dev/packages/yandex_music/versions/1.2.2/license).
