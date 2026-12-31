@@ -6,6 +6,45 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
+    'room follows the cover and keeps the last row above the button',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final id in ['first', 'next']) {
+        final room = RoomState.fromJson({
+          'code': 'ABC234',
+          'track': {
+            'title': id,
+            'artist': 'Singer',
+            'imageUrl': 'https://example.org/$id.jpg',
+          },
+          'upcoming': [
+            for (var i = 0; i < 10; i++)
+              {'title': 'Track $i', 'artist': 'Artist'},
+          ],
+        });
+        await tester.pumpWidget(MaterialApp(home: RoomStage(room: room)));
+        expect(
+          find.image(NetworkImage('https://example.org/$id.jpg')),
+          findsOneWidget,
+        );
+      }
+      final button = find.text('Добавить трек');
+      final before = tester.getCenter(button);
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -1200),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(button), before);
+      expect(
+        tester.getBottomLeft(find.text('Track 9')).dy,
+        lessThan(before.dy - 23),
+      );
+    },
+  );
+
+  testWidgets(
     'small room shows real guest credits, picker, and member controls',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(320, 568));
@@ -26,7 +65,7 @@ void main() {
           'duration': 266,
         },
         'upcoming': [
-          {'artist': 'После дождя', 'title': 'Пульс', 'roomAddedBy': 'Антон'},
+          {'artist': 'После дождя', 'title': 'Пульс', 'roomAddedBy': '@Антон'},
           {'artist': 'Линии', 'title': 'Рядом'},
         ],
       });
@@ -34,8 +73,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1:42'), findsOneWidget);
       expect(find.text('4:26'), findsOneWidget);
-      expect(find.text('@Антон'), findsOneWidget);
-      expect(find.text('@Лера'), findsOneWidget);
+      expect(find.text('Антон'), findsOneWidget);
+      expect(find.text('Лера'), findsOneWidget);
       expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
       await tester.tap(find.text('Добавить трек'));
       await tester.pumpAndSettle();

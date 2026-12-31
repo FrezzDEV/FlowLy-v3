@@ -18,6 +18,12 @@ class _User extends Fake implements User {
   _User(this.displayName);
   @override
   final String? displayName;
+  @override
+  String get uid => 'test';
+  @override
+  List<UserInfo> get providerData => [];
+  @override
+  String get photoURL => 'https://lh3.googleusercontent.com/a/test';
 }
 
 void main() {
@@ -105,6 +111,12 @@ void main() {
           }
           if (request.method == 'POST' && !path.endsWith('/leave')) {
             final data = jsonDecode(utf8.decode(request.bodyBytes));
+            if (data['name'] == 'Лера') {
+              expect(
+                data['avatar'],
+                'https://lh3.googleusercontent.com/a/test',
+              );
+            }
             requests.add('$path ${data['name']}');
           }
           return http.Response('{"code":"ABC234","is_host":false}', 200);

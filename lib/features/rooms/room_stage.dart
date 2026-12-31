@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/data/metadata/track_metadata.dart';
+import '../player/animated_music_player.dart';
 import '../links/flow_link.dart';
 import '../player/player_controller.dart';
 import '../player/queue_controller.dart';
@@ -14,7 +16,12 @@ import 'room_service.dart';
 String _time(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
-String _name(Map member) => member['name']?.toString().trim() ?? 'Гость';
+String _plain(String name) =>
+    name.trim().replaceFirst(RegExp(r'^@+'), '').trimLeft();
+String _name(Map member) => _plain(member['name']?.toString() ?? 'Гость');
+
+PlayerTrack? _current(RoomState room, PlayerController player) =>
+    room.isHost ? player.currentTrack : player.trackFromShared(room.track);
 
 class RoomStage extends StatefulWidget {
   const RoomStage({super.key, required this.room, this.invite});
@@ -81,6 +88,14 @@ class _RoomStageState extends State<RoomStage> {
     }
   }
 
+  RoomAvatar avatar(Map? member, {String? name, double size = 36}) =>
+      RoomAvatar(
+        name ?? _name(member!),
+        photo: member?['avatar']?.toString(),
+        local: member?['self'] == true ? rooms.localPhoto : null,
+        size: size,
+      );
+
   Widget listeners() {
     final list = room.members;
     final count = list.length;
@@ -101,13 +116,7 @@ class _RoomStageState extends State<RoomStage> {
                     child: Stack(
                       children: [
                         for (var i = math.min(count, 4) - 1; i >= 0; i--)
-                          Positioned(
-                            left: i * 28.0,
-                            child: RoomAvatar(
-                              _name(list[i]),
-                              photo: list[i]['avatar']?.toString(),
-                            ),
-                          ),
+                          Positioned(left: i * 28.0, child: avatar(list[i])),
                       ],
                     ),
                   ),
@@ -140,96 +149,142 @@ class _RoomStageState extends State<RoomStage> {
   }
 
   Widget stage(double height) {
-    return Container(
-      constraints: BoxConstraints(minHeight: height),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        MediaQuery.paddingOf(context).top,
-        16,
-        12,
-      ),
-      decoration: const BoxDecoration(
-        image: DecorationImage(
-          image: AssetImage('assets/rooms/stage.png'),
-          fit: BoxFit.cover,
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              player,
+              TrackMetadataService.instance,
+            ]),
+            builder: (context, _) {
+              final track = _current(room, player);
+              final fallback = Image.asset(
+                'assets/rooms/stage.png',
+                fit: BoxFit.cover,
+              );
+              if (track == null || track.title.isEmpty) return fallback;
+              final source =
+                  AlbumCover.artworkFor(track) ??
+                  (sameRecording(track, player.currentTrack)
+                      ? AlbumCover.artworkFor(player.currentTrack)
+                      : null);
+              if (source == null) return fallback;
+              return Stack(
+                fit: StackFit.expand,
                 children: [
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                    tooltip: 'Назад',
-                    onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back),
+                  Image(
+                    image: source,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => fallback,
                   ),
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerRight,
-                    tooltip: 'Поделиться',
-                    onPressed: share,
-                    icon: const Icon(Icons.share_outlined),
-                  ),
-                ],
-              ),
-              const Text(
-                'Комната',
-                style: TextStyle(
-                  fontSize: 31,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1,
-                  height: 1.1,
-                ),
-              ),
-              Semantics(
-                button: true,
-                label: 'Скопировать код',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: room.code));
-                    message('Код скопирован');
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2, bottom: 8),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          room.code,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        const Icon(Icons.copy_rounded, size: 16),
-                      ],
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xb3000000),
+                          Color(0x80000000),
+                          Color(0x24000000),
+                          Color(0xc9000000),
+                          Color(0xf20b0807),
+                        ],
+                        stops: [0, .35, .55, .81, 1],
+                      ),
                     ),
                   ),
-                ),
+                ],
+              );
+            },
+          ),
+        ),
+        Container(
+          constraints: BoxConstraints(minHeight: height),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.paddingOf(context).top,
+            16,
+            12,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerLeft,
+                        tooltip: 'Назад',
+                        onPressed: () => Navigator.maybePop(context),
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerRight,
+                        tooltip: 'Поделиться',
+                        onPressed: share,
+                        icon: const Icon(Icons.share_outlined),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Комната',
+                    style: TextStyle(
+                      fontSize: 31,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                      height: 1.1,
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: 'Скопировать код',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () async {
+                        await Clipboard.setData(ClipboardData(text: room.code));
+                        message('Код скопирован');
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              room.code,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            const Icon(Icons.copy_rounded, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  listeners(),
+                  if (widget.invite != null && widget.invite != room.code)
+                    Text(
+                      'Чтобы войти в ${widget.invite}, сначала выйди из этой комнаты.',
+                    ),
+                  if (rooms.message case final text?) Text(text),
+                ],
               ),
-              listeners(),
-              if (widget.invite != null && widget.invite != room.code)
-                Text(
-                  'Чтобы войти в ${widget.invite}, сначала выйди из этой комнаты.',
-                ),
-              if (rooms.message case final text?) Text(text),
+              const SizedBox(height: 48),
+              _RoomPlayer(room: room, emptyAction: sending ? null : add),
             ],
           ),
-          const SizedBox(height: 48),
-          _RoomPlayer(room: room, emptyAction: sending ? null : add),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -273,7 +328,7 @@ class _RoomStageState extends State<RoomStage> {
         for (final m in room.members)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: RoomAvatar(_name(m), photo: m['avatar']?.toString()),
+            leading: avatar(m),
             title: Text(_name(m), maxLines: 1, overflow: TextOverflow.ellipsis),
             trailing: m['host'] == true
                 ? const Text('Ведущий', style: TextStyle(color: Colors.white70))
@@ -347,13 +402,12 @@ class _RoomStageState extends State<RoomStage> {
                 ),
                 if (row.by case final by?) ...[
                   const SizedBox(width: 6),
-                  RoomAvatar(
-                    by,
+                  avatar(
+                    room.members
+                        .where((m) => _name(m) == _plain(by))
+                        .firstOrNull,
+                    name: _plain(by),
                     size: 26,
-                    photo: room.members
-                        .where((m) => _name(m) == by)
-                        .firstOrNull?['avatar']
-                        ?.toString(),
                   ),
                   const SizedBox(width: 6),
                   ConstrainedBox(
@@ -361,7 +415,7 @@ class _RoomStageState extends State<RoomStage> {
                       maxWidth: MediaQuery.sizeOf(context).width * .19,
                     ),
                     child: Text(
-                      by.startsWith('@') ? by : '@$by',
+                      _plain(by),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13),
@@ -379,14 +433,21 @@ class _RoomStageState extends State<RoomStage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xff0b0807),
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
+          Positioned.fill(
             child: LayoutBuilder(
               builder: (context, box) {
+                final footer =
+                    math.max(12.0, MediaQuery.paddingOf(context).bottom) +
+                    8 +
+                    math.max(
+                      46.0,
+                      MediaQuery.textScalerOf(context).scale(17) * 1.5 + 16,
+                    );
                 final height = math.min(
                   box.maxWidth * 1.45,
-                  box.maxHeight * .615,
+                  math.max(0.0, box.maxHeight - footer) * .615,
                 );
                 return SingleChildScrollView(
                   child: Column(
@@ -397,7 +458,7 @@ class _RoomStageState extends State<RoomStage> {
                           minHeight: math.max(0, box.maxHeight - height),
                         ),
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 17),
+                        padding: EdgeInsets.fromLTRB(17, 0, 17, footer + 8),
                         decoration: const BoxDecoration(
                           borderRadius: BorderRadius.vertical(
                             top: Radius.circular(21),
@@ -450,22 +511,27 @@ class _RoomStageState extends State<RoomStage> {
               },
             ),
           ),
-          SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton.icon(
-              onPressed: sending ? null : add,
-              icon: const Icon(Icons.add, size: 25),
-              label: const Text(
-                'Добавить трек',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                minimumSize: const Size(double.infinity, 46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: FilledButton.icon(
+                onPressed: sending ? null : add,
+                icon: const Icon(Icons.add, size: 25),
+                label: const Text(
+                  'Добавить трек',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  minimumSize: const Size(double.infinity, 46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -487,9 +553,7 @@ class _RoomPlayer extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([player, player.positionTick]),
       builder: (context, _) {
-        final track = room.isHost
-            ? player.currentTrack
-            : player.trackFromShared(room.track);
+        final track = _current(room, player);
         final empty = track == null || track.title.isEmpty;
         final playing = room.isHost
             ? player.isPlaying || player.isResolvingTrack

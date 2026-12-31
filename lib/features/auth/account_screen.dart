@@ -9,7 +9,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
+import 'profile_photo.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/firebase/flowly_firebase.dart';
@@ -20,18 +20,6 @@ import '../profile/listening_stats.dart';
 import 'black_hole.dart';
 
 part 'account_actions.dart';
-
-String? googlePhoto(User user) {
-  for (final profile in user.providerData) {
-    final url = profile.photoURL?.trim();
-    if (profile.providerId == 'google.com' &&
-        url != null &&
-        url.startsWith('https://')) {
-      return url;
-    }
-  }
-  return null;
-}
 
 const settingsHeading = Padding(
   padding: EdgeInsets.fromLTRB(21, 16, 21, 8),

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import '../player/player_controller.dart';
@@ -43,9 +44,16 @@ class RoomArtwork extends StatelessWidget {
 }
 
 class RoomAvatar extends StatelessWidget {
-  const RoomAvatar(this.name, {super.key, this.photo, this.size = 36});
+  const RoomAvatar(
+    this.name, {
+    super.key,
+    this.photo,
+    this.local,
+    this.size = 36,
+  });
   final String name;
   final String? photo;
+  final File? local;
   final double size;
   @override
   Widget build(BuildContext context) {
@@ -73,7 +81,16 @@ class RoomAvatar extends StatelessWidget {
             name.hashCode % 100 / 100,
           )!,
           child: Center(
-            child: photo?.startsWith('https://') == true
+            child: local != null
+                ? Image.file(
+                    local!,
+                    fit: BoxFit.cover,
+                    width: size,
+                    height: size,
+                    cacheWidth: 128,
+                    errorBuilder: (_, _, _) => initial,
+                  )
+                : photo?.startsWith('https://') == true
                 ? CachedNetworkImage(
                     imageUrl: photo!,
                     fit: BoxFit.cover,

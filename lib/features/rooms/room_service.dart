@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import '../auth/profile_photo.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -76,6 +78,8 @@ class RoomService extends ChangeNotifier {
   static const _interval = Duration(seconds: 3);
 
   RoomState? _state;
+  File? _localPhoto;
+  File? get localPhoto => _localPhoto;
   Timer? _timer;
   bool _busy = false;
   int _session = 0;
@@ -129,7 +133,14 @@ class RoomService extends ChangeNotifier {
     final user = FlowLyFirebase.auth?.currentUser;
     final name = user?.displayName?.trim() ?? '';
     final alias = user == null ? 'Гость' : 'Слушатель';
+    final photo = user == null ? null : googlePhoto(user) ?? user.photoURL;
     final body = {
+      if (photo != null &&
+          photo.length <= 2048 &&
+          RegExp(
+            r'^https://lh[0-9]+[.]googleusercontent[.]com/',
+          ).hasMatch(photo))
+        'avatar': photo,
       'name': name.isEmpty || name.contains('@')
           ? alias
           : String.fromCharCodes(name.runes.take(40)).trimRight(),
@@ -145,6 +156,16 @@ class RoomService extends ChangeNotifier {
       _accepted.clear();
       _credits.clear();
       _pausedHere = false;
+      _localPhoto = null;
+      if (user != null) {
+        try {
+          final file = await profilePhotoFile(user.uid);
+          if (await file.exists() && session == _session) _localPhoto = file;
+        } catch (_) {
+          // The profile directory is optional, including on a fresh install.
+        }
+        if (session != _session) return;
+      }
       _state = RoomState.fromJson(json);
     } on FlowLyApiException catch (error) {
       if (session != _session) return;
@@ -259,6 +280,7 @@ class RoomService extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
     _state = null;
+    _localPhoto = null;
     _credits.clear();
     _pausedHere = false;
     _message = message;

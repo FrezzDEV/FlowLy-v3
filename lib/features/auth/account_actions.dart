@@ -25,11 +25,7 @@ extension _AccountActions on _AccountScreenState {
     );
   }
 
-  Future<File> _avatarFile() async {
-    final folder = await getApplicationSupportDirectory();
-    final key = base64Url.encode(utf8.encode(user.uid));
-    return File('${folder.path}/profile-$key.jpg');
-  }
+  Future<File> _avatarFile() => profilePhotoFile(user.uid);
 
   Widget _portrait(File? local, double size) {
     final image = _profileImage(local);
@@ -524,7 +520,9 @@ extension _AccountActions on _AccountScreenState {
     if (ok != true || !mounted) return;
     final p = PlayerController.instance;
     if (included.contains(3)) await ListeningStats.instance.load();
-    if (!mounted || user.uid != uid || !AccountLibrary.instance.isCurrentUser(uid)) {
+    if (!mounted ||
+        user.uid != uid ||
+        !AccountLibrary.instance.isCurrentUser(uid)) {
       _notice('Аккаунт изменился. Откройте экспорт заново.');
       return;
     }
