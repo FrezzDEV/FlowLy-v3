@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Compact track metadata transition shared by the mini and expanded players.
-/// The outgoing label slides up while the next label enters from below, inside
-/// a fixed-height viewport so short titles do not resize or jump the layout.
+/// The incoming text sizes the stack using its actual width and text scale.
+/// The outgoing label is positioned so it cannot affect the new layout.
 class VerticalTrackLabel extends StatefulWidget {
   const VerticalTrackLabel({
     super.key,
     required this.text,
     required this.trackKey,
-    required this.height,
     required this.duration,
     required this.style,
     this.maxLines = 1,
@@ -16,7 +14,6 @@ class VerticalTrackLabel extends StatefulWidget {
 
   final String text;
   final String trackKey;
-  final double height;
   final Duration duration;
   final TextStyle style;
   final int maxLines;
@@ -103,40 +100,35 @@ class _VerticalTrackLabelState extends State<VerticalTrackLabel>
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: widget.height,
-    child: ClipRect(
-      child: AnimatedBuilder(
-        animation: _transition,
-        builder: (context, _) {
-          final t = Curves.easeOutCubic.transform(_transition.value);
-          return Stack(
-            fit: StackFit.expand,
-            alignment: AlignmentDirectional.centerStart,
-            children: [
-              if (_previousText != null)
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: (1 - t).clamp(0.0, 1.0).toDouble(),
-                    child: Transform.translate(
-                      offset: Offset(0, -_edgeOffset * t),
-                      child: _text(_previousText!),
-                    ),
-                  ),
-                ),
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedBuilder(
+      animation: _transition,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_transition.value);
+        return Stack(
+          fit: StackFit.passthrough,
+          alignment: AlignmentDirectional.centerStart,
+          children: [
+            if (_previousText != null)
               Positioned.fill(
                 child: Opacity(
-                  opacity: t.clamp(0.0, 1.0).toDouble(),
+                  opacity: (1 - t).clamp(0.0, 1.0).toDouble(),
                   child: Transform.translate(
-                    offset: Offset(0, _edgeOffset * (1 - t)),
-                    child: _text(_shownText),
+                    offset: Offset(0, -_edgeOffset * t),
+                    child: _text(_previousText!),
                   ),
                 ),
               ),
-            ],
-          );
-        },
-      ),
+            Opacity(
+              opacity: t.clamp(0.0, 1.0).toDouble(),
+              child: Transform.translate(
+                offset: Offset(0, _edgeOffset * (1 - t)),
+                child: _text(_shownText),
+              ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }

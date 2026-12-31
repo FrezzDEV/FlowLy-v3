@@ -111,7 +111,12 @@ class HomeScreen extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 10.0;
-        final tile = (constraints.maxWidth - spacing * 2) / 3;
+        final labelSize = MediaQuery.textScalerOf(context).scale(12);
+        final columns =
+            ((constraints.maxWidth + spacing) / (30 + labelSize * 5.5))
+                .floor()
+                .clamp(1, 3);
+        final tile = (constraints.maxWidth - spacing * (columns - 1)) / columns;
         Offset? tapPosition;
         return Wrap(
           spacing: spacing,
@@ -168,13 +173,6 @@ class HomeScreen extends StatelessWidget {
                                       ? favoritesGradient
                                       : downloadsGradient,
                                 ),
-                                child: Icon(
-                                  i == 0
-                                      ? Icons.favorite_rounded
-                                      : Icons.download_rounded,
-                                  size: 34,
-                                  color: Colors.white,
-                                ),
                               )
                             else if (recentTracks[i - 2].imageUrl != null)
                               Image.network(
@@ -205,6 +203,18 @@ class HomeScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
+                                  if (i < 2)
+                                    Expanded(
+                                      child: Center(
+                                        child: Icon(
+                                          i == 0
+                                              ? Icons.favorite_rounded
+                                              : Icons.download_rounded,
+                                          size: 34,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
                                   Text(
                                     i == 0
                                         ? 'Избранное'

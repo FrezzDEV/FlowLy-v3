@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../navigation/circle_reveal_route.dart';
@@ -109,7 +110,7 @@ class CircleRevealDemoPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${playlist.tracks.length} треков',
+                    trackCountLabel(playlist.tracks.length),
                     style: const TextStyle(color: Colors.white70),
                   ),
                 ],

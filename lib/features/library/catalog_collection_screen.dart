@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import '../../navigation/main_bar.dart';
 import '../artist/artist_photo.dart';
 import 'dart:math' show min;
@@ -58,65 +59,7 @@ class CatalogCollectionScreen extends StatelessWidget {
           title: const SizedBox.shrink(),
           backgroundColor: const Color(0xFF050505),
           surfaceTintColor: Colors.transparent,
-          actions: [
-            if (albumId != null)
-              IconButton(
-                tooltip: controller.isAlbumSaved(albumId!)
-                    ? 'Убрать из библиотеки'
-                    : 'Сохранить альбом',
-                onPressed: () async {
-                  final id = albumId!;
-                  final saved = await controller.toggleSavedAlbum(
-                    albumId: id,
-                    title: title,
-                    tracks: controller.isAlbumSaved(id) ? const [] : tracks,
-                  );
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          saved
-                              ? 'Альбом сохранён в библиотеке'
-                              : 'Альбом удалён из библиотеки',
-                        ),
-                      ),
-                    );
-                  }
-                },
-                icon: Icon(
-                  controller.isAlbumSaved(albumId!)
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                ),
-              ),
-            const IconButton(
-              tooltip: 'Трансляция',
-              onPressed: null,
-              icon: Icon(Icons.cast_rounded),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Дополнительно',
-              color: const Color(0xFF202020),
-              onSelected: (value) {
-                if (value == 'save' && albumId != null) {
-                  controller.toggleSavedAlbum(
-                    albumId: albumId!,
-                    title: title,
-                    tracks: tracks,
-                  );
-                }
-              },
-              itemBuilder: (_) => [
-                if (albumId != null)
-                  const PopupMenuItem(
-                    value: 'save',
-                    child: Text('Сохранить альбом'),
-                  ),
-              ],
-              icon: const Icon(Icons.more_vert_rounded),
-            ),
-            const SizedBox(width: 8),
-          ],
+          actions: _albumActions(context, controller),
         ),
         body: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -185,92 +128,102 @@ class CatalogCollectionScreen extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             Text(
-              'Альбом  •  ${trackCount ?? tracks.length} треков  •  ${totalDuration == 0
-                      ? '—'
-                      : '${totalDuration ~/ 60} мин'}',
+              'Альбом  •  ${trackCountLabel(trackCount ?? tracks.length)}  •  ${totalDuration == 0 ? '—' : '${totalDuration ~/ 60} мин'}',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white60, fontSize: 16),
             ),
             const SizedBox(height: 27),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: SizedBox(
-                    height: 58,
-                    child: ElevatedButton.icon(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final play = SizedBox(
+                  height: 58,
+                  child: ElevatedButton.icon(
+                    onPressed: tracks.isEmpty
+                        ? null
+                        : () {
+                            controller.playTrack(tracks.first, queue: tracks);
+                            draggablePlayerKey.currentState?.open();
+                          },
+                    icon: const Icon(Icons.play_arrow_rounded, size: 29),
+                    label: const Text(
+                      'Слушать',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      disabledBackgroundColor: Colors.white24,
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                );
+                final actions = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _AlbumActionButton(
+                      icon: Icons.shuffle_rounded,
+                      tooltip: 'Перемешать',
                       onPressed: tracks.isEmpty
                           ? null
                           : () {
-                              controller.playTrack(tracks.first, queue: tracks);
+                              final index =
+                                  DateTime.now().microsecondsSinceEpoch %
+                                  tracks.length;
+                              controller.playTrack(
+                                tracks[index],
+                                queue: tracks,
+                              );
                               draggablePlayerKey.currentState?.open();
                             },
-                      icon: const Icon(Icons.play_arrow_rounded, size: 29),
-                      label: const Text(
-                        'Слушать',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: Colors.black,
-                        disabledBackgroundColor: Colors.white24,
-                        shape: const StadiumBorder(),
-                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                _AlbumActionButton(
-                  icon: Icons.shuffle_rounded,
-                  tooltip: 'Перемешать',
-                  onPressed: tracks.isEmpty
-                      ? null
-                      : () {
-                          final index =
-                              DateTime.now().microsecondsSinceEpoch %
-                              tracks.length;
-                          controller.playTrack(tracks[index], queue: tracks);
-                          draggablePlayerKey.currentState?.open();
-                        },
-                ),
-                const SizedBox(width: 10),
-                _AlbumActionButton(
-                  icon: Icons.download_rounded,
-                  tooltip: 'Скачать альбом',
-                  onPressed: tracks.isEmpty
-                      ? null
-                      : () async {
-                          final failures = await controller.downloadTracks(
-                            tracks,
-                          );
-                          if (!context.mounted || failures.isEmpty) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Не удалось скачать: ${failures.length} трек(ов).',
-                              ),
-                            ),
-                          );
-                        },
-                ),
-                const SizedBox(width: 10),
-                _AlbumActionButton(
-                  icon: Icons.more_vert_rounded,
-                  tooltip: 'Сохранить альбом',
-                  onPressed: albumId == null
-                      ? null
-                      : () {
-                          controller.toggleSavedAlbum(
-                            albumId: albumId!,
-                            title: title,
-                            tracks: tracks,
-                          );
-                        },
-                ),
-              ],
+                    const SizedBox(width: 10),
+                    _AlbumActionButton(
+                      icon: Icons.download_rounded,
+                      tooltip: 'Скачать альбом',
+                      onPressed: tracks.isEmpty
+                          ? null
+                          : () async {
+                              final failures = await controller.downloadTracks(
+                                tracks,
+                              );
+                              if (!context.mounted || failures.isEmpty) {
+                                return;
+                              }
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Не удалось скачать: ${trackCountLabel(failures.length)}.',
+                                  ),
+                                ),
+                              );
+                            },
+                    ),
+                  ],
+                );
+                final fontSize = MediaQuery.textScalerOf(context).scale(18);
+                if (constraints.maxWidth < 136 + 58 + fontSize * 4.5) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      play,
+                      const SizedBox(height: 10),
+                      Center(child: actions),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: play),
+                    const SizedBox(width: 10),
+                    actions,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 34),
             ...List<Widget>.generate(tracks.length, (index) {
@@ -385,6 +338,63 @@ class CatalogCollectionScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _albumActions(
+    BuildContext context,
+    PlayerController controller,
+  ) {
+    final id = albumId;
+    if (id == null) return const [];
+    final isSaved = controller.isAlbumSaved(id);
+    final canChange = isSaved || tracks.isNotEmpty;
+    final actionLabel = isSaved ? 'Убрать из библиотеки' : 'Сохранить альбом';
+
+    Future<void> setSaved(bool save) async {
+      // The menu can stay open while the library changes.
+      if (controller.isAlbumSaved(id) == save) return;
+      final saved = await controller.toggleSavedAlbum(
+        albumId: id,
+        title: title,
+        tracks: tracks,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              saved
+                  ? 'Альбом сохранён в библиотеке'
+                  : 'Альбом удалён из библиотеки',
+            ),
+          ),
+        );
+    }
+
+    return [
+      IconButton(
+        tooltip: actionLabel,
+        onPressed: canChange ? () => setSaved(!isSaved) : null,
+        icon: Icon(
+          isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+        ),
+      ),
+      PopupMenuButton<bool>(
+        tooltip: 'Дополнительно',
+        color: const Color(0xFF202020),
+        onSelected: setSaved,
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: !isSaved,
+            enabled: canChange,
+            child: Text(actionLabel),
+          ),
+        ],
+        icon: const Icon(Icons.more_vert_rounded),
+      ),
+      const SizedBox(width: 8),
+    ];
   }
 
   Widget _albumArtworkFallback() => Container(

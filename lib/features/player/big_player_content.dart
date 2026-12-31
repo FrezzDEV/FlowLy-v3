@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import '../../core/storage/track_storage.dart';
 import '../links/flow_link.dart';
 import 'package:flowly/design_system/style.dart' as ui;
@@ -106,7 +107,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
       child: VerticalTrackLabel(
         text: text,
         trackKey: _track.id,
-        height: 24,
         duration: _reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 210),
@@ -388,7 +388,11 @@ class BigPlayerContentState extends State<BigPlayerContent>
         } on TrackFolderException {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Не удалось удалить файл. Проверьте доступ к папке.')),
+              const SnackBar(
+                content: Text(
+                  'Не удалось удалить файл. Проверьте доступ к папке.',
+                ),
+              ),
             );
           }
           return;
@@ -534,7 +538,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
                           ),
                         ),
                         Text(
-                          '${visibleTracks.length} треков',
+                          trackCountLabel(visibleTracks.length),
                           style: const TextStyle(
                             color: Colors.white54,
                             fontSize: 12,
@@ -695,21 +699,6 @@ class BigPlayerContentState extends State<BigPlayerContent>
     final canPause = _player.isPlaying || _player.isRecoveringStream;
     final padding = MediaQuery.paddingOf(context);
     final compact = MediaQuery.sizeOf(context).height - padding.vertical < 710;
-    final metadataWidth = (MediaQuery.sizeOf(context).width - 40 - 52).clamp(
-      100.0,
-      10000.0,
-    );
-    final titlePainter = TextPainter(
-      text: TextSpan(
-        text: _track.title,
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-      ),
-      textDirection: Directionality.of(context),
-      maxLines: 2,
-    )..layout(maxWidth: metadataWidth);
-    final titleLineCount = titlePainter.computeLineMetrics().length.clamp(1, 2);
-    final titleHeight = titleLineCount == 1 ? 30.0 : 58.0;
-
     return SingleChildScrollView(
       physics: const ClampingScrollPhysics(),
       child: Column(
@@ -722,52 +711,39 @@ class BigPlayerContentState extends State<BigPlayerContent>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      height: 88,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          VerticalTrackLabel(
-                            text: _track.title,
-                            trackKey: _track.id,
-                            height: titleHeight,
-                            duration: _reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 230),
-                            maxLines: 2,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          ListenableBuilder(
-                            listenable: TrackMetadataService.instance,
-                            builder: (context, _) => _artistLine(context),
-                          ),
-                          if (_player.isRecoveringStream ||
-                              _player.playbackError != null)
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.bottomLeft,
-                                child: Text(
-                                  _player.isRecoveringStream
-                                      ? 'Восстанавливаем поток…'
-                                      : _player.playbackError!,
-                                  style: const TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 11,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                          else
-                            const Spacer(),
-                        ],
+                    VerticalTrackLabel(
+                      text: _track.title,
+                      trackKey: _track.id,
+                      duration: _reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 230),
+                      maxLines: 2,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    ListenableBuilder(
+                      listenable: TrackMetadataService.instance,
+                      builder: (context, _) => _artistLine(context),
+                    ),
+                    if (_player.isRecoveringStream ||
+                        _player.playbackError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          _player.isRecoveringStream
+                              ? 'Восстанавливаем поток…'
+                              : _player.playbackError!,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 11,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -907,9 +883,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
                     ),
                     alignment: Alignment.center,
                     child: Icon(
-                      canPause
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
+                      canPause ? Icons.pause_rounded : Icons.play_arrow_rounded,
                       color: Colors.black,
                       size: 42,
                     ),

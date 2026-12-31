@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import 'package:flowly/navigation/main_bar.dart';
 import 'package:flowly/core/settings/playback_settings.dart';
 import 'package:flowly/features/player/track_backdrop.dart';
@@ -543,6 +544,137 @@ void main() {
     expect(find.text('Скачано'), findsNothing);
     expect(find.text('Скачать все'), findsNothing);
   });
+
+  test('Russian track counts use the correct noun including teens', () {
+    for (final entry in {
+      0: 'треков',
+      1: 'трек',
+      2: 'трека',
+      4: 'трека',
+      5: 'треков',
+      11: 'треков',
+      12: 'треков',
+      14: 'треков',
+      21: 'трек',
+      22: 'трека',
+      111: 'треков',
+      114: 'треков',
+    }.entries) {
+      expect(trackCountLabel(entry.key), '${entry.key} ${entry.value}');
+    }
+  });
+
+  testWidgets(
+    'album menu respects the saved state and library shows one copy',
+    (tester) async {
+      final player = PlayerController.instance;
+      const track = PlayerTrack(
+        title: 'Огни',
+        artist: 'Пример',
+        album: 'Город',
+        deezerAlbumId: 42,
+        color: Colors.blue,
+        icon: Icons.music_note,
+        duration: Duration(minutes: 3),
+      );
+      final original = PlayerController.catalog;
+      addTearDown(() => PlayerController.catalog = original);
+      PlayerController.catalog = [track];
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: CatalogCollectionScreen(
+            title: 'Город',
+            tracks: [track],
+            albumId: 42,
+          ),
+        ),
+      );
+      expect(find.byTooltip('Трансляция'), findsNothing);
+      await tester.tap(find.byTooltip('Дополнительно'));
+      await pumpUi(tester);
+      await tester.tap(find.text('Сохранить альбом'));
+      await pumpUi(tester);
+      expect(player.isAlbumSaved(42), isTrue);
+      await tester.tap(find.byTooltip('Дополнительно'));
+      await pumpUi(tester);
+      expect(find.text('Сохранить альбом'), findsNothing);
+      expect(find.text('Убрать из библиотеки'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await pumpUi(tester);
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: LibraryScreen())),
+      );
+      await tester.tap(find.text('Альбомы'));
+      await pumpUi(tester);
+      expect(find.text('Город'), findsOneWidget);
+      expect(find.text('1 трек · сохранено'), findsOneWidget);
+      await player.toggleSavedAlbum(
+        albumId: 42,
+        title: 'Город',
+        tracks: [track],
+      );
+      await pumpUi(tester);
+      expect(find.text('Город'), findsOneWidget);
+      expect(find.text('1 трек · сохранено'), findsNothing);
+    },
+  );
+
+  testWidgets('personal playlist banner opens name and cover editor', (
+    tester,
+  ) async {
+    final player = PlayerController.instance;
+    final playlist = await player.createPlaylist('Вечерние треки');
+    await tester.pumpWidget(
+      MaterialApp(home: PlaylistDetailScreen(playlistId: playlist.id)),
+    );
+    await tester.tap(find.text('Изменить'));
+    await pumpUi(tester);
+    expect(find.text('Выбрать обложку'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Утренние треки');
+    await tester.tap(find.text('Сохранить'));
+    await pumpUi(tester);
+    expect(find.text('Утренние треки'), findsOneWidget);
+    expect(player.playlistById(playlist.id)!.name, 'Утренние треки');
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: PlaylistDetailScreen(
+          playlistId: PlayerController.favoritesPlaylistId,
+        ),
+      ),
+    );
+    expect(find.text('Изменить'), findsNothing);
+  });
+
+  testWidgets(
+    'personal playlist removal requires confirmation from the bookmark',
+    (tester) async {
+      final player = PlayerController.instance;
+      final playlist = await player.createPlaylist('Проверка закладки');
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => PlaylistDetailScreen(playlistId: playlist.id),
+            ),
+          );
+      await pumpUi(tester);
+      expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
+      final bookmark = find.byTooltip('Убрать из библиотеки');
+      await tester.tap(bookmark);
+      await pumpUi(tester);
+      expect(find.text('Удалить плейлист?'), findsOneWidget);
+      await tester.tap(find.text('Отмена'));
+      await pumpUi(tester);
+      expect(player.playlistById(playlist.id), isNotNull);
+      await tester.tap(bookmark);
+      await pumpUi(tester);
+      await tester.tap(find.text('Удалить'));
+      await pumpUi(tester);
+      expect(player.playlistById(playlist.id), isNull);
+      expect(find.byType(PlaylistDetailScreen), findsNothing);
+    },
+  );
 
   testWidgets('library categories open artists and albums', (tester) async {
     await tester.pumpWidget(const FlowLyApp());

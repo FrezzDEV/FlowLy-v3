@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../navigation/reveal_stagger.dart';
@@ -73,7 +74,7 @@ class PlaylistPage extends StatelessWidget {
           const SizedBox(height: 24),
           RevealHeader(
             child: Text(
-              '${playlist.tracks.length} треков',
+              trackCountLabel(playlist.tracks.length),
               style: const TextStyle(
                 color: Colors.white60,
                 fontSize: 14,

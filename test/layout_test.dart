@@ -1,3 +1,5 @@
+import 'package:flowly/features/library/catalog_collection_screen.dart';
+import 'package:flowly/features/player/vertical_track_label.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
@@ -58,6 +60,21 @@ void main() {
     }
 
     await capture('home');
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    for (final (icon, label) in [
+      (Icons.favorite_rounded, 'Избранное'),
+      (Icons.download_rounded, 'Загрузки'),
+    ]) {
+      expect(
+        tester.getBottomLeft(find.byIcon(icon).first).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.text(label).first).dy),
+      );
+    }
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    tester.view.physicalSize = const Size(360, 780);
     final player = PlayerController.instance;
     player.debugStartPlayback = (_) async => null;
     await player.playTrack(
@@ -78,6 +95,32 @@ void main() {
     final queue = tester.getRect(find.byTooltip('Очередь'));
     expect(queue.bottom, lessThanOrEqualTo(640));
 
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    await tester.pump();
+    final title = find.descendant(
+      of: find.byType(VerticalTrackLabel),
+      matching: find.text('Северное сияние'),
+    );
+    expect(tester.getSize(title).height, greaterThanOrEqualTo(72));
+    expect(
+      tester.getBottomLeft(title).dy,
+      lessThanOrEqualTo(
+        tester.getTopLeft(find.byKey(const ValueKey('big-player-artist'))).dy,
+      ),
+    );
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    tester.view.physicalSize = const Size(360, 780);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CatalogCollectionScreen(
+          title: 'Альбом',
+          tracks: [player.currentTrack],
+        ),
+      ),
+    );
+    final play = tester.renderObject<RenderParagraph>(find.text('Слушать'));
+    expect(play.didExceedMaxLines, isFalse);
+    expect(play.size.height, lessThan(36));
     await tester.pumpWidget(const SizedBox());
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();

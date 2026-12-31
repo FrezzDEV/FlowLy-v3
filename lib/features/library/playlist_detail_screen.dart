@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import '../../navigation/main_bar.dart';
 import 'community_playlists.dart';
 import '../links/flow_link.dart';
@@ -48,8 +49,7 @@ class PlaylistDetailScreen extends StatelessWidget {
       );
     }
     final text =
-        'Плейлист «${playlist.name}» в FlowLy\n${link?.toString() ??
-            playlist.tracks.map((t) => '${t.title} — ${t.artist}').join('\n')}';
+        'Плейлист «${playlist.name}» в FlowLy\n${link?.toString() ?? playlist.tracks.map((t) => '${t.title} — ${t.artist}').join('\n')}';
     await SharePlus.instance.share(
       ShareParams(title: playlist.name, text: text),
     );
@@ -97,6 +97,7 @@ class PlaylistDetailScreen extends StatelessWidget {
             !playlist.published &&
             !playlist.isSystem &&
             !playlist.id.startsWith('saved_album_');
+        final removeOwnPlaylist = ownPlaylist && saved?.isBookmarked == true;
         final bannerColor = isFavorites
             ? const Color(0xFF8E54E9)
             : isOffline
@@ -132,12 +133,6 @@ class PlaylistDetailScreen extends StatelessWidget {
                   icon: const Icon(Icons.public_rounded),
                   onPressed: () => Community.publish(context, playlist),
                 ),
-              if (ownPlaylist)
-                IconButton(
-                  tooltip: 'Удалить плейлист',
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  onPressed: () => _deletePlaylist(context, playlist),
-                ),
             ],
           ),
           body: SafeArea(
@@ -152,7 +147,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                       children: [
                         Container(
                           width: double.infinity,
-                          height: 214,
+                          constraints: const BoxConstraints(minHeight: 214),
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(22),
@@ -176,6 +171,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                                   ),
                           ),
                           child: Stack(
+                            fit: StackFit.passthrough,
                             children: [
                               if (playlist.coverPath != null)
                                 Positioned.fill(
@@ -211,101 +207,143 @@ class PlaylistDetailScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              Positioned(
-                                left: 20,
-                                right: 20,
-                                bottom: 20,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    if (playlist.coverPath != null)
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: Image.file(
-                                          File(playlist.coverPath!),
-                                          width: 72,
-                                          height: 72,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              _playlistArtworkFallback(
-                                                isFavorites: isFavorites,
-                                                isDownloads: isDownloads,
-                                                isOffline: isOffline,
-                                                color: bannerColor,
-                                              ),
-                                        ),
-                                      )
-                                    else if (playlist.tracks.isNotEmpty &&
-                                        playlist.tracks.first.imageUrl != null)
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: Image.network(
-                                          playlist.tracks.first.imageUrl!,
-                                          width: 72,
-                                          height: 72,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              _playlistArtworkFallback(
-                                                isFavorites: isFavorites,
-                                                isDownloads: isDownloads,
-                                                isOffline: isOffline,
-                                                color: bannerColor,
-                                              ),
-                                        ),
-                                      )
-                                    else
-                                      _playlistArtworkFallback(
-                                        isFavorites: isFavorites,
-                                        isDownloads: isDownloads,
-                                        isOffline: isOffline,
-                                        color: bannerColor,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  if (ownPlaylist)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: 10,
+                                        right: 10,
                                       ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            isFavorites
-                                                ? 'Твои любимые треки'
-                                                : isDownloads
-                                                ? 'Сохранённая музыка'
-                                                : playlist.author ??
-                                                      'Твоя подборка',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 5),
-                                          Text(
-                                            playlist.name,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 25,
-                                              height: 1.05,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 5),
-                                          Text(
-                                            '${playlist.tracks.length} треков',
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ],
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: Colors.black54,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        onPressed: () => showEditPlaylistDialog(
+                                          context,
+                                          playlistId,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.edit_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Изменить'),
                                       ),
+                                    )
+                                  else
+                                    const SizedBox.shrink(),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      12,
+                                      20,
+                                      20,
                                     ),
-                                  ],
-                                ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        if (playlist.coverPath != null)
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            child: Image.file(
+                                              File(playlist.coverPath!),
+                                              width: 72,
+                                              height: 72,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _playlistArtworkFallback(
+                                                    isFavorites: isFavorites,
+                                                    isDownloads: isDownloads,
+                                                    isOffline: isOffline,
+                                                    color: bannerColor,
+                                                  ),
+                                            ),
+                                          )
+                                        else if (playlist.tracks.isNotEmpty &&
+                                            playlist.tracks.first.imageUrl !=
+                                                null)
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            child: Image.network(
+                                              playlist.tracks.first.imageUrl!,
+                                              width: 72,
+                                              height: 72,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  _playlistArtworkFallback(
+                                                    isFavorites: isFavorites,
+                                                    isDownloads: isDownloads,
+                                                    isOffline: isOffline,
+                                                    color: bannerColor,
+                                                  ),
+                                            ),
+                                          )
+                                        else
+                                          _playlistArtworkFallback(
+                                            isFavorites: isFavorites,
+                                            isDownloads: isDownloads,
+                                            isOffline: isOffline,
+                                            color: bannerColor,
+                                          ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                isFavorites
+                                                    ? 'Твои любимые треки'
+                                                    : isDownloads
+                                                    ? 'Сохранённая музыка'
+                                                    : playlist.author ??
+                                                          'Твоя подборка',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 5),
+                                              Text(
+                                                playlist.name,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 25,
+                                                  height: 1.05,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 5),
+                                              Text(
+                                                trackCountLabel(
+                                                  playlist.tracks.length,
+                                                ),
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -332,10 +370,16 @@ class PlaylistDetailScreen extends StatelessWidget {
                                 icon: const Icon(Icons.share_rounded, size: 22),
                               ),
                               IconButton(
-                                tooltip: saved?.isBookmarked == true
+                                tooltip: removeOwnPlaylist
+                                    ? 'Убрать из библиотеки'
+                                    : saved?.isBookmarked == true
                                     ? 'Убрать из закладок'
                                     : 'Сохранить в закладки',
                                 onPressed: () {
+                                  if (removeOwnPlaylist) {
+                                    _deletePlaylist(context, playlist);
+                                    return;
+                                  }
                                   if (!playlist.published) {
                                     controller.togglePlaylistBookmark(
                                       playlistId,
@@ -354,20 +398,6 @@ class PlaylistDetailScreen extends StatelessWidget {
                                   size: 22,
                                 ),
                               ),
-                              if (!playlist.published)
-                                IconButton(
-                                  tooltip: 'Изменить плейлист',
-                                  onPressed: () async {
-                                    await showEditPlaylistDialog(
-                                      context,
-                                      playlistId,
-                                    );
-                                  },
-                                  icon: const Icon(
-                                    Icons.edit_rounded,
-                                    size: 22,
-                                  ),
-                                ),
                             ],
                             if (!isDownloads)
                               ValueListenableBuilder<int>(
@@ -376,7 +406,9 @@ class PlaylistDetailScreen extends StatelessWidget {
                                   final progress = controller.batchProgressOf(
                                     playlistId,
                                   );
-                                  if (controller.isBatchInProgress(playlistId)) {
+                                  if (controller.isBatchInProgress(
+                                    playlistId,
+                                  )) {
                                     return SizedBox(
                                       width: 48,
                                       height: 48,
@@ -388,8 +420,8 @@ class PlaylistDetailScreen extends StatelessWidget {
                                       ),
                                     );
                                   }
-                                  final allTracksDownloaded =
-                                      controller.allDownloaded(playlist.tracks);
+                                  final allTracksDownloaded = controller
+                                      .allDownloaded(playlist.tracks);
                                   return IconButton(
                                     tooltip: allTracksDownloaded
                                         ? 'Все треки уже загружены'
@@ -413,7 +445,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                                             ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  'Не удалось скачать: ${failures.length} трек(ов).',
+                                                  'Не удалось скачать: ${trackCountLabel(failures.length)}.',
                                                 ),
                                               ),
                                             );

@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import '../../navigation/main_bar.dart';
 import '../artist/artist_photo.dart';
 import 'local_import.dart';
@@ -50,6 +51,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
             .where((playlist) => playlist.id.startsWith('saved_album_'))
             .toList();
 
+        final savedAlbumIds = {
+          for (final album in savedAlbums)
+            album.id.substring('saved_album_'.length),
+        };
         final tracksByArtist = <String, List<PlayerTrack>>{};
         final tracksByAlbum = <String, List<PlayerTrack>>{};
         for (final track in PlayerController.catalog) {
@@ -59,6 +64,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
               track.deezerAlbumId?.toString() ??
               '${track.album.toLowerCase()}|${track.artist.toLowerCase()}';
           tracksByArtist.putIfAbsent(artistKey, () => []).add(track);
+          // Prefer the saved snapshot, which also works without a catalog.
+          if (savedAlbumIds.contains(albumKey)) continue;
           tracksByAlbum.putIfAbsent(albumKey, () => []).add(track);
         }
         final artists = tracksByArtist.keys.toList()
@@ -119,7 +126,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Icons.favorite_rounded,
                   const Color(0xFF7D376F),
                   favorites.name,
-                  '${favorites.tracks.length} треков',
+                  trackCountLabel(favorites.tracks.length),
                   gradient: favoritesGradient,
                   useSkeletonWhenNoImage: false,
                   onTapAt: (position) => _openPlaylist(
@@ -132,7 +139,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Icons.download_rounded,
                   const Color(0xFF32664E),
                   downloads.name,
-                  '${downloads.tracks.length} треков',
+                  trackCountLabel(downloads.tracks.length),
                   gradient: downloadsGradient,
                   useSkeletonWhenNoImage: false,
                   onTapAt: (position) => _openPlaylist(
@@ -145,7 +152,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Icons.auto_awesome_rounded,
                   const Color(0xFFFF5F6D),
                   'Офлайн-рекомендации',
-                  '${controller.playlistById(PlayerController.offlinePlaylistId)?.tracks.length ?? 0} треков',
+                  trackCountLabel(
+                    controller
+                            .playlistById(PlayerController.offlinePlaylistId)
+                            ?.tracks
+                            .length ??
+                        0,
+                  ),
                   gradient: offlineGradient,
                   useSkeletonWhenNoImage: false,
                   onTapAt: (position) => _openPlaylist(
@@ -213,7 +226,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ? playlist.tracks.first.color
                         : const Color(0xFF275F7D),
                     playlist.name,
-                    playlist.author ?? '${playlist.tracks.length} треков',
+                    playlist.author ?? trackCountLabel(playlist.tracks.length),
                     networkImageUrl: playlist.published
                         ? playlist.tracks.firstOrNull?.imageUrl
                         : null,
@@ -240,7 +253,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     Icons.person_rounded,
                     tracksByArtist[artistKey]!.first.color,
                     tracksByArtist[artistKey]!.first.artist,
-                    '${tracksByArtist[artistKey]!.length} треков',
+                    trackCountLabel(tracksByArtist[artistKey]!.length),
                     networkImageUrl:
                         tracksByArtist[artistKey]!.first.artistImageUrl ??
                         tracksByArtist[artistKey]!.first.imageUrl,
@@ -258,7 +271,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     Icons.album_rounded,
                     tracksByAlbum[albumKey]!.first.color,
                     tracksByAlbum[albumKey]!.first.album,
-                    '${tracksByAlbum[albumKey]!.first.albumTrackCount ?? tracksByAlbum[albumKey]!.length} треков · ${tracksByAlbum[albumKey]!.first.artist}',
+                    '${trackCountLabel(tracksByAlbum[albumKey]!.first.albumTrackCount ?? tracksByAlbum[albumKey]!.length)} · ${tracksByAlbum[albumKey]!.first.artist}',
                     networkImageUrl: tracksByAlbum[albumKey]!.first.imageUrl,
                     onTapAt: (position) => _openCollection(
                       context,
@@ -278,7 +291,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         ? album.tracks.first.color
                         : const Color(0xFF343943),
                     album.name,
-                    '${album.tracks.length} треков · сохранено',
+                    '${trackCountLabel(album.tracks.length)} · сохранено',
                     networkImageUrl: album.tracks.isNotEmpty
                         ? album.tracks.first.imageUrl
                         : null,
@@ -391,7 +404,9 @@ class _FilterChip extends StatelessWidget {
     child: Chip(
       label: Text(
         label,
-        style: const TextStyle(fontWeight: ui.defaultStyle ? null : FontWeight.w700),
+        style: const TextStyle(
+          fontWeight: ui.defaultStyle ? null : FontWeight.w700,
+        ),
       ),
       shape: ui.defaultStyle ? null : const StadiumBorder(),
       backgroundColor: selected

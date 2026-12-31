@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import '../player/external_catalogs.dart';
 import '../../core/ui/library_gradients.dart';
 import '../player/track_versions.dart';
@@ -394,7 +395,10 @@ Future<void> showSaveTrackToPlaylistSheet(
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+                leading: const Icon(
+                  Icons.graphic_eq_rounded,
+                  color: Colors.white,
+                ),
                 title: const Text('Источник воспроизведения'),
                 onTap: () => showCatalogs(sheetContext, track),
               ),
@@ -501,7 +505,7 @@ Future<void> showSaveTrackToPlaylistSheet(
                           ),
                   ),
                   title: Text(playlist.name),
-                  subtitle: Text('${playlist.tracks.length} треков'),
+                  subtitle: Text(trackCountLabel(playlist.tracks.length)),
                   trailing: Icon(
                     controller.playlistContains(playlist, track)
                         ? Icons.check_circle_rounded
@@ -583,7 +587,7 @@ Future<void> showPlaylistDetailsSheet(
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${playlist.tracks.length} треков',
+                              trackCountLabel(playlist.tracks.length),
                               style: const TextStyle(color: Colors.white60),
                             ),
                           ],

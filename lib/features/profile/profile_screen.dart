@@ -1,3 +1,4 @@
+import 'package:flowly/core/ui/track_count.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/flowly_accent.dart';
@@ -85,7 +86,13 @@ class ProfileScreen extends StatelessWidget {
           _line('Подписки', player.favoriteArtists.join(', ')),
         _line(
           'В избранном',
-          '${player.playlistById(PlayerController.favoritesPlaylistId)?.tracks.length ?? 0} треков',
+          trackCountLabel(
+            player
+                    .playlistById(PlayerController.favoritesPlaylistId)
+                    ?.tracks
+                    .length ??
+                0,
+          ),
         ),
         if (history.isNotEmpty) const _Title('История по месяцам'),
         for (final key in history)
