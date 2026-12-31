@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import '../player/player_controller.dart';
 import '../player/queue_controller.dart';
 import 'room_artwork.dart';
 import 'room_picker.dart';
+import 'room_lyrics.dart';
 import 'room_service.dart';
 
 String _time(Duration d) =>
@@ -22,6 +24,8 @@ String _name(Map member) => _plain(member['name']?.toString() ?? 'Гость');
 
 PlayerTrack? _current(RoomState room, PlayerController player) =>
     room.isHost ? player.currentTrack : player.trackFromShared(room.track);
+
+enum _Tab { queue, members, lyrics }
 
 class RoomStage extends StatefulWidget {
   const RoomStage({super.key, required this.room, this.invite});
@@ -35,7 +39,7 @@ class _RoomStageState extends State<RoomStage> {
   final rooms = RoomService.instance;
   final player = PlayerController.instance;
   RoomState get room => widget.room;
-  bool members = false;
+  _Tab selectedTab = _Tab.queue;
   bool sending = false;
 
   void message(String text) {
@@ -79,7 +83,7 @@ class _RoomStageState extends State<RoomStage> {
         return;
       }
       if (!mounted) return;
-      setState(() => members = false);
+      setState(() => selectedTab = _Tab.queue);
       message(room.isHost ? 'Трек добавлен' : 'Трек предложен ведущему');
     } catch (_) {
       message('Не удалось добавить трек');
@@ -288,16 +292,17 @@ class _RoomStageState extends State<RoomStage> {
     );
   }
 
-  Widget tab(String title, bool people) {
-    final selected = members == people;
-    return Flexible(
+  Widget tab(String title, _Tab target) {
+    final selected = selectedTab == target;
+    return Expanded(
       child: Semantics(
         selected: selected,
         button: true,
         child: InkWell(
-          onTap: () => setState(() => members = people),
+          onTap: () => setState(() => selectedTab = target),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 3),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
@@ -306,14 +311,17 @@ class _RoomStageState extends State<RoomStage> {
                 ),
               ),
             ),
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 17,
-                color: selected ? Colors.white : Colors.white60,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 17,
+                  color: selected ? Colors.white : Colors.white60,
+                ),
               ),
             ),
           ),
@@ -358,74 +366,135 @@ class _RoomStageState extends State<RoomStage> {
                 (track: t, by: entry['roomAddedBy']?.toString() ?? hostName),
           ];
     if (tracks.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 26),
-        child: Text(
-          'В очереди пока нет треков',
-          style: TextStyle(color: Colors.white60),
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 26),
+          child: Text(
+            'В очереди пока нет треков',
+            style: TextStyle(color: Colors.white60),
+          ),
         ),
       );
     }
-    return Column(
-      children: [
-        for (final row in tracks)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
+
+    Widget tile(({PlayerTrack track, String? by}) row) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          RoomArtwork(row.track),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                RoomArtwork(row.track),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        row.track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        row.track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
+                Text(
+                  row.track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (row.by case final by?) ...[
-                  const SizedBox(width: 6),
-                  avatar(
-                    room.members
-                        .where((m) => _name(m) == _plain(by))
-                        .firstOrNull,
-                    name: _plain(by),
-                    size: 26,
-                  ),
-                  const SizedBox(width: 6),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).width * .19,
-                    ),
-                    child: Text(
-                      _plain(by),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                ],
+                Text(
+                  row.track.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, color: Colors.white70),
+                ),
               ],
             ),
           ),
-      ],
+          if (row.by case final by?) ...[
+            const SizedBox(width: 6),
+            avatar(
+              room.members.where((m) => _name(m) == _plain(by)).firstOrNull,
+              name: _plain(by),
+              size: 26,
+            ),
+            const SizedBox(width: 6),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .19,
+              ),
+              child: Text(
+                _plain(by),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (!room.isHost) {
+      return SliverToBoxAdapter(
+        child: Column(children: tracks.map(tile).toList()),
+      );
+    }
+    final offset = player.currentQueueIndex + 1;
+    return SliverReorderableList(
+      key: ObjectKey(player.currentTrack),
+      itemCount: tracks.length,
+      onReorderItem: (from, to) {
+        if (from == to) return;
+        player.moveInQueue(offset + from, offset + to + (to > from ? 1 : 0));
+        unawaited(rooms.sync());
+      },
+      proxyDecorator: (child, _, _) => Material(
+        color: const Color(0xff40271d),
+        elevation: 6,
+        borderRadius: BorderRadius.circular(12),
+        child: child,
+      ),
+      itemBuilder: (context, index) {
+        final row = tracks[index];
+        return ReorderableDelayedDragStartListener(
+          key: ObjectKey(row.track),
+          index: index,
+          child: InkWell(
+            onTap: () async {
+              // Promote the selection before playing so skipped songs stay queued.
+              if (index > 0) player.moveInQueue(offset + index, offset);
+              await player.playQueuedTrack(row.track);
+              if (mounted && rooms.state?.code == room.code) await rooms.sync();
+            },
+            child: tile(row),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget content() {
+    if (selectedTab == _Tab.members) {
+      return SliverToBoxAdapter(child: participants());
+    }
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        if (selectedTab == _Tab.queue) return queue();
+        final track = _current(room, player);
+        return SliverToBoxAdapter(
+          child: track == null || track.title.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('Сейчас ничего не играет')),
+                )
+              : RoomLyrics(
+                  key: ValueKey((
+                    track.deezerId,
+                    track.title,
+                    track.artist,
+                    track.album,
+                    track.duration,
+                  )),
+                  track: track,
+                  room: room,
+                ),
+        );
+      },
     );
   }
 
@@ -449,64 +518,69 @@ class _RoomStageState extends State<RoomStage> {
                   box.maxWidth * 1.45,
                   math.max(0.0, box.maxHeight - footer) * .615,
                 );
-                return SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      stage(height),
-                      Container(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(0, box.maxHeight - height),
+                return CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(child: stage(height)),
+                    DecoratedSliver(
+                      decoration: const BoxDecoration(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(21),
                         ),
-                        width: double.infinity,
-                        padding: EdgeInsets.fromLTRB(17, 0, 17, footer + 8),
-                        decoration: const BoxDecoration(
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(21),
-                          ),
-                          border: Border(
-                            top: BorderSide(color: Colors.white24, width: .6),
-                          ),
-                          gradient: RadialGradient(
-                            center: Alignment(-.55, -1),
-                            radius: 1.34,
-                            colors: [
-                              Color(0xff371e14),
-                              Color(0xff1c100c),
-                              Color(0xff0b0807),
-                            ],
-                          ),
+                        border: Border(
+                          top: BorderSide(color: Colors.white24, width: .6),
                         ),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 4,
-                              margin: const EdgeInsets.only(top: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.white30,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                            DecoratedBox(
-                              decoration: const BoxDecoration(
-                                border: Border(
-                                  bottom: BorderSide(color: Colors.white12),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  tab('Очередь', false),
-                                  tab('Участники', true),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            if (members) participants() else queue(),
+                        gradient: RadialGradient(
+                          center: Alignment(-.55, -1),
+                          radius: 1.34,
+                          colors: [
+                            Color(0xff371e14),
+                            Color(0xff1c100c),
+                            Color(0xff0b0807),
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                      sliver: SliverPadding(
+                        padding: EdgeInsets.fromLTRB(17, 0, 17, footer + 8),
+                        sliver: SliverMainAxisGroup(
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 4,
+                                    margin: const EdgeInsets.only(top: 8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white30,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                  DecoratedBox(
+                                    decoration: const BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: Colors.white12,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        tab('Очередь', _Tab.queue),
+                                        tab('Участники', _Tab.members),
+                                        tab('Текст', _Tab.lyrics),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                ],
+                              ),
+                            ),
+                            content(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
