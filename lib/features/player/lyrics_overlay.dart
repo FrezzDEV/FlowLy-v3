@@ -1,14 +1,13 @@
 import '../../core/data/metadata/track_metadata.dart';
 import '../../design_system/style.dart' show artistCaption;
+
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/data/lyrics/lrclib_service.dart';
-import 'animated_music_player.dart' show AlbumCover;
 import 'lyrics_fill.dart';
 import 'player_controller.dart';
 
@@ -176,41 +175,6 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
         ),
       );
     });
-  }
-
-  Widget _backdrop() {
-    final track = widget.player.currentTrack;
-    final size = MediaQuery.sizeOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(
-          color: Color.alphaBlend(
-            track.color.withValues(alpha: .35),
-            const Color(0xFF191919),
-          ),
-        ),
-        IgnorePointer(
-          child: Opacity(
-            opacity: .30,
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 54, sigmaY: 54),
-              child: SizedBox.expand(
-                child: FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(
-                    width: size.height,
-                    height: size.height,
-                    child: AlbumCover(track: track, size: size.height),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const ColoredBox(color: Color(0x57000000)),
-      ],
-    );
   }
 
   Widget _lyricLine(
@@ -515,7 +479,8 @@ class _LyricsImmersiveLayerState extends State<LyricsImmersiveLayer>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned.fill(child: _backdrop()),
+            // Keep the player gradient moving continuously behind the lyrics.
+            const Positioned.fill(child: ColoredBox(color: Color(0x33000000))),
             Positioned(
               top: top + 14,
               left: 82,

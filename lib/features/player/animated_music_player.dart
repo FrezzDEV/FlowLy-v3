@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/data/metadata/track_metadata.dart';
 import '../../core/ui/flowly_skeleton.dart';
 import '../../design_system/style.dart' as ui;
@@ -11,17 +13,21 @@ class AlbumCover extends StatelessWidget {
   final PlayerTrack track;
   final double size;
 
+  static ImageProvider? artworkFor(PlayerTrack track) {
+    final path = track.localArtworkPath;
+    final url = TrackMetadataService.instance.coverFor(track);
+    return path != null && path.isNotEmpty
+        ? FileImage(File(path))
+        : url == null || url.isEmpty
+        ? null
+        : NetworkImage(url);
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: TrackMetadataService.instance,
     builder: (context, _) {
-      final path = track.localArtworkPath;
-      final url = TrackMetadataService.instance.coverFor(track);
-      final ImageProvider? source = path != null && path.isNotEmpty
-          ? FileImage(File(path))
-          : url == null || url.isEmpty
-          ? null
-          : NetworkImage(url);
+      final source = artworkFor(track);
       final placeholder = DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
