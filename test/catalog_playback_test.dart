@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flowly/core/data/providers/catalog_streams.dart';
 import 'package:flowly/features/player/player_controller.dart';
@@ -29,13 +30,28 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       const native = MethodChannel('com.frezzdev.flowly/newpipe');
       const audio = 'com.ryanheise.just_audio';
+      final reports = <Map>[];
       final loaded = <String>[];
       final started = <int>[];
       var startedFull = Completer<void>();
       final searches = <String>[];
       final resolved = <String>[];
       var seconds = 30;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('flowly/playback_diagnostics'),
+        (_) async => {
+          'http_status': 403,
+          'exo_code': 2004,
+          'exo_name': 'ERROR_CODE_IO_BAD_HTTP_STATUS',
+        },
+      );
       messenger.setMockMethodCallHandler(native, (call) async {
+        if (call.method == 'resolveAudioStream') {
+          return {
+            'url': 'https://test.invalid/youtube?token=private',
+            'format': 'm4a',
+          };
+        }
         if (call.method == 'searchCatalog') {
           final provider = call.arguments['provider'] as String;
           searches.add(provider);
@@ -89,6 +105,9 @@ void main() {
               (call) async {
                 if (call.method == 'load') {
                   final child = call.arguments['audioSource']['children'][0];
+                  if (child['uri'].contains('/youtube')) {
+                    throw PlatformException(code: '0', message: 'Source error');
+                  }
                   loaded.add(child['type'] as String);
                   seconds = child['uri'].endsWith('/clip') ? 30 : 191;
                   final micros = Duration(seconds: seconds).inMicroseconds;
@@ -119,25 +138,43 @@ void main() {
       );
       final player = PlayerController.instance;
       player.debugRadioSources = (_) => const RadioSources();
-      await http.runWithClient(() async {
-        await player.playFromCatalog(track, Catalog.soundcloud);
-        await startedFull.future.timeout(const Duration(seconds: 3));
-        expect(resolved, ['band/clip', 'band/song']);
-        expect(player.playbackError, isNull);
-        expect(loaded, ['hls', 'hls']);
-        expect(started, [191]);
-        expect(player.playingCatalog, Catalog.soundcloud);
-        await player.pausePlayback();
-        expect(searches, ['soundcloud']);
-        // Automatic mode tries the next service if the first returns a clip.
-        startedFull = Completer<void>();
-        await player.playFromCatalog(track, null);
-        await startedFull.future.timeout(const Duration(seconds: 3));
-        expect(searches, ['soundcloud', 'soundcloud', 'bandcamp']);
-        expect(player.playingCatalog, Catalog.bandcamp);
-        expect(started, [191, 191]);
-        await player.pausePlayback();
-      }, () => MockClient((_) async => http.Response('', 404)));
+      await http.runWithClient(
+        () async {
+          await player.playFromCatalog(track, Catalog.soundcloud);
+          await startedFull.future.timeout(const Duration(seconds: 3));
+          expect(resolved, ['band/clip', 'band/song']);
+          expect(player.playbackError, isNull);
+          expect(loaded, ['hls', 'hls']);
+          expect(started, [191]);
+          expect(player.playingCatalog, Catalog.soundcloud);
+          await player.pausePlayback();
+          expect(searches, ['soundcloud']);
+          // Automatic mode tries the next service if the first returns a clip.
+          startedFull = Completer<void>();
+          await player.playFromCatalog(track, null);
+          await startedFull.future.timeout(const Duration(seconds: 3));
+          expect(searches, ['soundcloud', 'soundcloud', 'bandcamp']);
+          expect(player.playingCatalog, Catalog.bandcamp);
+          expect(started, [191, 191]);
+          await player.pausePlayback();
+        },
+        () => MockClient((r) async {
+          if (r.url.path.endsWith('/playback/errors')) {
+            reports.add(jsonDecode(utf8.decode(r.bodyBytes)) as Map);
+            return http.Response('', 204);
+          }
+          return http.Response('', 404);
+        }),
+      );
+      expect(reports.map((event) => event['provider']), [
+        'soundcloud',
+        'youtube_music',
+      ]);
+      expect(reports.first['reason'], 'duration_mismatch');
+      expect(reports.last['stage'], 'open');
+      expect(reports.last['http_status'], 403);
+      expect(reports.last['player_code'], 0);
+      expect(reports.toString(), isNot(contains('private')));
     },
   );
 }

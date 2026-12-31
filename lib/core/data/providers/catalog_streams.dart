@@ -29,7 +29,8 @@ enum Catalog {
 }
 
 class CatalogUnavailable implements Exception {
-  const CatalogUnavailable(this.message);
+  const CatalogUnavailable(this.message, {this.statusCode});
+  final int? statusCode;
   final String message;
   @override
   String toString() => message;
@@ -208,7 +209,12 @@ class CatalogStreams {
     final client = http.Client();
     try {
       final response = await client.send(request).timeout(_timeout);
-      if (response.statusCode != 200) throw noFullTrack;
+      if (response.statusCode != 200) {
+        throw CatalogUnavailable(
+          noFullTrack.message,
+          statusCode: response.statusCode,
+        );
+      }
       return jsonDecode(await response.stream.bytesToString().timeout(_timeout))
           as Map;
     } finally {

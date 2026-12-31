@@ -33,6 +33,7 @@ import 'fade.dart';
 import 'favorite_artists.dart';
 import 'radio_queue.dart';
 import 'stream_resolver.dart';
+import 'playback_diagnostics.dart';
 
 import 'models.dart';
 import 'ranking.dart';
@@ -124,6 +125,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   CatalogStreams get catalogs => CatalogStreams(owner: _localOwner);
   Catalog? _selectedCatalog;
   String? _activeCatalogId;
+  final _diagnostics = PlaybackDiagnostics();
+  String? _streamProvider;
   Catalog? get playingCatalog => _activeCatalogId == null
       ? null
       : Catalog.fromCandidate(_activeCatalogId!);
@@ -291,14 +294,15 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     });
-    player.playbackEventStream.listen(
-      (_) {},
-      onError: (Object error, StackTrace stackTrace) {
-        if (identical(player, _audioPlayer)) {
-          unawaited(_refreshStreamAfterError());
-        }
-      },
-    );
+    player.errorStream.listen((error) {
+      if (!identical(player, _audioPlayer) ||
+          !_hasAudioSource ||
+          _refreshingStream) {
+        return;
+      }
+      _reportActiveError(error);
+      unawaited(_refreshStreamAfterError());
+    });
   }
 
   late final _writer = _PlaylistWriter(_trackToJson);
@@ -1063,6 +1067,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       _currentTrack = _emptyTrack;
       _selectedCatalog = null;
       _activeCatalogId = null;
+      _streamProvider = null;
       _hasAudioSource = _isPlaying = _isResolvingTrack = false;
       _completionHandled = _countedSelection = false;
       _resumeAt = Duration.zero;
@@ -3073,6 +3078,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     final request = ++_audioRequest;
     final selected = _selectedCatalog;
     _activeCatalogId = null;
+    _streamProvider = null;
     _streamResolvedAt = null;
     // The first playback can race the startup availability scan. Verify the
     // actual saved reference even before that scan reaches this track.
@@ -3152,20 +3158,33 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
     // A catalog track can use the Android resolver even without an API URL.
     if (selected != null || track.videoId != null || track.deezerId != null) {
+      var attempted = false;
       try {
         // A source counts only once the player has really opened its stream.
         await openFirstPlayable(
           _playbackCandidates(track, selected, () => request != _audioRequest),
           (candidate) async {
+            attempted = true;
             if (Catalog.fromCandidate(candidate) != null) {
               await _openCatalog(request, track, candidate);
               return;
             }
-            final url = await _streamUrlFor(candidate);
-            if (request != _audioRequest) return;
-            _streamResolvedAt = DateTime.now();
-            await _applyAudioSource(request, () => _audioPlayer.setUrl(url));
+            final provider = PlaybackDiagnostics.source(candidate);
+            var stage = 'resolve';
+            try {
+              final url = await _streamUrlFor(candidate);
+              if (request != _audioRequest) return;
+              stage = 'open';
+              await _applyAudioSource(request, () => _audioPlayer.setUrl(url));
+            } catch (error) {
+              if (request == _audioRequest) {
+                unawaited(_diagnostics.report(track, provider, stage, error));
+              }
+              rethrow;
+            }
             if (request == _audioRequest) {
+              _streamResolvedAt = DateTime.now();
+              _streamProvider = provider;
               unawaited(_rememberSource(track, candidate));
             }
           },
@@ -3175,6 +3194,17 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         if (request != _audioRequest) return;
       } catch (error) {
         if (request != _audioRequest) return;
+        if (!attempted) {
+          unawaited(
+            _diagnostics.report(
+              track,
+              selected?.name ?? 'auto',
+              'search',
+              error,
+              reason: error is StateError ? 'no_match' : null,
+            ),
+          );
+        }
         // Never silently downgrade a full-track request to Deezer's 30-second
         // preview. Surface the source error instead of cutting the song short.
         if (selected != null) {
@@ -3201,9 +3231,17 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     _playResolvedStream(request);
   }
 
+  void _reportActiveError(Object error) {
+    final provider = _streamProvider;
+    if (provider != null) {
+      unawaited(_diagnostics.report(_currentTrack, provider, 'play', error));
+    }
+  }
+
   void _playResolvedStream(int request) {
     _audioPlayer.play().catchError((Object error) {
       if (request != _audioRequest) return;
+      _reportActiveError(error);
       _playbackError = _activeCatalogId == null
           ? error.toString()
           : noFullTrack.message;
@@ -3265,9 +3303,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     String candidate, {
     Duration? resumeAt,
   }) async {
+    final provider = PlaybackDiagnostics.source(candidate);
+    var stage = 'resolve';
+    String? reason;
     try {
       final audio = await catalogs.resolve(candidate, track.duration);
       if (request != _audioRequest) return;
+      stage = 'open';
       await _applyAudioSource(request, () async {
         // A refresh may happen while just_audio still has playWhenReady set.
         if (_audioPlayer.playing) await _audioPlayer.pause();
@@ -3283,16 +3325,28 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         final seconds = duration?.inSeconds ?? 0;
         if (!fullDuration(seconds, audio.seconds) ||
             !fullDuration(seconds, track.duration.inSeconds)) {
+          reason = 'duration_mismatch';
           await _audioPlayer.stop();
           throw noFullTrack;
         }
       });
       if (request != _audioRequest) return;
       _activeCatalogId = candidate;
+      _streamProvider = provider;
       _streamResolvedAt = DateTime.now();
-    } on CatalogUnavailable {
-      rethrow;
     } on Object catch (error) {
+      if (request == _audioRequest) {
+        unawaited(
+          _diagnostics.report(
+            track,
+            provider,
+            resumeAt == null ? stage : 'refresh',
+            error,
+            reason: reason,
+          ),
+        );
+      }
+      if (error is CatalogUnavailable) rethrow;
       // Provider and decoder errors can include private, short-lived URLs.
       if (isNetworkError(error)) throw TimeoutException('Сервис не ответил');
       throw noFullTrack;
@@ -3408,6 +3462,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
           request,
           () => _audioPlayer.setUrl(url, initialPosition: resumeAt),
         );
+        if (request == _audioRequest) _streamProvider = 'youtube_music';
       }
       if (request != _audioRequest) return;
       _streamResolvedAt = DateTime.now();
@@ -3417,7 +3472,13 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     } catch (error) {
       if (request != _audioRequest) return;
       _isResolvingTrack = false;
-      if (catalogId != null) _hasAudioSource = false;
+      if (catalogId != null) {
+        _hasAudioSource = false;
+      } else {
+        unawaited(
+          _diagnostics.report(_currentTrack, 'youtube_music', 'refresh', error),
+        );
+      }
       _playbackError = 'Не удалось обновить аудиопоток: $error';
       _isPlaying = false;
       notifyListeners();

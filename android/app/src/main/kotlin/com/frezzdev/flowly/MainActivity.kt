@@ -35,6 +35,12 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PlaybackDiagnostics.install()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flowly/playback_diagnostics")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "takeError") result.success(PlaybackDiagnostics.take())
+                else result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flowly/catalog")
             .setMethodCallHandler { call, result ->
                 val uri = android.net.Uri.parse(call.arguments as? String ?: "")

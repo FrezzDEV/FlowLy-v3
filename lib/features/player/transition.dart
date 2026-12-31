@@ -181,6 +181,7 @@ class _Transition {
     owner._currentTrack = track;
     owner._selectedCatalog = null;
     owner._activeCatalogId = null;
+    owner._streamProvider = null;
     owner._countedSelection = false;
     owner._completionHandled = false;
     owner._isResolvingTrack = false;
