@@ -37,6 +37,7 @@ void main() {
       final searches = <String>[];
       final resolved = <String>[];
       var seconds = 30;
+      var youtubeLookups = 0;
       messenger.setMockMethodCallHandler(
         const MethodChannel('flowly/playback_diagnostics'),
         (_) async => {
@@ -47,8 +48,9 @@ void main() {
       );
       messenger.setMockMethodCallHandler(native, (call) async {
         if (call.method == 'resolveAudioStream') {
+          youtubeLookups++;
           return {
-            'url': 'https://test.invalid/youtube?token=private',
+            'url': 'https://test.invalid/youtube/$youtubeLookups?token=private',
             'format': 'm4a',
           };
         }
@@ -105,7 +107,7 @@ void main() {
               (call) async {
                 if (call.method == 'load') {
                   final child = call.arguments['audioSource']['children'][0];
-                  if (child['uri'].contains('/youtube')) {
+                  if (child['uri'].contains('/youtube') && youtubeLookups < 4) {
                     throw PlatformException(code: '0', message: 'Source error');
                   }
                   loaded.add(child['type'] as String);
@@ -137,6 +139,7 @@ void main() {
         },
       );
       final player = PlayerController.instance;
+      player.retryDelay = Duration.zero;
       player.debugRadioSources = (_) => const RadioSources();
       await http.runWithClient(
         () async {
@@ -155,7 +158,19 @@ void main() {
           await startedFull.future.timeout(const Duration(seconds: 3));
           expect(searches, ['soundcloud', 'soundcloud', 'bandcamp']);
           expect(player.playingCatalog, Catalog.bandcamp);
+          expect(youtubeLookups, 2);
           expect(started, [191, 191]);
+          await player.pausePlayback();
+
+          // A fresh link for the same upload succeeds without a manual skip.
+          startedFull = Completer<void>();
+          await player.playFromCatalog(track, null);
+          await startedFull.future.timeout(const Duration(seconds: 3));
+          expect(youtubeLookups, 4);
+          expect(player.playingCatalog, isNull);
+          expect(player.playbackError, isNull);
+          expect(started, [191, 191, 191]);
+          expect(searches, ['soundcloud', 'soundcloud', 'bandcamp']);
           await player.pausePlayback();
         },
         () => MockClient((r) async {

@@ -5,31 +5,48 @@ import 'dart:async';
 import 'dart:io';
 import '../../core/data/api/flowly_api_service.dart' show FlowLyApiException;
 
-/// Calls [open] for each candidate until one succeeds. A candidate is never
-/// tried twice. Preserve temporary failures even if a fallback is unavailable.
+/// Try distinct candidates. An optional single retry across the whole operation
+/// calls [open] again so it can obtain a fresh URL for the same recording.
 Future<void> openFirstPlayable(
   Stream<String> candidates,
   Future<void> Function(String candidate) open, {
   required bool Function() isCancelled,
   int maxAttempts = 3,
+  Future<void> Function()? beforeRetry,
+  bool Function(Object error)? retryable,
+  bool Function(Object error)? fatal,
 }) async {
   final tried = <String>{};
   Object? lastError;
   Object? transientError;
+  var retried = false;
   try {
     await for (final candidate in candidates) {
       if (isCancelled()) return;
       if (!tried.add(candidate)) continue;
-      try {
-        await open(candidate);
-        return;
-      } catch (error) {
-        lastError = error;
-        if (isNetworkError(error)) transientError = error;
+      while (!isCancelled()) {
+        try {
+          await open(candidate);
+          return;
+        } catch (error) {
+          if (isCancelled()) return;
+          if (fatal?.call(error) == true) rethrow;
+          lastError = error;
+          if (isNetworkError(error)) transientError = error;
+          if (retried ||
+              beforeRetry == null ||
+              retryable?.call(error) != true) {
+            break;
+          }
+          retried = true;
+          await beforeRetry();
+          if (isCancelled()) return;
+        }
       }
       if (tried.length >= maxAttempts) break;
     }
   } catch (error) {
+    if (fatal?.call(error) == true) rethrow;
     // Looking up further candidates can itself fail.
     lastError = error;
     if (isNetworkError(error)) transientError = error;

@@ -1,5 +1,11 @@
 part of 'player_controller.dart';
 
+class _DownloadHttpError extends HttpException {
+  _DownloadHttpError(this.status)
+    : super('Источник аудио вернул HTTP $status.');
+  final int status;
+}
+
 /// One transfer may be watched by several playlists. Its progress survives
 /// removal from the active map until every watcher has advanced its counter.
 class _Transfer {
@@ -103,6 +109,7 @@ Future<void> _writeAudio(
         'video/mp4',
         'video/webm',
       }.contains(mime)) {
+    await response.stream.listen(null).cancel();
     throw const FormatException('Источник вернул неподходящий тип файла.');
   }
   final total = response.contentLength;

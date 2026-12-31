@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -3190,6 +3191,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
           },
           isCancelled: () => request != _audioRequest,
           maxAttempts: selected == null ? 4 + Catalog.values.length : 3,
+          retryable: (error) => error is PlayerException && error.code == 0,
+          beforeRetry: () => Future<void>.delayed(retryDelay ~/ 2),
         );
         if (request != _audioRequest) return;
       } catch (error) {
@@ -3347,6 +3350,10 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         );
       }
       if (error is CatalogUnavailable) rethrow;
+      if (error is PlayerException && resumeAt == null) {
+        // Retain the player code for a bounded retry, never the signed URI.
+        throw PlayerException(error.code, noFullTrack.message, error.index);
+      }
       // Provider and decoder errors can include private, short-lived URLs.
       if (isNetworkError(error)) throw TimeoutException('Сервис не ответил');
       throw noFullTrack;
@@ -3368,6 +3375,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   Stream<String> _videoIdCandidates(
     PlayerTrack track, {
     bool Function()? isCancelled,
+    bool includeStreamingOnly = true,
   }) async* {
     Object? failure;
     if (track.videoId != null) yield track.videoId!;
@@ -3397,6 +3405,10 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       if (videoId == track.videoId || matches.contains(videoId)) continue;
       found = true;
       yield videoId;
+    }
+    if (!includeStreamingOnly) {
+      if (failure != null && (!found || isNetworkError(failure))) throw failure;
+      return;
     }
     final query = TrackQuery(
       title: track.title,

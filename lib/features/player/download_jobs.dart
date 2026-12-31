@@ -109,6 +109,165 @@ extension _DownloadJobs on PlayerController {
     }
   }
 
+  // Await only the next lookup while the transfer is active. Cancelling during
+  // a slow metadata search must not wait for the provider's timeout.
+  Stream<String> _downloadCandidates(
+    PlayerTrack track,
+    _Transfer transfer,
+  ) async* {
+    final rows = StreamIterator(
+      _videoIdCandidates(
+        track,
+        isCancelled: () => transfer.cancelled,
+        includeStreamingOnly: false,
+      ),
+    );
+    var found = false;
+    try {
+      while (await transfer.untilStopped(
+        rows.moveNext().timeout(const Duration(seconds: 60)),
+      )) {
+        if (!rows.current.contains(':')) {
+          found = true;
+          yield rows.current;
+        }
+        transfer.check();
+      }
+      if (!found && !transfer.cancelled) {
+        unawaited(
+          _diagnostics.report(
+            track,
+            'youtube_music',
+            'download',
+            StateError('no match'),
+            reason: 'no_match',
+          ),
+        );
+      }
+    } catch (error) {
+      if (!transfer.cancelled) {
+        unawaited(
+          _diagnostics.report(track, 'youtube_music', 'download', error),
+        );
+      }
+      rethrow;
+    } finally {
+      unawaited(rows.cancel().catchError((Object _) {}));
+    }
+  }
+
+  Future<ResolvedAudioStream> _fetchAudio(
+    PlayerTrack track,
+    _Transfer transfer,
+    File staged,
+    void Function(int, int?)? onProgress,
+  ) async {
+    late ResolvedAudioStream resolved;
+    void reset(String stage) {
+      transfer.stage = stage;
+      transfer.unknownLength = false;
+      transfer.progress = null;
+      downloadRevision.value++;
+    }
+
+    await openFirstPlayable(
+      _downloadCandidates(track, transfer),
+      (candidate) async {
+        transfer.check();
+        reset('Поиск источника');
+        try {
+          final stream = await transfer.untilStopped(
+            NewPipeStreamService.instance.resolveAudioStream(candidate),
+          );
+          transfer.check();
+          await _receiveAudio(stream, transfer, staged, onProgress);
+          transfer.check();
+          resolved = stream;
+        } catch (error) {
+          transfer.check();
+          if (await staged.exists()) await staged.delete();
+          if (error is! FileSystemException && !transfer.cancelled) {
+            unawaited(
+              _diagnostics.report(
+                track,
+                'youtube_music',
+                'download',
+                error is _DownloadHttpError
+                    ? FlowLyApiException('Audio HTTP', statusCode: error.status)
+                    : error,
+                reason: error is FormatException ? 'invalid_audio' : null,
+              ),
+            );
+          }
+          rethrow;
+        }
+      },
+      isCancelled: () => transfer.cancelled,
+      fatal: (error) =>
+          error is FileSystemException ||
+          error is DownloadCancelled ||
+          error is _DownloadHttpError && error.status == 429,
+      retryable: (error) =>
+          error is TimeoutException ||
+          error is PlatformException && error.code == 'NEWPIPE_TIMEOUT' ||
+          error is SocketException ||
+          error is http.ClientException ||
+          error is _DownloadHttpError &&
+              (const [403, 408, 410].contains(error.status) ||
+                  error.status >= 500),
+      beforeRetry: () {
+        reset('Повторная попытка');
+        return transfer.untilStopped(Future<void>.delayed(retryDelay ~/ 2));
+      },
+    );
+    transfer.check();
+    return resolved;
+  }
+
+  Future<void> _receiveAudio(
+    ResolvedAudioStream stream,
+    _Transfer transfer,
+    File staged,
+    void Function(int, int?)? onProgress,
+  ) async {
+    final request = http.Request('GET', Uri.parse(stream.url));
+    request.headers['Accept'] = '*/*';
+    request.headers['User-Agent'] = 'FlowLy/$flowLyVersion (Android)';
+    transfer.check();
+    transfer.stage = 'Ожидание ответа';
+    downloadRevision.value++;
+    final response = await transfer.untilStopped(
+      transfer.client.send(request).timeout(PlayerController._transferTimeout),
+    );
+    transfer.check();
+    if (response.statusCode != 200) {
+      await response.stream.listen(null).cancel();
+      throw _DownloadHttpError(response.statusCode);
+    }
+    transfer.stage = 'Скачивание';
+    transfer.unknownLength = response.contentLength == null;
+    transfer.progress = transferFraction(0, response.contentLength);
+    downloadRevision.value++;
+    await _writeAudio(
+      response,
+      staged,
+      stream.extension,
+      transfer: transfer,
+      idleTimeout: PlayerController._transferTimeout,
+      onProgress: (received, total) {
+        final before = transfer.progress;
+        final value = transferFraction(received, total);
+        transfer.progress = value;
+        onProgress?.call(received, total);
+        if (value != null &&
+            (before == null ||
+                (before * 100).floor() != (value * 100).floor())) {
+          downloadRevision.value++;
+        }
+      },
+    );
+  }
+
   Future<String> _runTransfer(
     PlayerTrack track,
     String key,
@@ -126,75 +285,18 @@ extension _DownloadJobs on PlayerController {
       downloadRevision.value++;
       final folder = await TrackFolder.current();
       transfer.check();
-      ResolvedAudioStream? resolved;
-      bool expired = false;
-      bool cancelled() => transfer.cancelled || expired;
-      await transfer.untilStopped(
-        openFirstPlayable(_videoIdCandidates(track, isCancelled: cancelled), (
-          candidate,
-        ) async {
-          if (candidate.contains(':')) throw StateError('not downloadable');
-          resolved = await NewPipeStreamService.instance.resolveAudioStream(
-            candidate,
-          );
-        }, isCancelled: cancelled).timeout(
-          const Duration(seconds: 60),
-          onTimeout: () {
-            expired = true;
-            throw TimeoutException('Источник не ответил');
-          },
-        ),
-      );
-      transfer.check();
-      final stream = resolved;
-      if (stream == null) throw const DownloadCancelled();
       final root = await getApplicationSupportDirectory();
       final directory = Directory('${root.path}/FlowLy/downloads');
       await directory.create(recursive: true);
       final safeId =
           id?.toString() ??
           'yt_${videoId!.replaceAll(RegExp(r"[^A-Za-z0-9_-]"), "_")}';
+      final staged = File(
+        '${directory.path}/$safeId.${DateTime.now().microsecondsSinceEpoch}.part',
+      );
+      partialFile = staged;
+      final stream = await _fetchAudio(track, transfer, staged, onProgress);
       final destination = File('${directory.path}/$safeId.${stream.extension}');
-      partialFile = File(
-        '${directory.path}/$safeId.${DateTime.now().microsecondsSinceEpoch}.${stream.extension}.part',
-      );
-      final request = http.Request('GET', Uri.parse(stream.url));
-      request.headers['Accept'] = '*/*';
-      request.headers['User-Agent'] = 'FlowLy/$flowLyVersion (Android)';
-      transfer.check();
-      transfer.stage = 'Ожидание ответа';
-      downloadRevision.value++;
-      final response = await transfer.untilStopped(
-        client.send(request).timeout(PlayerController._transferTimeout),
-      );
-      transfer.check();
-      if (response.statusCode != 200) {
-        throw HttpException(
-          'Источник аудио вернул HTTP ${response.statusCode}.',
-        );
-      }
-      transfer.stage = 'Скачивание';
-      transfer.unknownLength = response.contentLength == null;
-      transfer.progress = transferFraction(0, response.contentLength);
-      downloadRevision.value++;
-      await _writeAudio(
-        response,
-        partialFile,
-        stream.extension,
-        transfer: transfer,
-        idleTimeout: PlayerController._transferTimeout,
-        onProgress: (received, total) {
-          final before = transfer.progress;
-          final value = transferFraction(received, total);
-          transfer.progress = value;
-          onProgress?.call(received, total);
-          if (value != null &&
-              (before == null ||
-                  (before * 100).floor() != (value * 100).floor())) {
-            downloadRevision.value++;
-          }
-        },
-      );
       transfer.check();
       transfer.stage = 'Сохранение';
       downloadRevision.value++;
