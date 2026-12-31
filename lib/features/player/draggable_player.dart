@@ -452,7 +452,7 @@ class DraggableViewState extends State<DraggableView>
                           child: IgnorePointer(
                             ignoring: t > 0.3,
                             child: _ActionButton(
-                              icon: _player.isPlaying
+                              icon: _player.isPlaying || _player.isRecoveringStream
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               onTap: _player.togglePlay,

@@ -9,7 +9,12 @@ class _DownloadHttpError extends HttpException {
 /// One transfer may be watched by several playlists. Its progress survives
 /// removal from the active map until every watcher has advanced its counter.
 class _Transfer {
-  _Transfer(this.playlistId);
+  _Transfer(this.playlistId, this.key, this.previous);
+
+  final String key;
+  final Future<void>? previous;
+  File? staged;
+  bool canResume = false;
 
   final String playlistId;
   final client = http.Client();
@@ -90,6 +95,7 @@ Future<void> _writeAudio(
   File staged,
   String extension, {
   _Transfer? transfer,
+  _DownloadResume? resume,
   int? maxBytes,
   required Duration idleTimeout,
   required void Function(int received, int? total) onProgress,
@@ -112,17 +118,26 @@ Future<void> _writeAudio(
     await response.stream.listen(null).cancel();
     throw const FormatException('Источник вернул неподходящий тип файла.');
   }
-  final total = response.contentLength;
-  final prefix = <int>[];
-  var received = 0;
-  final file = await staged.open(mode: FileMode.write);
+  final total = resume?.total ?? response.contentLength;
+  final prefix = resume == null ? <int>[] : await staged.openRead(0, 16).first;
+  final overlap = resume?.overlap ?? const <int>[];
+  var verified = 0;
+  var received = resume?.offset ?? 0;
+  final file = await staged.open(
+    mode: resume == null ? FileMode.write : FileMode.append,
+  );
   final body = StreamIterator<List<int>>(response.stream.timeout(idleTimeout));
   transfer?.body = body;
   try {
     transfer?.check();
     while (await body.moveNext()) {
       transfer?.check();
-      final chunk = body.current;
+      var chunk = body.current;
+      var skip = 0;
+      while (verified < overlap.length && skip < chunk.length) {
+        if (chunk[skip++] != overlap[verified++]) throw const _RangeMismatch();
+      }
+      if (skip > 0) chunk = chunk.sublist(skip);
       if (chunk.isEmpty) continue;
       received += chunk.length;
       if ((maxBytes != null && received > maxBytes) ||
@@ -143,9 +158,7 @@ Future<void> _writeAudio(
     }
     transfer?.check();
     if (received == 0 || (total != null && received != total)) {
-      throw HttpException(
-        'Загрузка аудио завершилась не полностью ($received из ${total ?? 0} байт).',
-      );
+      throw _InterruptedAudio(received, total);
     }
     if (!_audioHeader(prefix, extension)) {
       throw const FormatException('Неполный заголовок аудиофайла.');

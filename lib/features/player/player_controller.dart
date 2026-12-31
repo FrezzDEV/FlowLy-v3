@@ -43,8 +43,10 @@ export 'models.dart';
 export 'ranking.dart';
 part 'account_library.dart';
 part 'download_transfer.dart';
+part 'download_resume.dart';
 part 'playlist_writer.dart';
 part 'playback_checkpoint.dart';
+part 'stream_recovery.dart';
 part 'transition.dart';
 part 'discovery.dart';
 part 'playlist_storage.dart';
@@ -125,12 +127,12 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   CatalogStreams get catalogs => CatalogStreams(owner: _localOwner);
   Catalog? _selectedCatalog;
-  String? _activeCatalogId;
+  String? _streamCandidate;
   final _diagnostics = PlaybackDiagnostics();
   String? _streamProvider;
-  Catalog? get playingCatalog => _activeCatalogId == null
+  Catalog? get playingCatalog => _streamCandidate == null
       ? null
-      : Catalog.fromCandidate(_activeCatalogId!);
+      : Catalog.fromCandidate(_streamCandidate!);
 
   /// Tracks no source could play, for the current queue only.
   final Set<String> _unavailable = <String>{};
@@ -190,7 +192,15 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   Duration retryDelay = const Duration(seconds: 2);
   PlaybackRepeatMode _repeatMode = PlaybackRepeatMode.off;
   int _recommendationRefreshGeneration = 0;
-  bool _refreshingStream = false;
+  int? _recoveryRequest;
+  void _recoveryChanged() => notifyListeners();
+  bool get isRecoveringStream => _recoveryRequest == _audioRequest;
+  bool _streamWanted = false;
+  Duration _lastStreamPosition = Duration.zero;
+  Timer? _bufferTimer;
+  final _recoveryAttempts = <DateTime>[];
+  @visibleForTesting
+  Duration bufferingTimeout = const Duration(seconds: 25);
   DateTime? _streamResolvedAt;
   final _prefetch = PrefetchCache();
   final Set<String> _prefetchingTracks = <String>{};
@@ -228,6 +238,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _onPlayerState(PlayerState state) {
+    _watchBuffer(state);
+    if (isRecoveringStream) return;
     if (!_countedSelection &&
         _hasAudioSource &&
         state.playing &&
@@ -274,9 +286,12 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     });
     player.positionStream.listen((position) {
       if (!identical(player, _audioPlayer)) return;
-      if (!_hasAudioSource) {
-        _progress = 0;
-        return;
+      if (!_hasAudioSource) return;
+      if (_streamCandidate != null) {
+        if (player.playbackEvent.errorCode != null) return;
+        if (player.processingState == ProcessingState.ready) {
+          _lastStreamPosition = position;
+        }
       }
       _transition.tick(position);
       if (!identical(player, _audioPlayer)) return;
@@ -298,7 +313,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     player.errorStream.listen((error) {
       if (!identical(player, _audioPlayer) ||
           !_hasAudioSource ||
-          _refreshingStream) {
+          !_streamWanted ||
+          isRecoveringStream) {
         return;
       }
       _reportActiveError(error);
@@ -314,6 +330,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   ];
 
   void _onSourceCompleted() {
+    _lastStreamPosition = Duration.zero;
     final completedTrack = _currentTrack;
     final completedDuration = currentPlaybackDuration.inMilliseconds;
     if (completedTrack.deezerId != null) {
@@ -1061,13 +1078,14 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       _savePosition();
       _transition.invalidate();
       _transition.stopTail();
+      _stopStreamRecovery();
       _audioRequest++;
       _queueGeneration++;
       _userIntent++;
       unawaited(_audioPlayer.stop().catchError((Object _) {}));
       _currentTrack = _emptyTrack;
       _selectedCatalog = null;
-      _activeCatalogId = null;
+      _streamCandidate = null;
       _streamProvider = null;
       _hasAudioSource = _isPlaying = _isResolvingTrack = false;
       _completionHandled = _countedSelection = false;
@@ -1496,14 +1514,23 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _libraryRestored() => notifyListeners();
 
-  Future<void> _cleanupPartialDownloads() async {
+  Future<void> _cleanupPartialDownloads({
+    bool clear = false,
+    bool offlineOnly = false,
+  }) async {
     try {
       final root = await getApplicationSupportDirectory();
       final directory = Directory('${root.path}/FlowLy/downloads');
       if (!await directory.exists()) return;
       await for (final entity in directory.list()) {
-        if (entity is File && entity.path.endsWith('.part')) {
+        if (entity is File &&
+            (entity.path.endsWith('.part') ||
+                entity.path.endsWith('.part.json'))) {
+          final path = entity.path.replaceFirst(RegExp(r'\.json$'), '');
+          if (offlineOnly && !path.endsWith('.offline.part')) continue;
+          if (_pendingTransfers.any((t) => t.staged?.path == path)) continue;
           try {
+            if (!clear && await _DownloadResume.fresh(File(path))) continue;
             await entity.delete();
           } catch (_) {
             // A stale partial file must not block startup.
@@ -1923,6 +1950,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     _userIntent++;
+    _stopStreamRecovery();
     final request = ++_audioRequest;
     // Keep the media session in its active state while a replacement stream is
     // resolved. Otherwise Android may demote/kill the service between tracks.
@@ -1942,7 +1970,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     _countedSelection = false;
     _currentTrack = track;
     _selectedCatalog = source;
-    _activeCatalogId = null;
+    _streamCandidate = null;
     _resumeAt = Duration.zero;
     _prefetchLyrics(track);
     _currentTrackTags = const <LastFmTag>[];
@@ -2779,7 +2807,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     final key = _downloadKey(track);
     final active = _activeDownloads[key];
     if (active != null) return active;
-    final transfer = _Transfer(playlistId);
+    final previous = _pendingTransfers.where((t) => t.key == key).lastOrNull;
+    final transfer = _Transfer(playlistId, key, previous?.finished.future);
     _activeDownloads[key] = transfer;
     _pendingTransfers.add(transfer);
     transfer.result = _runTransfer(track, key, transfer, onProgress);
@@ -2855,6 +2884,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
     await Future.wait(pending);
+    await _cleanupPartialDownloads(clear: true, offlineOnly: offlineOnly);
     var failed = false;
     for (final id in [
       offlinePlaylistId,
@@ -2957,7 +2987,9 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       await previous;
       if (request != _audioRequest) return;
       await apply();
-      if (request == _audioRequest && _resumeAt > Duration.zero) {
+      if (request == _audioRequest &&
+          !isRecoveringStream &&
+          _resumeAt > Duration.zero) {
         final end = _audioPlayer.duration;
         if (end == null || _resumeAt < end) await _audioPlayer.seek(_resumeAt);
         _resumeAt = Duration.zero;
@@ -3078,7 +3110,10 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final request = ++_audioRequest;
     final selected = _selectedCatalog;
-    _activeCatalogId = null;
+    _stopStreamRecovery();
+    _lastStreamPosition = _resumeAt;
+    _recoveryAttempts.clear();
+    _streamCandidate = null;
     _streamProvider = null;
     _streamResolvedAt = null;
     // The first playback can race the startup availability scan. Verify the
@@ -3186,6 +3221,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
             if (request == _audioRequest) {
               _streamResolvedAt = DateTime.now();
               _streamProvider = provider;
+              _streamCandidate = candidate;
               unawaited(_rememberSource(track, candidate));
             }
           },
@@ -3242,10 +3278,15 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _playResolvedStream(int request) {
+    _streamWanted = _streamCandidate != null;
     _audioPlayer.play().catchError((Object error) {
       if (request != _audioRequest) return;
       _reportActiveError(error);
-      _playbackError = _activeCatalogId == null
+      if (_streamWanted && error is! PlayerInterruptedException) {
+        unawaited(_refreshStreamAfterError());
+        return;
+      }
+      _playbackError = playingCatalog == null
           ? error.toString()
           : noFullTrack.message;
       _isResolvingTrack = false;
@@ -3334,7 +3375,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
         }
       });
       if (request != _audioRequest) return;
-      _activeCatalogId = candidate;
+      _streamCandidate = candidate;
       _streamProvider = provider;
       _streamResolvedAt = DateTime.now();
     } on Object catch (error) {
@@ -3426,80 +3467,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
     if (failure != null && (!found || isNetworkError(failure))) throw failure;
   }
 
-  Future<void> _refreshStreamAfterError() async {
-    final catalogId = _activeCatalogId;
-    if (_refreshingStream ||
-        !_isFullTrackSource ||
-        (catalogId == null &&
-            _currentTrack.deezerId == null &&
-            _currentTrack.videoId == null)) {
-      return;
-    }
-    final downloaded = _downloadedTracks
-        .where((item) => _sameTrack(item, _currentTrack))
-        .cast<PlayerTrack?>()
-        .firstWhere((item) => item != null, orElse: () => null);
-    if (catalogId == null &&
-        (downloaded?.localAudioPath != null ||
-            _isAvailableDownload(_currentTrack))) {
-      return;
-    }
-
-    _refreshingStream = true;
-    _isResolvingTrack = true;
-    notifyListeners();
-    final request = ++_audioRequest;
-    final resumeAt = _audioPlayer.position;
-    try {
-      if (catalogId != null) {
-        await _openCatalog(
-          request,
-          _currentTrack,
-          catalogId,
-          resumeAt: resumeAt,
-        );
-      } else {
-        final videoId =
-            _currentTrack.videoId ??
-            await FlowLyApiService.instance.resolveYouTubeVideoId(
-              _currentTrack.deezerId!,
-              refresh: true,
-            );
-        if (request != _audioRequest) return;
-        final url = await NewPipeStreamService.instance.resolveAudioUrl(
-          videoId,
-        );
-        if (request != _audioRequest) return;
-        await _applyAudioSource(
-          request,
-          () => _audioPlayer.setUrl(url, initialPosition: resumeAt),
-        );
-        if (request == _audioRequest) _streamProvider = 'youtube_music';
-      }
-      if (request != _audioRequest) return;
-      _streamResolvedAt = DateTime.now();
-      _hasAudioSource = true;
-      _playbackError = null;
-      _playResolvedStream(request);
-    } catch (error) {
-      if (request != _audioRequest) return;
-      _isResolvingTrack = false;
-      if (catalogId != null) {
-        _hasAudioSource = false;
-      } else {
-        unawaited(
-          _diagnostics.report(_currentTrack, 'youtube_music', 'refresh', error),
-        );
-      }
-      _playbackError = 'Не удалось обновить аудиопоток: $error';
-      _isPlaying = false;
-      notifyListeners();
-    } finally {
-      _refreshingStream = false;
-    }
-  }
-
   Future<void> pausePlayback() async {
+    _stopStreamRecovery();
     if (!_isPlaying && !_isResolvingTrack) return;
     _transition.stopTail();
     _savePosition();
@@ -3520,14 +3489,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> togglePlay() async {
     try {
       if (_isPlaying || _isResolvingTrack) {
-        _transition.stopTail();
-        _savePosition();
-        final wasResolving = _isResolvingTrack;
-        _userIntent++;
-        _isResolvingTrack = false;
-        if (wasResolving) _audioRequest++;
-        notifyListeners();
-        await _audioPlayer.pause();
+        await pausePlayback();
         return;
       }
       if (_hasAudioSource &&
@@ -3536,11 +3498,8 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
           _streamResolvedAt != null &&
           DateTime.now().difference(_streamResolvedAt!) >
               const Duration(hours: 5)) {
-        if (_activeCatalogId != null) {
-          await _refreshStreamAfterError();
-        } else {
-          await _startTrackPlayback(_currentTrack);
-        }
+        _streamWanted = true;
+        await _refreshStreamAfterError();
         return;
       }
       if (_hasAudioSource) {
@@ -3620,7 +3579,12 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   bool get isResolvingTrack => _isResolvingTrack;
 
   void seekTo(Duration target) {
-    if (_hasAudioSource) unawaited(_audioPlayer.seek(target));
+    if (_hasAudioSource) {
+      _lastStreamPosition = target;
+      unawaited(_audioPlayer.seek(target));
+    } else if (isRecoveringStream) {
+      _resumeAt = target;
+    }
   }
 
   /// A track as sent to other phones: without paths on this one.
@@ -3650,7 +3614,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
       final target = Duration(
         milliseconds: (duration.inMilliseconds * _progress).round(),
       );
-      _audioPlayer.seek(target);
+      seekTo(target);
     }
     notifyListeners();
   }
@@ -3719,6 +3683,7 @@ class PlayerController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     if (_initialized) WidgetsBinding.instance.removeObserver(this);
     AiLabels.instance.removeListener(_onAiLabelsChanged);
+    _stopStreamRecovery();
     _audioRequest++;
     _transition.invalidate();
     _transition.stopTail();

@@ -692,6 +692,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
     final duration = _durationSeconds;
+    final canPause = _player.isPlaying || _player.isRecoveringStream;
     final padding = MediaQuery.paddingOf(context);
     final compact = MediaQuery.sizeOf(context).height - padding.vertical < 710;
     final metadataWidth = (MediaQuery.sizeOf(context).width - 40 - 52).clamp(
@@ -744,12 +745,15 @@ class BigPlayerContentState extends State<BigPlayerContent>
                             listenable: TrackMetadataService.instance,
                             builder: (context, _) => _artistLine(context),
                           ),
-                          if (_player.playbackError != null)
+                          if (_player.isRecoveringStream ||
+                              _player.playbackError != null)
                             Expanded(
                               child: Align(
                                 alignment: Alignment.bottomLeft,
                                 child: Text(
-                                  _player.playbackError!,
+                                  _player.isRecoveringStream
+                                      ? 'Восстанавливаем поток…'
+                                      : _player.playbackError!,
                                   style: const TextStyle(
                                     color: Colors.white54,
                                     fontSize: 11,
@@ -890,7 +894,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
               ),
               Semantics(
                 button: true,
-                label: _player.isPlaying ? 'Пауза' : 'Играть',
+                label: canPause ? 'Пауза' : 'Играть',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _player.togglePlay,
@@ -903,7 +907,7 @@ class BigPlayerContentState extends State<BigPlayerContent>
                     ),
                     alignment: Alignment.center,
                     child: Icon(
-                      _player.isPlaying
+                      canPause
                           ? Icons.pause_rounded
                           : Icons.play_arrow_rounded,
                       color: Colors.black,

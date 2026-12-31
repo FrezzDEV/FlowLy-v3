@@ -163,6 +163,7 @@ extension _DownloadJobs on PlayerController {
     void Function(int, int?)? onProgress,
   ) async {
     late ResolvedAudioStream resolved;
+    var retries = 0;
     void reset(String stage) {
       transfer.stage = stage;
       transfer.unknownLength = false;
@@ -175,17 +176,29 @@ extension _DownloadJobs on PlayerController {
       (candidate) async {
         transfer.check();
         reset('Поиск источника');
+        transfer.check();
         try {
           final stream = await transfer.untilStopped(
             NewPipeStreamService.instance.resolveAudioStream(candidate),
           );
           transfer.check();
-          await _receiveAudio(stream, transfer, staged, onProgress);
+          await _receiveAudio(candidate, stream, transfer, staged, onProgress);
           transfer.check();
           resolved = stream;
         } catch (error) {
           transfer.check();
-          if (await staged.exists()) await staged.delete();
+          transfer.canResume =
+              (error is _InterruptedAudio ||
+                  error is TimeoutException ||
+                  error is SocketException ||
+                  error is http.ClientException ||
+                  error is PlatformException ||
+                  error is _DownloadHttpError &&
+                      (error.status >= 500 ||
+                          const [403, 408, 410, 429].contains(error.status))) &&
+              await _DownloadResume.fresh(staged) &&
+              await staged.length() >= 16;
+          if (!transfer.canResume) await _DownloadResume.discard(staged);
           if (error is! FileSystemException && !transfer.cancelled) {
             unawaited(
               _diagnostics.report(
@@ -207,17 +220,27 @@ extension _DownloadJobs on PlayerController {
           error is FileSystemException ||
           error is DownloadCancelled ||
           error is _DownloadHttpError && error.status == 429,
+      maxRetries: 3,
       retryable: (error) =>
-          error is TimeoutException ||
-          error is PlatformException && error.code == 'NEWPIPE_TIMEOUT' ||
-          error is SocketException ||
-          error is http.ClientException ||
-          error is _DownloadHttpError &&
-              (const [403, 408, 410].contains(error.status) ||
-                  error.status >= 500),
+          transfer.canResume ||
+          retries == 0 &&
+              (error is TimeoutException ||
+                  error is PlatformException &&
+                      error.code == 'NEWPIPE_TIMEOUT' ||
+                  error is SocketException ||
+                  error is http.ClientException ||
+                  error is _DownloadHttpError &&
+                      (const [403, 408, 410].contains(error.status) ||
+                          error.status >= 500)),
       beforeRetry: () {
-        reset('Повторная попытка');
-        return transfer.untilStopped(Future<void>.delayed(retryDelay ~/ 2));
+        if (transfer.canResume) {
+          transfer.stage = 'Ожидание докачивания';
+          downloadRevision.value++;
+        } else {
+          reset('Повторная попытка');
+        }
+        final delay = (retryDelay ~/ 2) * (1 << retries++);
+        return transfer.untilStopped(Future<void>.delayed(delay));
       },
     );
     transfer.check();
@@ -225,34 +248,92 @@ extension _DownloadJobs on PlayerController {
   }
 
   Future<void> _receiveAudio(
+    String candidate,
     ResolvedAudioStream stream,
     _Transfer transfer,
     File staged,
     void Function(int, int?)? onProgress,
   ) async {
-    final request = http.Request('GET', Uri.parse(stream.url));
-    request.headers['Accept'] = '*/*';
-    request.headers['User-Agent'] = 'FlowLy/$flowLyVersion (Android)';
-    transfer.check();
-    transfer.stage = 'Ожидание ответа';
-    downloadRevision.value++;
-    final response = await transfer.untilStopped(
-      transfer.client.send(request).timeout(PlayerController._transferTimeout),
-    );
-    transfer.check();
-    if (response.statusCode != 200) {
-      await response.stream.listen(null).cancel();
-      throw _DownloadHttpError(response.statusCode);
+    var resume = await _DownloadResume.read(staged, candidate, stream);
+    while (true) {
+      transfer.check();
+      final request = http.Request('GET', Uri.parse(stream.url));
+      request.headers['Accept'] = '*/*';
+      request.headers['Accept-Encoding'] = 'identity';
+      request.headers['User-Agent'] = 'FlowLy/$flowLyVersion (Android)';
+      if (resume != null) {
+        request.headers['Range'] = 'bytes=${resume.start}-';
+        if (resume.validator != null) {
+          request.headers['If-Range'] = resume.validator!;
+        }
+      }
+      transfer.stage = resume == null ? 'Ожидание ответа' : 'Докачивание';
+      if (resume != null) {
+        transfer.progress = transferFraction(resume.offset, resume.total);
+      }
+      downloadRevision.value++;
+      transfer.check();
+      final response = await transfer.untilStopped(
+        transfer.client
+            .send(request)
+            .timeout(PlayerController._transferTimeout),
+      );
+      transfer.check();
+      if (response.statusCode == 200) {
+        // If-Range mismatch or server without range support: replace the old bytes.
+        resume = null;
+      } else if (resume == null || !resume.accepts(response)) {
+        await response.stream.listen(null).cancel();
+        if (resume != null &&
+            const [206, 412, 416].contains(response.statusCode)) {
+          await _DownloadResume.discard(staged);
+          resume = null;
+          continue;
+        }
+        throw _DownloadHttpError(response.statusCode);
+      }
+      try {
+        await _saveResponse(
+          candidate,
+          response,
+          stream,
+          transfer,
+          staged,
+          resume,
+          onProgress,
+        );
+        return;
+      } on _RangeMismatch {
+        if (resume == null) rethrow;
+        await _DownloadResume.discard(staged);
+        resume = null;
+      }
     }
-    transfer.stage = 'Скачивание';
-    transfer.unknownLength = response.contentLength == null;
-    transfer.progress = transferFraction(0, response.contentLength);
+  }
+
+  Future<void> _saveResponse(
+    String candidate,
+    http.StreamedResponse response,
+    ResolvedAudioStream stream,
+    _Transfer transfer,
+    File staged,
+    _DownloadResume? resume,
+    void Function(int, int?)? onProgress,
+  ) async {
+    transfer.stage = resume == null ? 'Скачивание' : 'Докачивание';
+    final size = resume?.total ?? response.contentLength;
+    transfer.unknownLength = size == null;
+    transfer.progress = transferFraction(resume?.offset ?? 0, size);
     downloadRevision.value++;
+    if (resume == null) {
+      await _DownloadResume.begin(staged, candidate, stream, response);
+    }
     await _writeAudio(
       response,
       staged,
       stream.extension,
       transfer: transfer,
+      resume: resume,
       idleTimeout: PlayerController._transferTimeout,
       onProgress: (received, total) {
         final before = transfer.progress;
@@ -281,7 +362,8 @@ extension _DownloadJobs on PlayerController {
     File? partialFile;
     try {
       // Let both the batch and the offline job acquire the transfer first.
-      await Future<void>.value();
+      await (transfer.previous ?? Future<void>.value());
+      transfer.check();
       downloadRevision.value++;
       final folder = await TrackFolder.current();
       transfer.check();
@@ -291,11 +373,17 @@ extension _DownloadJobs on PlayerController {
       final safeId =
           id?.toString() ??
           'yt_${videoId!.replaceAll(RegExp(r"[^A-Za-z0-9_-]"), "_")}';
-      final staged = File(
-        '${directory.path}/$safeId.${DateTime.now().microsecondsSinceEpoch}.part',
-      );
-      partialFile = staged;
+      final kind = playlistId == PlayerController.offlinePlaylistId
+          ? 'offline'
+          : 'manual';
+      final staged = File('${directory.path}/$safeId.$kind.part');
+      transfer.staged = partialFile = staged;
+      transfer.canResume = await _DownloadResume.fresh(staged);
+      transfer.check();
       final stream = await _fetchAudio(track, transfer, staged, onProgress);
+      transfer.canResume = false;
+      final metadata = _DownloadResume.metadata(staged);
+      if (await metadata.exists()) await metadata.delete();
       final destination = File('${directory.path}/$safeId.${stream.extension}');
       transfer.check();
       transfer.stage = 'Сохранение';
@@ -356,9 +444,9 @@ extension _DownloadJobs on PlayerController {
       unawaited(_keepLyrics(track));
       return savedPath;
     } catch (_) {
-      if (partialFile != null) {
+      if (partialFile != null && (transfer.cancelled || !transfer.canResume)) {
         try {
-          if (await partialFile.exists()) await partialFile.delete();
+          await _DownloadResume.discard(partialFile);
         } catch (_) {}
       }
       if (transfer.cancelled) throw const DownloadCancelled();

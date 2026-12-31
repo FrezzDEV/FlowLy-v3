@@ -180,7 +180,8 @@ class _Transition {
     owner._playQueue = owner._playQueue.sublist(owner.currentQueueIndex + 1);
     owner._currentTrack = track;
     owner._selectedCatalog = null;
-    owner._activeCatalogId = null;
+    owner._stopStreamRecovery();
+    owner._streamCandidate = null;
     owner._streamProvider = null;
     owner._countedSelection = false;
     owner._completionHandled = false;
