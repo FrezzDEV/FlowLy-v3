@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flowly/core/data/providers/catalog_streams.dart';
 import 'package:flowly/core/data/providers/common/stream_provider.dart';
-import 'package:flowly/features/player/external_catalogs.dart';
+import 'package:flowly/features/settings/catalog_access.dart';
 import 'package:flowly/features/player/player_controller.dart';
 import 'package:flowly/features/player/radio_queue.dart';
 import 'package:flutter/services.dart';
@@ -246,34 +246,13 @@ void main() {
     },
   );
 
-  testWidgets('source menu connects and disconnects the current profile', (
+  testWidgets('settings connect and disconnect the current profile', (
     tester,
   ) async {
-    const item = PlayerTrack(
-      title: 'Song',
-      artist: 'Band',
-      color: Colors.white,
-      icon: Icons.music_note,
-      duration: Duration(seconds: 191),
-    );
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showCatalogs(context, item),
-              child: const Text('Sources'),
-            ),
-          ),
-        ),
-      ),
+      const MaterialApp(home: Scaffold(body: CatalogAccess())),
     );
-    await tester.tap(find.text('Sources'));
-    await tester.pumpAndSettle();
-    for (final source in Catalog.values) {
-      expect(find.text(source.label), findsOneWidget);
-    }
-    await tester.tap(find.byTooltip('Доступ к VK Музыка'));
+    await tester.tap(find.text(Catalog.vk.label));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField)).obscureText,
@@ -285,7 +264,7 @@ void main() {
     await tester.pumpAndSettle();
     final service = PlayerController.instance.catalogs;
     expect(await service.token(Catalog.vk), 'example');
-    await tester.tap(find.byTooltip('Доступ к VK Музыка'));
+    await tester.tap(find.text(Catalog.vk.label));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Отключить'));
     await tester.pumpAndSettle();

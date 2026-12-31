@@ -738,11 +738,14 @@ void main() {
     await pumpPlayerUi(tester);
     unawaited(draggablePlayerKey.currentState?.open());
     await pumpPlayerUi(tester);
+    expect(find.byTooltip('Источник воспроизведения'), findsNothing);
+    expect(find.byTooltip('Пожаловаться'), findsOneWidget);
     await tester.tap(
       find.byKey(const ValueKey('player_save_track_to_playlist')),
     );
     await pumpPlayerUi(tester);
 
+    expect(find.text('Источник воспроизведения'), findsNothing);
     expect(find.text('Создать новый плейлист'), findsOneWidget);
     await tester.tap(find.text('Создать новый плейлист'));
     await pumpPlayerUi(tester);

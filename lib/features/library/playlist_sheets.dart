@@ -1,5 +1,4 @@
 import 'package:flowly/core/ui/track_count.dart';
-import '../player/external_catalogs.dart';
 import '../../core/ui/library_gradients.dart';
 import '../player/track_versions.dart';
 import '../rooms/room_service.dart';
@@ -392,15 +391,6 @@ Future<void> showSaveTrackToPlaylistSheet(
                 leading: const Icon(Icons.layers_rounded, color: Colors.white),
                 title: const Text('Версии трека'),
                 onTap: () => showVersionsSheet(sheetContext, track),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(
-                  Icons.graphic_eq_rounded,
-                  color: Colors.white,
-                ),
-                title: const Text('Источник воспроизведения'),
-                onTap: () => showCatalogs(sheetContext, track),
               ),
               if (RoomService.instance.isGuest)
                 ListTile(

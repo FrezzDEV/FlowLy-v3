@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/settings/playback_settings.dart';
 import '../player/player_controller.dart';
 import 'detail.dart';
+import 'catalog_access.dart';
 
 class PlaybackSection extends StatelessWidget {
   const PlaybackSection({super.key});
@@ -116,6 +117,8 @@ class PlaybackSection extends StatelessWidget {
             'Если следующий трек подготовлен, он начнётся до окончания текущего. При 0 сек треки идут без паузы.',
             style: subtle,
           ),
+          section('Токены доступа'),
+          const CatalogAccess(),
         ],
       ),
     );

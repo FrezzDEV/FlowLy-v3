@@ -65,7 +65,7 @@ class CatalogStreams {
   Future<String> _requireToken(Catalog source) async {
     final value = await token(source);
     if (value == null || value.isEmpty) {
-      throw CatalogUnavailable('Подключите ${source.label} в меню источников');
+      throw CatalogUnavailable('Подключите ${source.label} в настройках воспроизведения');
     }
     return value;
   }
