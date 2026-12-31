@@ -20,6 +20,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   package:
+    outputs:
+      version: ${{ steps.assemble.outputs.version }}
+      temporary_key: ${{ steps.assemble.outputs.temporary_key }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +50,7 @@ jobs:
       - run: flutter analyze --no-fatal-warnings --fatal-infos
       - run: flutter test --reporter expanded
       - name: Assemble Android package
+        id: assemble
         env:
           API: ${{ inputs.api_base_url || vars.FLOWLY_API_BASE_URL }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -68,6 +72,7 @@ jobs:
           fi
           # Build 25 starts the 1.0.x series. Keep Android's upgrade order.
           VERSION="1.0.$((GITHUB_RUN_NUMBER - 25))"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "APK_VERSION=$VERSION" >> "$GITHUB_ENV"
           flutter build apk --release --split-per-abi --build-name "$VERSION" --dart-define="FLOWLY_VERSION=$VERSION" --build-number "$GITHUB_RUN_NUMBER" \
             --dart-define="FLOWLY_API_BASE_URL=$API" \
@@ -77,6 +82,7 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs FlowLy.apk | tee "$RUNNER_TEMP/certs.txt"
           echo "### Firebase Android • com.blinkk.flowly" >> "$GITHUB_STEP_SUMMARY"
           if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "temporary_key=true" >> "$GITHUB_OUTPUT"
             echo "Temporary signing key. Fingerprints can change on the next build." >> "$GITHUB_STEP_SUMMARY"
           fi
           for algo in SHA-1 SHA-256; do
@@ -92,7 +98,14 @@ jobs:
           grep -F "package: name='com.blinkk.flowly'" "$RUNNER_TEMP/badging.txt"
           grep -F "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt"
           mv FlowLy.apk "FlowLy-$VERSION-arm64.apk"
-          sha256sum "FlowLy-$VERSION-arm64.apk" >> "$GITHUB_STEP_SUMMARY"
+          arm32="FlowLy-$VERSION-arm32.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "$arm32"
+          "$tools/apksigner" verify --print-certs "$arm32" > "$RUNNER_TEMP/arm32-certs.txt"
+          grep -F "certificate SHA-1 digest: $(cat "$RUNNER_TEMP/flowly-sha1")" "$RUNNER_TEMP/arm32-certs.txt"
+          "$tools/aapt" dump badging "$arm32" > "$RUNNER_TEMP/arm32-badging.txt"
+          grep -F "package: name='com.blinkk.flowly'" "$RUNNER_TEMP/arm32-badging.txt"
+          grep -F "versionName='$VERSION'" "$RUNNER_TEMP/arm32-badging.txt"
+          sha256sum "FlowLy-$VERSION-arm64.apk" "$arm32" >> "$GITHUB_STEP_SUMMARY"
       - name: Check Google Android OAuth registration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -119,3 +132,55 @@ jobs:
           name: FlowLy-${{ env.APK_VERSION }}-arm64
           path: FlowLy-${{ env.APK_VERSION }}-arm64.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlowLy-${{ env.APK_VERSION }}-arm32
+          path: FlowLy-${{ env.APK_VERSION }}-arm32.apk
+          if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: FlowLy-${{ needs.package.outputs.version }}-arm*
+          merge-multiple: true
+      - name: Publish verified APKs to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+          TEMPORARY_KEY: ${{ needs.package.outputs.temporary_key }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION:?}"
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)" == false ]]; then
+            echo "Release $tag already published. Keeping its signed files."
+            exit 0
+          fi
+          arm32="FlowLy-$VERSION-arm32.apk"
+          arm64="FlowLy-$VERSION-arm64.apk"
+          test -s "$arm32"
+          test -s "$arm64"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
+          {
+            echo "Выберите APK для своего устройства Android."
+            echo
+            echo "- **ARM64 (arm64-v8a)** — [$arm64]($url/$arm64)"
+            echo "- **ARM32 (armeabi-v7a)** — [$arm32]($url/$arm32)"
+            if [[ "$TEMPORARY_KEY" == true ]]; then
+              echo
+              echo "Сборка подписана временным ключом. Обновление поверх предыдущей версии может быть недоступно."
+            fi
+            echo
+            echo "### SHA-256"
+            echo '```'
+            sha256sum "$arm64" "$arm32"
+            echo '```'
+          } > release.md
+          gh release create "$tag" "$arm64" "$arm32" --target "$GITHUB_SHA" \
+            --title "FlowLy $VERSION" --notes-file release.md

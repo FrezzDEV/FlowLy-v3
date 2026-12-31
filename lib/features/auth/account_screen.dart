@@ -344,14 +344,6 @@ class _AccountScreenState extends State<AccountScreen>
                       _history,
                     ),
                   ]),
-                  accountGroup('Поддержка проекта', [
-                    _row(
-                      CupertinoIcons.heart,
-                      'Поддержать FlowLy',
-                      _support,
-                      detail: 'Добровольный вклад в серверы',
-                    ),
-                  ]),
                   accountGroup('Управление аккаунтом', [
                     _row(
                       CupertinoIcons.arrow_right_square,

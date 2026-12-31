@@ -124,7 +124,6 @@ void main() {
       'Данные и история',
       'Скачать свои данные',
       'Управление историей',
-      'Поддержать FlowLy',
       'Выйти из аккаунта',
       'Удалить аккаунт',
     ]) {
@@ -133,6 +132,10 @@ void main() {
           : find.text(label);
       await tester.scrollUntilVisible(target, 150, scrollable: scroll);
       await frame();
+      if (label == 'Выйти из аккаунта') {
+        expect(find.text('Поддержка проекта'), findsNothing);
+        expect(find.text('Поддержать FlowLy'), findsNothing);
+      }
       await tester.tap(target);
       await frame();
       expect(find.byType(AlertDialog), findsNothing);

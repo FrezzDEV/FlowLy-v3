@@ -632,26 +632,6 @@ extension _AccountActions on _AccountScreenState {
     _notice('История очищена');
   }
 
-  Future<void> _support() async {
-    await _page<void>(
-      'Поддержать FlowLy',
-      (ctx, _) => [
-        intro(
-          'Спасибо за поддержку!',
-          'Добровольные взносы помогут оплачивать серверы FlowLy.',
-        ),
-        panel([
-          line(
-            'Разовый взнос',
-            icon: CupertinoIcons.heart,
-            note: 'Приём взносов пока не открыт.',
-          ),
-        ]),
-      ],
-      art: Glass.heart,
-    );
-  }
-
   Future<void> _logout() async {
     final ok = await _page<bool>(
       'Выход из аккаунта',
