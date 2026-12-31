@@ -59,6 +59,7 @@ flutter {
 
 dependencies {
     // Match just_audio 0.10.6. Capture structured errors before it drops the HTTP status.
+    implementation("androidx.media3:media3-common:1.4.1")
     implementation("androidx.media3:media3-datasource:1.4.1")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
